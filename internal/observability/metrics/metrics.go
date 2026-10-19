@@ -23,6 +23,13 @@ type Collector struct {
 	agentFallback            *prometheus.CounterVec
 	summaryFallback          *prometheus.CounterVec
 	evalRuns                 *prometheus.CounterVec
+	campusOutbox             *prometheus.GaugeVec
+	campusStreamPending      prometheus.Gauge
+	campusIndexTasks         *prometheus.CounterVec
+	campusIndexRetries       prometheus.Counter
+	campusESBulkDuration     *prometheus.HistogramVec
+	campusChunksIndexed      prometheus.Counter
+	campusActivations        *prometheus.CounterVec
 }
 
 var (
@@ -86,6 +93,35 @@ func New() *Collector {
 			Name: "watchops_eval_runs_total",
 			Help: "Total number of rule-based eval runs.",
 		}, []string{"status"}),
+		campusOutbox: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "watchops_campus_outbox_events",
+			Help: "Current number of Campus outbox events by status.",
+		}, []string{"status"}),
+		campusStreamPending: prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "watchops_campus_index_stream_pending",
+			Help: "Current number of pending Campus index stream messages.",
+		}),
+		campusIndexTasks: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_index_tasks_total",
+			Help: "Total Campus index tasks by outcome.",
+		}, []string{"status"}),
+		campusIndexRetries: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "watchops_campus_index_retries_total",
+			Help: "Total Campus index task retries.",
+		}),
+		campusESBulkDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name:    "watchops_campus_es_bulk_duration_seconds",
+			Help:    "Campus Elasticsearch bulk request duration in seconds.",
+			Buckets: prometheus.DefBuckets,
+		}, []string{"status"}),
+		campusChunksIndexed: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "watchops_campus_chunks_indexed_total",
+			Help: "Total Campus chunks successfully bulk indexed.",
+		}),
+		campusActivations: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_activation_total",
+			Help: "Total Campus version activation attempts by outcome.",
+		}, []string{"status"}),
 	}
 	registry.MustRegister(
 		collector.httpRequests,
@@ -100,6 +136,13 @@ func New() *Collector {
 		collector.agentFallback,
 		collector.summaryFallback,
 		collector.evalRuns,
+		collector.campusOutbox,
+		collector.campusStreamPending,
+		collector.campusIndexTasks,
+		collector.campusIndexRetries,
+		collector.campusESBulkDuration,
+		collector.campusChunksIndexed,
+		collector.campusActivations,
 	)
 	return collector
 }
@@ -178,5 +221,52 @@ func IncSummaryFallback(reason string) {
 func IncEvalRun(status string) {
 	if collector := current(); collector != nil {
 		collector.evalRuns.WithLabelValues(status).Inc()
+	}
+}
+
+func SetCampusOutbox(status string, count int64) {
+	if collector := current(); collector != nil {
+		collector.campusOutbox.WithLabelValues(status).Set(float64(count))
+	}
+}
+
+func SetCampusStreamPending(count int64) {
+	if collector := current(); collector != nil {
+		collector.campusStreamPending.Set(float64(count))
+	}
+}
+
+func ObserveCampusIndexTask(status string) {
+	if collector := current(); collector != nil {
+		collector.campusIndexTasks.WithLabelValues(status).Inc()
+	}
+}
+
+func IncCampusIndexRetry() {
+	if collector := current(); collector != nil {
+		collector.campusIndexRetries.Inc()
+	}
+}
+
+func ObserveCampusESBulk(success bool, chunks int, duration time.Duration) {
+	if collector := current(); collector != nil {
+		status := "success"
+		if !success {
+			status = "error"
+		}
+		collector.campusESBulkDuration.WithLabelValues(status).Observe(duration.Seconds())
+		if success {
+			collector.campusChunksIndexed.Add(float64(chunks))
+		}
+	}
+}
+
+func ObserveCampusActivation(success bool) {
+	if collector := current(); collector != nil {
+		status := "success"
+		if !success {
+			status = "error"
+		}
+		collector.campusActivations.WithLabelValues(status).Inc()
 	}
 }

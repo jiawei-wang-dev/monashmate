@@ -21,6 +21,12 @@ func TestCollectorExposesRecordedMetrics(t *testing.T) {
 	IncAgentFallback("llm_unavailable")
 	IncSummaryFallback("parse")
 	IncEvalRun("completed")
+	SetCampusOutbox("pending", 2)
+	SetCampusStreamPending(3)
+	ObserveCampusIndexTask("success")
+	IncCampusIndexRetry()
+	ObserveCampusESBulk(true, 4, 60*time.Millisecond)
+	ObserveCampusActivation(true)
 
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest("GET", "/metrics", nil)
@@ -38,6 +44,12 @@ func TestCollectorExposesRecordedMetrics(t *testing.T) {
 		`watchops_agent_fallback_total{reason="llm_unavailable"} 1`,
 		`watchops_summary_fallback_total{reason="parse"} 1`,
 		`watchops_eval_runs_total{status="completed"} 1`,
+		`watchops_campus_outbox_events{status="pending"} 2`,
+		`watchops_campus_index_stream_pending 3`,
+		`watchops_campus_index_tasks_total{status="success"} 1`,
+		`watchops_campus_index_retries_total 1`,
+		`watchops_campus_chunks_indexed_total 4`,
+		`watchops_campus_activation_total{status="success"} 1`,
 	} {
 		if !strings.Contains(recorder.Body.String(), expected) {
 			t.Errorf("metrics output does not contain %q", expected)
@@ -55,4 +67,10 @@ func TestDisabledDefaultIsNoOp(t *testing.T) {
 	IncAgentFallback("test")
 	IncSummaryFallback("test")
 	IncEvalRun("failed")
+	SetCampusOutbox("failed", 1)
+	SetCampusStreamPending(1)
+	ObserveCampusIndexTask("failed")
+	IncCampusIndexRetry()
+	ObserveCampusESBulk(false, 1, time.Millisecond)
+	ObserveCampusActivation(false)
 }

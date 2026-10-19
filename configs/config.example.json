@@ -106,6 +106,25 @@
     "conn_max_lifetime": "30m",
     "request_timeout": "5s"
   },
+  "campus_publishing": {
+    "outbox_relay_enabled": false,
+    "index_worker_enabled": false,
+    "index_name": "monashmate-campus-chunks-v1",
+    "stream_key": "campus:index:stream",
+    "dead_letter_key": "campus:index:dead-letter",
+    "consumer_group": "campus-index-workers",
+    "consumer_name": "campus-index-worker",
+    "relay_batch_size": 20,
+    "worker_batch_size": 10,
+    "bulk_size": 100,
+    "max_attempts": 5,
+    "relay_poll_interval": "500ms",
+    "worker_block_timeout": "2s",
+    "claim_idle_timeout": "30s",
+    "retry_base_backoff": "1s",
+    "retry_max_backoff": "30s",
+    "shutdown_timeout": "15s"
+  },
   "auth": {
     "enabled": false,
     "hmac_secret": "",

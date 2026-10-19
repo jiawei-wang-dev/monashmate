@@ -281,6 +281,50 @@ func TestLoadAppliesRedisAndSessionEnvironment(t *testing.T) {
 	}
 }
 
+func TestCampusPublishingDefaultsAndEnvironment(t *testing.T) {
+	cfg := Default()
+	if cfg.CampusPublishing.OutboxRelayEnabled || cfg.CampusPublishing.IndexWorkerEnabled ||
+		cfg.CampusPublishing.IndexName != "monashmate-campus-chunks-v1" ||
+		cfg.CampusPublishing.StreamKey != "campus:index:stream" ||
+		cfg.CampusPublishing.ConsumerGroup != "campus-index-workers" {
+		t.Fatalf("CampusPublishing config = %#v", cfg.CampusPublishing)
+	}
+	t.Setenv("WATCHOPS_CAMPUS_OUTBOX_RELAY_ENABLED", "true")
+	t.Setenv("WATCHOPS_CAMPUS_INDEX_WORKER_ENABLED", "true")
+	t.Setenv("WATCHOPS_CAMPUS_INDEX_NAME", "campus-test-index")
+	t.Setenv("WATCHOPS_CAMPUS_STREAM_KEY", "campus:test:stream")
+	t.Setenv("WATCHOPS_CAMPUS_MAX_ATTEMPTS", "7")
+	t.Setenv("WATCHOPS_CAMPUS_CLAIM_IDLE_TIMEOUT", "45s")
+	if err := applyEnvironment(&cfg); err != nil {
+		t.Fatal(err)
+	}
+	cfg.MySQL.Enabled = true
+	cfg.Elasticsearch.Enabled = true
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("Validate() error = %v", err)
+	}
+	if !cfg.CampusPublishing.OutboxRelayEnabled || !cfg.CampusPublishing.IndexWorkerEnabled ||
+		cfg.CampusPublishing.IndexName != "campus-test-index" ||
+		cfg.CampusPublishing.StreamKey != "campus:test:stream" ||
+		cfg.CampusPublishing.MaxAttempts != 7 ||
+		cfg.CampusPublishing.ClaimIdleTimeout.Value() != 45*time.Second {
+		t.Fatalf("CampusPublishing config = %#v", cfg.CampusPublishing)
+	}
+}
+
+func TestCampusOutboxRelayDoesNotRequireElasticsearch(t *testing.T) {
+	cfg := Default()
+	cfg.MySQL.Enabled = true
+	cfg.CampusPublishing.OutboxRelayEnabled = true
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("relay-only Validate() error = %v", err)
+	}
+	cfg.CampusPublishing.IndexWorkerEnabled = true
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("worker Validate() error = nil without Elasticsearch")
+	}
+}
+
 func TestDefaultSummaryConfigurationUsesDeterministicMode(t *testing.T) {
 	cfg := Default()
 

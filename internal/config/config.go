@@ -39,28 +39,29 @@ func (d Duration) Value() time.Duration {
 }
 
 type Config struct {
-	Server         ServerConfig         `json:"server"`
-	Log            LogConfig            `json:"log"`
-	Redis          RedisConfig          `json:"redis"`
-	Session        SessionConfig        `json:"session"`
-	Summary        SummaryConfig        `json:"summary"`
-	Elasticsearch  ElasticsearchConfig  `json:"elasticsearch"`
-	Knowledge      KnowledgeConfig      `json:"knowledge"`
-	Embedding      EmbeddingConfig      `json:"embedding"`
-	Rerank         RerankConfig         `json:"rerank"`
-	Logs           LogsConfig           `json:"logs"`
-	Metrics        MetricsConfig        `json:"metrics"`
-	MCP            MCPConfig            `json:"mcp"`
-	Traces         TracesConfig         `json:"traces"`
-	MySQL          MySQLConfig          `json:"mysql"`
-	Auth           AuthConfig           `json:"auth"`
-	LongTermMemory LongTermMemoryConfig `json:"long_term_memory"`
-	Agent          AgentConfig          `json:"agent"`
-	MultiAgent     MultiAgentConfig     `json:"multi_agent"`
-	Intent         IntentConfig         `json:"intent"`
-	LLM            LLMConfig            `json:"llm"`
-	Telemetry      TelemetryConfig      `json:"telemetry"`
-	RuntimeMetrics RuntimeMetricsConfig `json:"runtime_metrics"`
+	Server           ServerConfig           `json:"server"`
+	Log              LogConfig              `json:"log"`
+	Redis            RedisConfig            `json:"redis"`
+	Session          SessionConfig          `json:"session"`
+	Summary          SummaryConfig          `json:"summary"`
+	Elasticsearch    ElasticsearchConfig    `json:"elasticsearch"`
+	Knowledge        KnowledgeConfig        `json:"knowledge"`
+	Embedding        EmbeddingConfig        `json:"embedding"`
+	Rerank           RerankConfig           `json:"rerank"`
+	Logs             LogsConfig             `json:"logs"`
+	Metrics          MetricsConfig          `json:"metrics"`
+	MCP              MCPConfig              `json:"mcp"`
+	Traces           TracesConfig           `json:"traces"`
+	MySQL            MySQLConfig            `json:"mysql"`
+	CampusPublishing CampusPublishingConfig `json:"campus_publishing"`
+	Auth             AuthConfig             `json:"auth"`
+	LongTermMemory   LongTermMemoryConfig   `json:"long_term_memory"`
+	Agent            AgentConfig            `json:"agent"`
+	MultiAgent       MultiAgentConfig       `json:"multi_agent"`
+	Intent           IntentConfig           `json:"intent"`
+	LLM              LLMConfig              `json:"llm"`
+	Telemetry        TelemetryConfig        `json:"telemetry"`
+	RuntimeMetrics   RuntimeMetricsConfig   `json:"runtime_metrics"`
 }
 
 type ServerConfig struct {
@@ -177,6 +178,26 @@ type MySQLConfig struct {
 	MaxIdleConns    int      `json:"max_idle_conns"`
 	ConnMaxLifetime Duration `json:"conn_max_lifetime"`
 	RequestTimeout  Duration `json:"request_timeout"`
+}
+
+type CampusPublishingConfig struct {
+	OutboxRelayEnabled bool     `json:"outbox_relay_enabled"`
+	IndexWorkerEnabled bool     `json:"index_worker_enabled"`
+	IndexName          string   `json:"index_name"`
+	StreamKey          string   `json:"stream_key"`
+	DeadLetterKey      string   `json:"dead_letter_key"`
+	ConsumerGroup      string   `json:"consumer_group"`
+	ConsumerName       string   `json:"consumer_name"`
+	RelayBatchSize     int      `json:"relay_batch_size"`
+	WorkerBatchSize    int      `json:"worker_batch_size"`
+	BulkSize           int      `json:"bulk_size"`
+	MaxAttempts        int      `json:"max_attempts"`
+	RelayPollInterval  Duration `json:"relay_poll_interval"`
+	WorkerBlockTimeout Duration `json:"worker_block_timeout"`
+	ClaimIdleTimeout   Duration `json:"claim_idle_timeout"`
+	RetryBaseBackoff   Duration `json:"retry_base_backoff"`
+	RetryMaxBackoff    Duration `json:"retry_max_backoff"`
+	ShutdownTimeout    Duration `json:"shutdown_timeout"`
 }
 
 type AuthConfig struct {
@@ -345,6 +366,23 @@ func Default() Config {
 			ConnMaxLifetime: Duration(30 * time.Minute),
 			RequestTimeout:  Duration(3 * time.Second),
 		},
+		CampusPublishing: CampusPublishingConfig{
+			IndexName:          "monashmate-campus-chunks-v1",
+			StreamKey:          "campus:index:stream",
+			DeadLetterKey:      "campus:index:dead-letter",
+			ConsumerGroup:      "campus-index-workers",
+			ConsumerName:       "campus-index-worker",
+			RelayBatchSize:     20,
+			WorkerBatchSize:    10,
+			BulkSize:           100,
+			MaxAttempts:        5,
+			RelayPollInterval:  Duration(500 * time.Millisecond),
+			WorkerBlockTimeout: Duration(2 * time.Second),
+			ClaimIdleTimeout:   Duration(30 * time.Second),
+			RetryBaseBackoff:   Duration(time.Second),
+			RetryMaxBackoff:    Duration(30 * time.Second),
+			ShutdownTimeout:    Duration(15 * time.Second),
+		},
 		Auth: AuthConfig{
 			Enabled:  false,
 			TokenTTL: Duration(24 * time.Hour),
@@ -473,6 +511,11 @@ func applyEnvironment(cfg *Config) error {
 	setString("TRACES_BASE_URL", &cfg.Traces.BaseURL)
 	setString("TRACES_DEFAULT_SERVICE", &cfg.Traces.DefaultService)
 	setString("MYSQL_DSN", &cfg.MySQL.DSN)
+	setString("CAMPUS_INDEX_NAME", &cfg.CampusPublishing.IndexName)
+	setString("CAMPUS_STREAM_KEY", &cfg.CampusPublishing.StreamKey)
+	setString("CAMPUS_DEAD_LETTER_KEY", &cfg.CampusPublishing.DeadLetterKey)
+	setString("CAMPUS_CONSUMER_GROUP", &cfg.CampusPublishing.ConsumerGroup)
+	setString("CAMPUS_CONSUMER_NAME", &cfg.CampusPublishing.ConsumerName)
 	setString("AUTH_HMAC_SECRET", &cfg.Auth.HMACSecret)
 	setString("AGENT_MODE", &cfg.Agent.Mode)
 	setString("AGENT_PROMPT_VERSION", &cfg.Agent.PromptVersion)
@@ -508,6 +551,12 @@ func applyEnvironment(cfg *Config) error {
 		{"TRACES_REQUEST_TIMEOUT", &cfg.Traces.RequestTimeout},
 		{"MYSQL_CONN_MAX_LIFETIME", &cfg.MySQL.ConnMaxLifetime},
 		{"MYSQL_REQUEST_TIMEOUT", &cfg.MySQL.RequestTimeout},
+		{"CAMPUS_RELAY_POLL_INTERVAL", &cfg.CampusPublishing.RelayPollInterval},
+		{"CAMPUS_WORKER_BLOCK_TIMEOUT", &cfg.CampusPublishing.WorkerBlockTimeout},
+		{"CAMPUS_CLAIM_IDLE_TIMEOUT", &cfg.CampusPublishing.ClaimIdleTimeout},
+		{"CAMPUS_RETRY_BASE_BACKOFF", &cfg.CampusPublishing.RetryBaseBackoff},
+		{"CAMPUS_RETRY_MAX_BACKOFF", &cfg.CampusPublishing.RetryMaxBackoff},
+		{"CAMPUS_SHUTDOWN_TIMEOUT", &cfg.CampusPublishing.ShutdownTimeout},
 		{"AUTH_TOKEN_TTL", &cfg.Auth.TokenTTL},
 		{"AGENT_TIMEOUT", &cfg.Agent.Timeout},
 		{"AGENT_TOTAL_EXECUTION_TIMEOUT", &cfg.Agent.TotalExecutionTimeout},
@@ -549,6 +598,10 @@ func applyEnvironment(cfg *Config) error {
 		{"TRACES_DEFAULT_LIMIT", &cfg.Traces.DefaultLimit},
 		{"MYSQL_MAX_OPEN_CONNS", &cfg.MySQL.MaxOpenConns},
 		{"MYSQL_MAX_IDLE_CONNS", &cfg.MySQL.MaxIdleConns},
+		{"CAMPUS_RELAY_BATCH_SIZE", &cfg.CampusPublishing.RelayBatchSize},
+		{"CAMPUS_WORKER_BATCH_SIZE", &cfg.CampusPublishing.WorkerBatchSize},
+		{"CAMPUS_BULK_SIZE", &cfg.CampusPublishing.BulkSize},
+		{"CAMPUS_MAX_ATTEMPTS", &cfg.CampusPublishing.MaxAttempts},
 		{"LONG_TERM_MEMORY_TOP_K", &cfg.LongTermMemory.TopK},
 		{"AGENT_MAX_ITERATIONS", &cfg.Agent.MaxIterations},
 		{"AGENT_MAX_TOOL_CALLS", &cfg.Agent.MaxToolCalls},
@@ -657,6 +710,20 @@ func applyEnvironment(cfg *Config) error {
 			return fmt.Errorf("%sMYSQL_ENABLED must be a boolean: %w", envPrefix, err)
 		}
 		cfg.MySQL.Enabled = parsed
+	}
+	if value, ok := lookup("CAMPUS_OUTBOX_RELAY_ENABLED"); ok {
+		parsed, err := strconv.ParseBool(value)
+		if err != nil {
+			return fmt.Errorf("%sCAMPUS_OUTBOX_RELAY_ENABLED must be a boolean: %w", envPrefix, err)
+		}
+		cfg.CampusPublishing.OutboxRelayEnabled = parsed
+	}
+	if value, ok := lookup("CAMPUS_INDEX_WORKER_ENABLED"); ok {
+		parsed, err := strconv.ParseBool(value)
+		if err != nil {
+			return fmt.Errorf("%sCAMPUS_INDEX_WORKER_ENABLED must be a boolean: %w", envPrefix, err)
+		}
+		cfg.CampusPublishing.IndexWorkerEnabled = parsed
 	}
 	if value, ok := lookup("AUTH_ENABLED"); ok {
 		parsed, err := strconv.ParseBool(value)
@@ -1059,6 +1126,51 @@ func (cfg Config) Validate() error {
 	}
 	if cfg.MySQL.Enabled && strings.TrimSpace(cfg.MySQL.DSN) == "" {
 		return errors.New("mysql.dsn is required when MySQL is enabled")
+	}
+	campusPublishingEnabled := cfg.CampusPublishing.OutboxRelayEnabled || cfg.CampusPublishing.IndexWorkerEnabled
+	if campusPublishingEnabled {
+		if !cfg.MySQL.Enabled {
+			return errors.New("mysql must be enabled when campus publishing is enabled")
+		}
+		if cfg.CampusPublishing.IndexWorkerEnabled && !cfg.Elasticsearch.Enabled {
+			return errors.New("elasticsearch must be enabled when the campus index worker is enabled")
+		}
+	}
+	for name, value := range map[string]string{
+		"campus_publishing.index_name":      cfg.CampusPublishing.IndexName,
+		"campus_publishing.stream_key":      cfg.CampusPublishing.StreamKey,
+		"campus_publishing.dead_letter_key": cfg.CampusPublishing.DeadLetterKey,
+		"campus_publishing.consumer_group":  cfg.CampusPublishing.ConsumerGroup,
+		"campus_publishing.consumer_name":   cfg.CampusPublishing.ConsumerName,
+	} {
+		if strings.TrimSpace(value) == "" {
+			return fmt.Errorf("%s is required", name)
+		}
+	}
+	for name, value := range map[string]int{
+		"campus_publishing.relay_batch_size":  cfg.CampusPublishing.RelayBatchSize,
+		"campus_publishing.worker_batch_size": cfg.CampusPublishing.WorkerBatchSize,
+		"campus_publishing.bulk_size":         cfg.CampusPublishing.BulkSize,
+		"campus_publishing.max_attempts":      cfg.CampusPublishing.MaxAttempts,
+	} {
+		if value <= 0 {
+			return fmt.Errorf("%s must be greater than zero", name)
+		}
+	}
+	for name, value := range map[string]Duration{
+		"campus_publishing.relay_poll_interval":  cfg.CampusPublishing.RelayPollInterval,
+		"campus_publishing.worker_block_timeout": cfg.CampusPublishing.WorkerBlockTimeout,
+		"campus_publishing.claim_idle_timeout":   cfg.CampusPublishing.ClaimIdleTimeout,
+		"campus_publishing.retry_base_backoff":   cfg.CampusPublishing.RetryBaseBackoff,
+		"campus_publishing.retry_max_backoff":    cfg.CampusPublishing.RetryMaxBackoff,
+		"campus_publishing.shutdown_timeout":     cfg.CampusPublishing.ShutdownTimeout,
+	} {
+		if value <= 0 {
+			return fmt.Errorf("%s must be greater than zero", name)
+		}
+	}
+	if cfg.CampusPublishing.RetryMaxBackoff < cfg.CampusPublishing.RetryBaseBackoff {
+		return errors.New("campus_publishing.retry_max_backoff must not be shorter than retry_base_backoff")
 	}
 	if cfg.Auth.TokenTTL <= 0 {
 		return errors.New("auth.token_ttl must be greater than zero")

@@ -89,6 +89,17 @@ func (s *Service) CommitPendingVersion(ctx context.Context, input PendingVersion
 	if input.Outbox.AggregateID != input.Version.ID {
 		return fmt.Errorf("%w: outbox aggregate must be the pending version", ErrInvalidArgument)
 	}
+	if input.Outbox.AggregateType != OutboxAggregateDocumentVersion ||
+		input.Outbox.EventType != OutboxEventDocumentVersionIndexRequested {
+		return fmt.Errorf("%w: pending version requires the campus index request event", ErrInvalidArgument)
+	}
+	indexRequest, err := DecodeDocumentVersionIndexRequested(input.Outbox.Payload)
+	if err != nil {
+		return err
+	}
+	if indexRequest.VersionID != input.Version.ID || indexRequest.DocumentID != input.Version.DocumentID {
+		return fmt.Errorf("%w: index request does not match the pending version", ErrInvalidArgument)
+	}
 
 	return s.store.WithTransaction(ctx, func(transaction Transaction) error {
 		var document Document
@@ -109,6 +120,9 @@ func (s *Service) CommitPendingVersion(ctx context.Context, input PendingVersion
 		}
 		if document.ID != input.Version.DocumentID {
 			return fmt.Errorf("%w: version document does not match logical document", ErrInvalidArgument)
+		}
+		if indexRequest.DepartmentID != document.DepartmentID {
+			return fmt.Errorf("%w: index request department does not match logical document", ErrInvalidArgument)
 		}
 
 		if _, err := transaction.FindVersionBySourceHash(

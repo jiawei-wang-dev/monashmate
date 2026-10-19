@@ -379,6 +379,13 @@ func testFactRepositoryTransactions(t *testing.T, ctx context.Context, db *sql.D
 	wrongDepartment := integrationPendingInput("phase1_doc_validation_cwc", "phase1_ver_validation_cwc", "1.0", "", true)
 	wrongDepartment.Document.DepartmentID = fact.DepartmentCWC
 	wrongDepartment.Chunks[0].DepartmentID = fact.DepartmentCWC
+	wrongDepartment.Outbox.Payload = json.RawMessage(fmt.Sprintf(
+		`{"schema_version":1,"version_id":%q,"document_id":%q,"department_id":%q,"requested_at":%q}`,
+		wrongDepartment.Version.ID,
+		wrongDepartment.Version.DocumentID,
+		fact.DepartmentCWC,
+		wrongDepartment.Outbox.CreatedAt.Format(time.RFC3339Nano),
+	))
 	if err := service.CommitPendingVersion(ctx, wrongDepartment); err != nil {
 		t.Fatalf("commit wrong-department validation version: %v", err)
 	}
@@ -440,8 +447,12 @@ func integrationPendingInput(documentID, versionID, label, supersedes string, in
 			CharCount: len([]rune(content)), Metadata: map[string]any{"test": true}, CreatedAt: now,
 		}},
 		Outbox: fact.OutboxEvent{
-			ID: "event_" + versionID, AggregateType: "document_version", AggregateID: versionID,
-			EventType: "campus.document_version.pending", Payload: json.RawMessage(fmt.Sprintf(`{"version_id":%q}`, versionID)),
+			ID: "event_" + versionID, AggregateType: fact.OutboxAggregateDocumentVersion, AggregateID: versionID,
+			EventType: fact.OutboxEventDocumentVersionIndexRequested,
+			Payload: json.RawMessage(fmt.Sprintf(
+				`{"schema_version":1,"version_id":%q,"document_id":%q,"department_id":%q,"requested_at":%q}`,
+				versionID, documentID, fact.DepartmentJWC, now.Format(time.RFC3339Nano),
+			)),
 			Status: fact.OutboxPending, CreatedAt: now, AvailableAt: now,
 		},
 	}

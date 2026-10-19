@@ -283,11 +283,53 @@ func (r DocumentRelation) Validate() error {
 type OutboxStatus string
 
 const (
+	OutboxAggregateDocumentVersion             = "document_version"
+	OutboxEventDocumentVersionIndexRequested   = "campus.document_version.index_requested"
+	OutboxIndexRequestedPayloadSchemaVersionV1 = 1
+
 	OutboxPending    OutboxStatus = "pending"
 	OutboxProcessing OutboxStatus = "processing"
 	OutboxProcessed  OutboxStatus = "processed"
 	OutboxFailed     OutboxStatus = "failed"
 )
+
+type DocumentVersionIndexRequestedPayload struct {
+	SchemaVersion int          `json:"schema_version"`
+	VersionID     string       `json:"version_id"`
+	DocumentID    string       `json:"document_id"`
+	DepartmentID  DepartmentID `json:"department_id"`
+	RequestedAt   time.Time    `json:"requested_at"`
+}
+
+func (p DocumentVersionIndexRequestedPayload) Validate() error {
+	if p.SchemaVersion != OutboxIndexRequestedPayloadSchemaVersionV1 {
+		return fmt.Errorf("%w: unsupported index request schema version %d", ErrInvalidArgument, p.SchemaVersion)
+	}
+	for label, value := range map[string]string{
+		"index request version ID":    p.VersionID,
+		"index request document ID":   p.DocumentID,
+		"index request department ID": string(p.DepartmentID),
+	} {
+		if err := validateID(label, value); err != nil {
+			return err
+		}
+	}
+	if p.RequestedAt.IsZero() {
+		return fmt.Errorf("%w: index request time is required", ErrInvalidArgument)
+	}
+	return nil
+}
+
+func DecodeDocumentVersionIndexRequested(payload json.RawMessage) (DocumentVersionIndexRequestedPayload, error) {
+	var value DocumentVersionIndexRequestedPayload
+	if err := json.Unmarshal(payload, &value); err != nil {
+		return DocumentVersionIndexRequestedPayload{}, fmt.Errorf("%w: decode index request payload: %v", ErrInvalidArgument, err)
+	}
+	if err := value.Validate(); err != nil {
+		return DocumentVersionIndexRequestedPayload{}, err
+	}
+	return value, nil
+}
 
 func (s OutboxStatus) Valid() bool {
 	return s == OutboxPending || s == OutboxProcessing || s == OutboxProcessed || s == OutboxFailed

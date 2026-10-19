@@ -408,8 +408,12 @@ func pendingInput(
 			CharCount: len([]rune(content)), Metadata: map[string]any{"source": "test"}, CreatedAt: now,
 		}},
 		Outbox: OutboxEvent{
-			ID: "evt_" + versionID, AggregateType: "document_version", AggregateID: versionID,
-			EventType: "campus.document_version.pending", Payload: json.RawMessage(fmt.Sprintf(`{"version_id":%q}`, versionID)),
+			ID: "evt_" + versionID, AggregateType: OutboxAggregateDocumentVersion, AggregateID: versionID,
+			EventType: OutboxEventDocumentVersionIndexRequested,
+			Payload: json.RawMessage(fmt.Sprintf(
+				`{"schema_version":1,"version_id":%q,"document_id":%q,"department_id":%q,"requested_at":%q}`,
+				versionID, documentID, departmentID, now.Format(time.RFC3339Nano),
+			)),
 			Status: OutboxPending, CreatedAt: now, AvailableAt: now,
 		},
 	}
