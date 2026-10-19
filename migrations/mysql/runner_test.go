@@ -148,8 +148,31 @@ func TestApplyFromCleanDatabaseAndRepeat(t *testing.T) {
 	if migrationCount != 3 || departmentCount != len(fact.FrozenDepartments()) || sentinelCount != 1 {
 		t.Fatalf("migrations=%d departments=%d sentinel=%d", migrationCount, departmentCount, sentinelCount)
 	}
+	testCampusForeignKeys(t, ctx, db)
 	testFactRepositoryTransactions(t, ctx, db)
 	testAuthRepositoryAndPermissionReload(t, ctx, db)
+}
+
+func testCampusForeignKeys(t *testing.T, ctx context.Context, db *sql.DB) {
+	t.Helper()
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO campus_documents (
+			id, department_id, title, document_type, source_type, created_at, updated_at
+		) VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`,
+		"phase1_fk_rejected", "department_missing", "Rejected", "regulation", "integration_test",
+	)
+	var mysqlError *internalmysql.MySQLError
+	if !errors.As(err, &mysqlError) || mysqlError.Number != 1452 {
+		t.Fatalf("missing department insert error = %v, want MySQL foreign key error 1452", err)
+	}
+	var count int
+	if err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM campus_documents WHERE id = ?`, "phase1_fk_rejected").Scan(&count); err != nil {
+		t.Fatalf("count foreign-key-rejected document: %v", err)
+	}
+	if count != 0 {
+		t.Fatalf("foreign-key-rejected document count = %d, want 0", count)
+	}
 }
 
 func testAuthRepositoryAndPermissionReload(t *testing.T, ctx context.Context, db *sql.DB) {
@@ -223,6 +246,19 @@ func testFactRepositoryTransactions(t *testing.T, ctx context.Context, db *sql.D
 	if err := service.CommitPendingVersion(ctx, base); err != nil {
 		t.Fatalf("commit base: %v", err)
 	}
+	for table, id := range map[string]string{
+		"campus_document_versions": base.Version.ID,
+		"campus_chunks":            base.Chunks[0].ID,
+		"campus_outbox_events":     base.Outbox.ID,
+	} {
+		var count int
+		if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table+" WHERE id = ?", id).Scan(&count); err != nil {
+			t.Fatalf("count committed rows in %s: %v", table, err)
+		}
+		if count != 1 {
+			t.Fatalf("committed row count in %s = %d, want 1", table, count)
+		}
+	}
 	if err := service.ActivateVersion(ctx, base.Version.DocumentID, base.Version.ID); err != nil {
 		t.Fatalf("activate base: %v", err)
 	}
@@ -238,7 +274,7 @@ func testFactRepositoryTransactions(t *testing.T, ctx context.Context, db *sql.D
 	}
 	assertIntegrationActivationState(t, ctx, service, base.Version.ID, future.Version.ID)
 
-	expired := integrationPendingInput("phase1_doc", "phase1_ver_expired", "1.1", base.Version.ID, false)
+	expired := integrationPendingInput("phase1_doc", "phase1_ver_expired", "1.2", base.Version.ID, false)
 	expiredAt := time.Now().UTC().Add(-time.Hour)
 	expired.Version.ExpiresAt = &expiredAt
 	if err := service.CommitPendingVersion(ctx, expired); err != nil {
@@ -268,8 +304,8 @@ func testFactRepositoryTransactions(t *testing.T, ctx context.Context, db *sql.D
 		}
 	}
 
-	left := integrationPendingInput("phase1_doc", "phase1_ver_left", "1.1", base.Version.ID, false)
-	right := integrationPendingInput("phase1_doc", "phase1_ver_right", "1.2", base.Version.ID, false)
+	left := integrationPendingInput("phase1_doc", "phase1_ver_left", "1.3", base.Version.ID, false)
+	right := integrationPendingInput("phase1_doc", "phase1_ver_right", "1.4", base.Version.ID, false)
 	for _, input := range []fact.PendingVersionInput{left, right} {
 		if err := service.CommitPendingVersion(ctx, input); err != nil {
 			t.Fatalf("commit %s: %v", input.Version.ID, err)
@@ -311,16 +347,60 @@ func testFactRepositoryTransactions(t *testing.T, ctx context.Context, db *sql.D
 		t.Fatalf("successes=%d conflicts=%d active=%d", successes, conflicts, activeCount)
 	}
 
+	validationAsOf := time.Now().UTC().Add(2 * time.Hour).Truncate(time.Microsecond)
+	expiredValidation := integrationPendingInput("phase1_doc_validation_expired", "phase1_ver_validation_expired", "1.0", "", true)
+	expiresBeforeValidation := validationAsOf.Add(-time.Hour)
+	expiredValidation.Version.ExpiresAt = &expiresBeforeValidation
+	if err := service.CommitPendingVersion(ctx, expiredValidation); err != nil {
+		t.Fatalf("commit validation expired version: %v", err)
+	}
+	if err := service.ActivateVersion(ctx, expiredValidation.Version.DocumentID, expiredValidation.Version.ID); err != nil {
+		t.Fatalf("activate validation expired version: %v", err)
+	}
+
+	futureValidation := integrationPendingInput("phase1_doc_validation_future", "phase1_ver_validation_future", "1.0", "", true)
+	effectiveAfterValidation := validationAsOf.Add(time.Hour)
+	futureValidation.Version.EffectiveAt = &effectiveAfterValidation
+	if err := service.CommitPendingVersion(ctx, futureValidation); err != nil {
+		t.Fatalf("commit validation future version: %v", err)
+	}
+	result, err := db.ExecContext(ctx, `
+		UPDATE campus_document_versions
+		SET status = 'active', activated_at = UTC_TIMESTAMP(6), updated_at = UTC_TIMESTAMP(6)
+		WHERE id = ? AND status = 'pending'`, futureValidation.Version.ID)
+	if err != nil {
+		t.Fatalf("prepare active future validation fixture: %v", err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil || affected != 1 {
+		t.Fatalf("prepare active future validation fixture affected = %d, error = %v", affected, err)
+	}
+
+	wrongDepartment := integrationPendingInput("phase1_doc_validation_cwc", "phase1_ver_validation_cwc", "1.0", "", true)
+	wrongDepartment.Document.DepartmentID = fact.DepartmentCWC
+	wrongDepartment.Chunks[0].DepartmentID = fact.DepartmentCWC
+	if err := service.CommitPendingVersion(ctx, wrongDepartment); err != nil {
+		t.Fatalf("commit wrong-department validation version: %v", err)
+	}
+	if err := service.ActivateVersion(ctx, wrongDepartment.Version.DocumentID, wrongDepartment.Version.ID); err != nil {
+		t.Fatalf("activate wrong-department validation version: %v", err)
+	}
+
 	validated, err := service.ValidateChunks(ctx, []string{
 		base.Chunks[0].ID,
 		left.Chunks[0].ID,
 		right.Chunks[0].ID,
-	}, fact.ValidationScope{AllowedDepartments: []fact.DepartmentID{fact.DepartmentJWC}, AsOf: time.Now().UTC()})
+		expiredValidation.Chunks[0].ID,
+		futureValidation.Chunks[0].ID,
+		wrongDepartment.Chunks[0].ID,
+	}, fact.ValidationScope{AllowedDepartments: []fact.DepartmentID{fact.DepartmentJWC}, AsOf: validationAsOf})
 	if err != nil {
 		t.Fatalf("ValidateChunks() error = %v", err)
 	}
-	if len(validated) != 1 {
-		t.Fatalf("validated chunks = %#v, want one active chunk", validated)
+	_, leftIsValid := validated[left.Chunks[0].ID]
+	_, rightIsValid := validated[right.Chunks[0].ID]
+	if len(validated) != 1 || leftIsValid == rightIsValid {
+		t.Fatalf("validated chunks = %#v, want only the current JWC chunk", validated)
 	}
 }
 
