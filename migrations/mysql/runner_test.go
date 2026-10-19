@@ -1,0 +1,278 @@
+package mysqlmigrations
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	internalmysql "github.com/go-sql-driver/mysql"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
+)
+
+func TestListReturnsOrderedCampusMigrations(t *testing.T) {
+	migrations, err := List()
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	if len(migrations) != 2 {
+		t.Fatalf("migration count = %d, want 2", len(migrations))
+	}
+	if migrations[0].Version != "0001_campus_fact_plane.up.sql" || migrations[1].Version != "0002_seed_campus_departments.up.sql" {
+		t.Fatalf("migration order = %q, %q", migrations[0].Version, migrations[1].Version)
+	}
+	schema := strings.Join(migrations[0].Statements, "\n")
+	for _, table := range []string{
+		"campus_departments",
+		"campus_documents",
+		"campus_document_versions",
+		"campus_chunks",
+		"campus_document_relations",
+		"campus_outbox_events",
+	} {
+		if !strings.Contains(schema, "CREATE TABLE IF NOT EXISTS "+table) {
+			t.Errorf("schema migration is missing table %s", table)
+		}
+	}
+	for _, invariant := range []string{
+		"uk_campus_version_document_hash",
+		"idx_campus_versions_document_status",
+		"idx_campus_chunks_validation",
+		"idx_campus_outbox_dispatch",
+		"fk_campus_chunks_document_department",
+		"fk_campus_chunks_version_document",
+	} {
+		if !strings.Contains(schema, invariant) {
+			t.Errorf("schema migration is missing invariant %s", invariant)
+		}
+	}
+}
+
+func TestDepartmentSeedMatchesFrozenDomain(t *testing.T) {
+	migrations, err := List()
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	seed := strings.Join(migrations[1].Statements, "\n")
+	for _, department := range fact.FrozenDepartments() {
+		tuple := fmt.Sprintf("('%s', '%s', '%s'", department.ID, department.Name, department.Category)
+		if !strings.Contains(seed, tuple) {
+			t.Errorf("seed migration is missing %s", tuple)
+		}
+	}
+}
+
+func TestSplitStatementsIgnoresCommentsAndEmptyParts(t *testing.T) {
+	statements := splitStatements("-- comment\nCREATE TABLE one (id INT);\n\n; INSERT INTO one VALUES (1);")
+	if len(statements) != 2 || !strings.HasPrefix(statements[0], "CREATE TABLE") || !strings.HasPrefix(statements[1], "INSERT INTO") {
+		t.Fatalf("splitStatements() = %#v", statements)
+	}
+}
+
+func TestApplyFromCleanDatabaseAndRepeat(t *testing.T) {
+	dsn := os.Getenv("WATCHOPS_CAMPUS_MYSQL_TEST_DSN")
+	if dsn == "" {
+		t.Skip("WATCHOPS_CAMPUS_MYSQL_TEST_DSN is not set; real MySQL migration test not run")
+	}
+	configuration, err := internalmysql.ParseDSN(dsn)
+	if err != nil {
+		t.Fatalf("ParseDSN() error = %v", err)
+	}
+	if !strings.Contains(strings.ToLower(configuration.DBName), "test") {
+		t.Fatalf("integration DSN database %q must contain 'test'", configuration.DBName)
+	}
+	configuration.ParseTime = true
+	db, err := sql.Open("mysql", configuration.FormatDSN())
+	if err != nil {
+		t.Fatalf("sql.Open() error = %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if err := db.PingContext(ctx); err != nil {
+		t.Fatalf("PingContext() error = %v", err)
+	}
+	resetCampusSchema(t, ctx, db)
+	t.Cleanup(func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cleanupCancel()
+		resetCampusSchema(t, cleanupCtx, db)
+	})
+	if _, err := db.ExecContext(ctx, "CREATE TABLE phase1_legacy_sentinel (id INT PRIMARY KEY)"); err != nil {
+		t.Fatalf("create legacy sentinel: %v", err)
+	}
+	if err := Apply(ctx, db); err != nil {
+		t.Fatalf("first Apply() error = %v", err)
+	}
+	if err := Apply(ctx, db); err != nil {
+		t.Fatalf("second Apply() error = %v", err)
+	}
+	var migrationCount, departmentCount, sentinelCount int
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM schema_migrations").Scan(&migrationCount); err != nil {
+		t.Fatalf("count migrations: %v", err)
+	}
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM campus_departments").Scan(&departmentCount); err != nil {
+		t.Fatalf("count departments: %v", err)
+	}
+	if err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM information_schema.tables
+		WHERE table_schema = DATABASE() AND table_name = 'phase1_legacy_sentinel'`).Scan(&sentinelCount); err != nil {
+		t.Fatalf("count legacy sentinel: %v", err)
+	}
+	if migrationCount != 2 || departmentCount != len(fact.FrozenDepartments()) || sentinelCount != 1 {
+		t.Fatalf("migrations=%d departments=%d sentinel=%d", migrationCount, departmentCount, sentinelCount)
+	}
+	testFactRepositoryTransactions(t, ctx, db)
+}
+
+func testFactRepositoryTransactions(t *testing.T, ctx context.Context, db *sql.DB) {
+	t.Helper()
+	store, err := fact.NewMySQLStore(db)
+	if err != nil {
+		t.Fatalf("NewMySQLStore() error = %v", err)
+	}
+	service, err := fact.NewService(store)
+	if err != nil {
+		t.Fatalf("NewService() error = %v", err)
+	}
+	base := integrationPendingInput("phase1_doc", "phase1_ver_base", "1.0", "", true)
+	if err := service.CommitPendingVersion(ctx, base); err != nil {
+		t.Fatalf("commit base: %v", err)
+	}
+	if err := service.ActivateVersion(ctx, base.Version.DocumentID, base.Version.ID); err != nil {
+		t.Fatalf("activate base: %v", err)
+	}
+
+	rollback := integrationPendingInput("phase1_doc_rollback", "phase1_ver_rollback", "1.0", "", true)
+	rollback.Outbox.ID = base.Outbox.ID
+	if err := service.CommitPendingVersion(ctx, rollback); err == nil {
+		t.Fatal("commit with duplicate outbox ID succeeded")
+	}
+	for table, id := range map[string]string{
+		"campus_documents":         rollback.Version.DocumentID,
+		"campus_document_versions": rollback.Version.ID,
+		"campus_chunks":            rollback.Chunks[0].ID,
+	} {
+		var count int
+		if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table+" WHERE id = ?", id).Scan(&count); err != nil {
+			t.Fatalf("count rollback rows in %s: %v", table, err)
+		}
+		if count != 0 {
+			t.Fatalf("rollback left %d row(s) in %s", count, table)
+		}
+	}
+
+	left := integrationPendingInput("phase1_doc", "phase1_ver_left", "1.1", base.Version.ID, false)
+	right := integrationPendingInput("phase1_doc", "phase1_ver_right", "1.2", base.Version.ID, false)
+	for _, input := range []fact.PendingVersionInput{left, right} {
+		if err := service.CommitPendingVersion(ctx, input); err != nil {
+			t.Fatalf("commit %s: %v", input.Version.ID, err)
+		}
+	}
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	activationContext, cancelActivation := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancelActivation()
+	var group sync.WaitGroup
+	for _, versionID := range []string{left.Version.ID, right.Version.ID} {
+		group.Add(1)
+		go func(versionID string) {
+			defer group.Done()
+			<-start
+			results <- service.ActivateVersion(activationContext, base.Version.DocumentID, versionID)
+		}(versionID)
+	}
+	close(start)
+	group.Wait()
+	close(results)
+	successes, conflicts := 0, 0
+	for result := range results {
+		if result == nil {
+			successes++
+		} else if errors.Is(result, fact.ErrConflict) {
+			conflicts++
+		} else {
+			t.Fatalf("concurrent activation: %v", result)
+		}
+	}
+	var activeCount int
+	if err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM campus_document_versions
+		WHERE document_id = ? AND status = 'active'`, base.Version.DocumentID).Scan(&activeCount); err != nil {
+		t.Fatalf("count active versions: %v", err)
+	}
+	if successes != 1 || conflicts != 1 || activeCount != 1 {
+		t.Fatalf("successes=%d conflicts=%d active=%d", successes, conflicts, activeCount)
+	}
+
+	validated, err := service.ValidateChunks(ctx, []string{
+		base.Chunks[0].ID,
+		left.Chunks[0].ID,
+		right.Chunks[0].ID,
+	}, fact.ValidationScope{AllowedDepartments: []fact.DepartmentID{fact.DepartmentJWC}, AsOf: time.Now().UTC()})
+	if err != nil {
+		t.Fatalf("ValidateChunks() error = %v", err)
+	}
+	if len(validated) != 1 {
+		t.Fatalf("validated chunks = %#v, want one active chunk", validated)
+	}
+}
+
+func integrationPendingInput(documentID, versionID, label, supersedes string, includeDocument bool) fact.PendingVersionInput {
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	content := "integration fact for " + versionID
+	contentHash := sha256.Sum256([]byte(content))
+	sourceHash := sha256.Sum256([]byte("integration source for " + versionID))
+	input := fact.PendingVersionInput{
+		Version: fact.DocumentVersion{
+			ID: versionID, DocumentID: documentID, Version: label, Status: fact.VersionPending,
+			SourceFilename: versionID + ".docx", SourceSHA256: hex.EncodeToString(sourceHash[:]),
+			SupersedesVersionID: supersedes, CreatedAt: now, UpdatedAt: now,
+		},
+		Chunks: []fact.Chunk{{
+			ID: "chunk_" + versionID, DocumentID: documentID, VersionID: versionID,
+			DepartmentID: fact.DepartmentJWC, ChunkIndex: 0, Title: "Integration",
+			Content: content, SectionPath: []string{"Integration"}, ContentHash: hex.EncodeToString(contentHash[:]),
+			CharCount: len([]rune(content)), Metadata: map[string]any{"test": true}, CreatedAt: now,
+		}},
+		Outbox: fact.OutboxEvent{
+			ID: "event_" + versionID, AggregateType: "document_version", AggregateID: versionID,
+			EventType: "campus.document_version.pending", Payload: json.RawMessage(fmt.Sprintf(`{"version_id":%q}`, versionID)),
+			Status: fact.OutboxPending, CreatedAt: now, AvailableAt: now,
+		},
+	}
+	if includeDocument {
+		input.Document = &fact.Document{
+			ID: documentID, DepartmentID: fact.DepartmentJWC, Title: "Integration Policy",
+			DocumentType: "regulation", SourceType: "integration_test", CreatedAt: now, UpdatedAt: now,
+		}
+	}
+	return input
+}
+
+func resetCampusSchema(t *testing.T, ctx context.Context, db *sql.DB) {
+	t.Helper()
+	statements := []string{
+		"DROP TABLE IF EXISTS campus_document_relations",
+		"DROP TABLE IF EXISTS campus_chunks",
+		"DROP TABLE IF EXISTS campus_outbox_events",
+		"DROP TABLE IF EXISTS campus_document_versions",
+		"DROP TABLE IF EXISTS campus_documents",
+		"DROP TABLE IF EXISTS campus_departments",
+		"DROP TABLE IF EXISTS schema_migrations",
+		"DROP TABLE IF EXISTS phase1_legacy_sentinel",
+	}
+	for _, statement := range statements {
+		if _, err := db.ExecContext(ctx, statement); err != nil {
+			t.Fatalf("reset schema with %q: %v", statement, err)
+		}
+	}
+}

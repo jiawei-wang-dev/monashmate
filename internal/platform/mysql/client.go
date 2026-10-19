@@ -7,6 +7,7 @@ import (
 	"time"
 
 	mysqldriver "github.com/go-sql-driver/mysql"
+	mysqlmigrations "github.com/jiawei-wang-dev/WatchOps-Lite/migrations/mysql"
 )
 
 type Config struct {
@@ -77,7 +78,7 @@ func (c *Client) EnsureSchema(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	return mysqlmigrations.Apply(ctx, c.db)
 }
 
 func (c *Client) Close() error {
