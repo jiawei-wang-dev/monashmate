@@ -88,6 +88,28 @@ func TestMySQLStoreTransactionUsesOneBatchChunkInsertAndCommitsOutboxTogether(t 
 	}
 }
 
+func TestMySQLStoreCreatesDepartmentWithoutUpsert(t *testing.T) {
+	state := &transactionDriverState{}
+	db := sql.OpenDB(transactionConnector{state: state})
+	t.Cleanup(func() { _ = db.Close() })
+	store, err := NewMySQLStore(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+	if err := store.CreateDepartment(context.Background(), Department{
+		ID: "dept_exchange", Name: "国际交流处", Category: "academic", CreatedAt: now, UpdatedAt: now,
+	}); err != nil {
+		t.Fatalf("CreateDepartment() error = %v", err)
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if len(state.execQueries) != 1 || !strings.Contains(state.execQueries[0], "INSERT INTO campus_departments") ||
+		strings.Contains(strings.ToUpper(state.execQueries[0]), "ON DUPLICATE") {
+		t.Fatalf("department insert query = %q", state.execQueries)
+	}
+}
+
 func TestMySQLStoreTransactionRollsBackWhenOutboxInsertFails(t *testing.T) {
 	state := &transactionDriverState{failAtExec: 2}
 	db := sql.OpenDB(transactionConnector{state: state})

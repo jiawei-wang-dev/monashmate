@@ -8,18 +8,21 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	campusauth "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/transport/http/handler"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/transport/http/middleware"
 	webui "github.com/jiawei-wang-dev/WatchOps-Lite/web"
 )
 
 type RouterDependencies struct {
-	Chat       handler.ChatExecutor
-	MultiAgent handler.MultiAgentExecutor
-	Knowledge  handler.KnowledgeExecutor
-	Feedback   handler.FeedbackExecutor
-	Eval       handler.EvalExecutor
-	Metrics    http.Handler
+	Chat        handler.ChatExecutor
+	MultiAgent  handler.MultiAgentExecutor
+	Knowledge   handler.KnowledgeExecutor
+	Feedback    handler.FeedbackExecutor
+	Eval        handler.EvalExecutor
+	Metrics     http.Handler
+	CampusAuth  *campusauth.Service
+	Departments handler.DepartmentExecutor
 }
 
 func NewRouter(logger *slog.Logger, serviceName string, dependencies RouterDependencies) *gin.Engine {
@@ -39,6 +42,18 @@ func NewRouter(logger *slog.Logger, serviceName string, dependencies RouterDepen
 	}
 
 	api := router.Group("/api/v1")
+	campusHandler := handler.NewCampus(dependencies.CampusAuth, dependencies.Departments)
+	api.POST("/auth/login", campusHandler.Login)
+	campusAuthentication := middleware.CampusAuthentication(logger, dependencies.CampusAuth)
+	api.GET("/auth/me", campusAuthentication, campusHandler.Me)
+	api.GET("/departments", campusAuthentication, campusHandler.ListDepartments)
+	api.POST(
+		"/departments",
+		campusAuthentication,
+		middleware.RequireRoles(campusauth.RoleSystemAdmin),
+		campusHandler.CreateDepartment,
+	)
+
 	chatHandler := handler.NewChat(dependencies.Chat)
 	api.POST("/chat", chatHandler.Handle)
 	api.POST("/chat/stream", chatHandler.Stream)

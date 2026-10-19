@@ -71,6 +71,22 @@ func (s *MySQLStore) GetDepartment(ctx context.Context, id DepartmentID) (Depart
 	return getDepartment(ctx, s.db, id, false)
 }
 
+func (s *MySQLStore) CreateDepartment(ctx context.Context, department Department) error {
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO campus_departments (id, name, category, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?)`,
+		department.ID,
+		department.Name,
+		department.Category,
+		department.CreatedAt,
+		department.UpdatedAt,
+	)
+	if err != nil {
+		return mapWriteError("create department", err)
+	}
+	return nil
+}
+
 func (s *MySQLStore) GetDocument(ctx context.Context, id string) (Document, error) {
 	return getDocument(ctx, s.db, id, false)
 }

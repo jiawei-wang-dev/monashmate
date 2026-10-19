@@ -10,6 +10,8 @@ import (
 
 	agenteino "github.com/jiawei-wang-dev/WatchOps-Lite/internal/agent/eino"
 	applicationchat "github.com/jiawei-wang-dev/WatchOps-Lite/internal/application/chat"
+	campusauth "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/config"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/eval"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/feedback"
@@ -42,6 +44,17 @@ type App struct {
 // stores, tools, agents, and transports are wired here so feature packages can
 // stay focused on domain behavior instead of hidden global dependencies.
 func New(cfg config.Config, logger *slog.Logger) (*App, error) {
+	var campusTokens *campusauth.TokenManager
+	if cfg.Auth.Enabled {
+		if !cfg.MySQL.Enabled {
+			return nil, errors.New("campus auth requires MySQL")
+		}
+		var err error
+		campusTokens, err = campusauth.NewTokenManager(cfg.Auth.HMACSecret, cfg.Auth.TokenTTL.Value())
+		if err != nil {
+			return nil, err
+		}
+	}
 	var metricsHandler http.Handler
 	runtimemetrics.SetDefault(nil)
 	if cfg.RuntimeMetrics.Enabled {
@@ -259,6 +272,8 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	evalStore := eval.Store(eval.UnavailableStore{})
 	var longTermMemoryService *longterm.Service
 	var profileLoader profile.Loader
+	var campusAuthService *campusauth.Service
+	var campusFactService *fact.Service
 	// MySQL is optional for the demo path: unavailable stores preserve public API
 	// behavior while surfacing degraded feedback/eval/memory capability.
 	if cfg.MySQL.Enabled {
@@ -277,6 +292,44 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 			return nil, err
 		}
 		mysqlClient = client
+		campusFactStore, err := fact.NewMySQLStore(client.DB())
+		if err != nil {
+			_ = client.Close()
+			_ = redisClient.Close()
+			if elasticsearchClient != nil {
+				_ = elasticsearchClient.Close(context.Background())
+			}
+			return nil, err
+		}
+		campusFactService, err = fact.NewService(campusFactStore)
+		if err != nil {
+			_ = client.Close()
+			_ = redisClient.Close()
+			if elasticsearchClient != nil {
+				_ = elasticsearchClient.Close(context.Background())
+			}
+			return nil, err
+		}
+		if cfg.Auth.Enabled {
+			campusAuthStore, err := campusauth.NewMySQLStore(client.DB())
+			if err != nil {
+				_ = client.Close()
+				_ = redisClient.Close()
+				if elasticsearchClient != nil {
+					_ = elasticsearchClient.Close(context.Background())
+				}
+				return nil, err
+			}
+			campusAuthService, err = campusauth.NewService(campusAuthStore, campusTokens)
+			if err != nil {
+				_ = client.Close()
+				_ = redisClient.Close()
+				if elasticsearchClient != nil {
+					_ = elasticsearchClient.Close(context.Background())
+				}
+				return nil, err
+			}
+		}
 		mysqlFeedbackStore, err := feedback.NewMySQLStore(client.DB())
 		if err != nil {
 			_ = client.Close()
@@ -444,12 +497,14 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		logger,
 		cfg.Telemetry.ServiceName,
 		httptransport.RouterDependencies{
-			Chat:       chatService,
-			MultiAgent: multiAgentService,
-			Knowledge:  knowledgeService,
-			Feedback:   feedbackService,
-			Eval:       evalService,
-			Metrics:    metricsHandler,
+			Chat:        chatService,
+			MultiAgent:  multiAgentService,
+			Knowledge:   knowledgeService,
+			Feedback:    feedbackService,
+			Eval:        evalService,
+			Metrics:     metricsHandler,
+			CampusAuth:  campusAuthService,
+			Departments: campusFactService,
 		},
 	)
 

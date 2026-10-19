@@ -37,6 +37,13 @@ func (s *Service) GetDepartment(ctx context.Context, id DepartmentID) (Departmen
 	return s.store.GetDepartment(ctx, id)
 }
 
+func (s *Service) CreateDepartment(ctx context.Context, department Department) error {
+	if err := department.Validate(); err != nil {
+		return err
+	}
+	return s.store.CreateDepartment(ctx, department)
+}
+
 func (s *Service) CreateDocument(ctx context.Context, document Document) error {
 	if err := document.Validate(); err != nil {
 		return err

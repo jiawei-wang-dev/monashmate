@@ -8,6 +8,7 @@ import (
 type Store interface {
 	ListDepartments(context.Context) ([]Department, error)
 	GetDepartment(context.Context, DepartmentID) (Department, error)
+	CreateDepartment(context.Context, Department) error
 	GetDocument(context.Context, string) (Document, error)
 	GetVersion(context.Context, string) (DocumentVersion, error)
 	ValidateChunks(context.Context, []string, ValidationScope) (map[string]ValidatedChunk, error)

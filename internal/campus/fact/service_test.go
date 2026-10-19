@@ -481,6 +481,16 @@ func (s *memoryStore) GetDepartment(_ context.Context, id DepartmentID) (Departm
 	return department, nil
 }
 
+func (s *memoryStore) CreateDepartment(_ context.Context, department Department) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, exists := s.departments[department.ID]; exists {
+		return ErrConflict
+	}
+	s.departments[department.ID] = department
+	return nil
+}
+
 func (s *memoryStore) GetDocument(_ context.Context, id string) (Document, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -49,6 +49,18 @@ func TestNewStartsWithElasticsearchDisabled(t *testing.T) {
 	}
 }
 
+func TestNewFailsClosedWhenCampusAuthSecretIsInvalid(t *testing.T) {
+	cfg := config.Default()
+	cfg.MySQL.Enabled = true
+	cfg.Auth.Enabled = true
+	cfg.Auth.HMACSecret = "short"
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+
+	if _, err := New(cfg, logger); err == nil {
+		t.Fatal("New() error = nil, want invalid campus auth secret error")
+	}
+}
+
 func TestNewContinuesWhenMySQLIsUnavailable(t *testing.T) {
 	cfg := config.Default()
 	cfg.MySQL.Enabled = true

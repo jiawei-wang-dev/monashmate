@@ -1,6 +1,7 @@
 package fact
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -123,5 +124,26 @@ func TestNewStableID(t *testing.T) {
 	}
 	if first == second || !strings.HasPrefix(first, "doc_") || len(first) > 64 {
 		t.Fatalf("generated IDs = %q, %q", first, second)
+	}
+}
+
+func TestCreateDepartmentRejectsDuplicateWithoutOverwriting(t *testing.T) {
+	store := newMemoryStore()
+	service := newTestService(t, store)
+	now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+	department := Department{ID: "dept_exchange", Name: "国际交流处", Category: "academic", CreatedAt: now, UpdatedAt: now}
+	if err := service.CreateDepartment(context.Background(), department); err != nil {
+		t.Fatalf("CreateDepartment() error = %v", err)
+	}
+	department.Name = "覆盖名称"
+	if err := service.CreateDepartment(context.Background(), department); err == nil {
+		t.Fatal("CreateDepartment(duplicate) error = nil")
+	}
+	stored, err := service.GetDepartment(context.Background(), department.ID)
+	if err != nil {
+		t.Fatalf("GetDepartment() error = %v", err)
+	}
+	if stored.Name != "国际交流处" {
+		t.Fatalf("stored name = %q, want original value", stored.Name)
 	}
 }

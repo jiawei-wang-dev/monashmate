@@ -53,6 +53,7 @@ type Config struct {
 	MCP            MCPConfig            `json:"mcp"`
 	Traces         TracesConfig         `json:"traces"`
 	MySQL          MySQLConfig          `json:"mysql"`
+	Auth           AuthConfig           `json:"auth"`
 	LongTermMemory LongTermMemoryConfig `json:"long_term_memory"`
 	Agent          AgentConfig          `json:"agent"`
 	MultiAgent     MultiAgentConfig     `json:"multi_agent"`
@@ -176,6 +177,12 @@ type MySQLConfig struct {
 	MaxIdleConns    int      `json:"max_idle_conns"`
 	ConnMaxLifetime Duration `json:"conn_max_lifetime"`
 	RequestTimeout  Duration `json:"request_timeout"`
+}
+
+type AuthConfig struct {
+	Enabled    bool     `json:"enabled"`
+	HMACSecret string   `json:"hmac_secret"`
+	TokenTTL   Duration `json:"token_ttl"`
 }
 
 type LongTermMemoryConfig struct {
@@ -338,6 +345,10 @@ func Default() Config {
 			ConnMaxLifetime: Duration(30 * time.Minute),
 			RequestTimeout:  Duration(3 * time.Second),
 		},
+		Auth: AuthConfig{
+			Enabled:  false,
+			TokenTTL: Duration(24 * time.Hour),
+		},
 		LongTermMemory: LongTermMemoryConfig{
 			TopK: 3,
 		},
@@ -462,6 +473,7 @@ func applyEnvironment(cfg *Config) error {
 	setString("TRACES_BASE_URL", &cfg.Traces.BaseURL)
 	setString("TRACES_DEFAULT_SERVICE", &cfg.Traces.DefaultService)
 	setString("MYSQL_DSN", &cfg.MySQL.DSN)
+	setString("AUTH_HMAC_SECRET", &cfg.Auth.HMACSecret)
 	setString("AGENT_MODE", &cfg.Agent.Mode)
 	setString("AGENT_PROMPT_VERSION", &cfg.Agent.PromptVersion)
 	setString("INTENT_MODE", &cfg.Intent.Mode)
@@ -496,6 +508,7 @@ func applyEnvironment(cfg *Config) error {
 		{"TRACES_REQUEST_TIMEOUT", &cfg.Traces.RequestTimeout},
 		{"MYSQL_CONN_MAX_LIFETIME", &cfg.MySQL.ConnMaxLifetime},
 		{"MYSQL_REQUEST_TIMEOUT", &cfg.MySQL.RequestTimeout},
+		{"AUTH_TOKEN_TTL", &cfg.Auth.TokenTTL},
 		{"AGENT_TIMEOUT", &cfg.Agent.Timeout},
 		{"AGENT_TOTAL_EXECUTION_TIMEOUT", &cfg.Agent.TotalExecutionTimeout},
 		{"MULTI_AGENT_OVERALL_TIMEOUT", &cfg.MultiAgent.OverallTimeout},
@@ -644,6 +657,13 @@ func applyEnvironment(cfg *Config) error {
 			return fmt.Errorf("%sMYSQL_ENABLED must be a boolean: %w", envPrefix, err)
 		}
 		cfg.MySQL.Enabled = parsed
+	}
+	if value, ok := lookup("AUTH_ENABLED"); ok {
+		parsed, err := strconv.ParseBool(value)
+		if err != nil {
+			return fmt.Errorf("%sAUTH_ENABLED must be a boolean: %w", envPrefix, err)
+		}
+		cfg.Auth.Enabled = parsed
 	}
 	if value, ok := lookup("LLM_ENABLED"); ok {
 		parsed, err := strconv.ParseBool(value)
@@ -1039,6 +1059,17 @@ func (cfg Config) Validate() error {
 	}
 	if cfg.MySQL.Enabled && strings.TrimSpace(cfg.MySQL.DSN) == "" {
 		return errors.New("mysql.dsn is required when MySQL is enabled")
+	}
+	if cfg.Auth.TokenTTL <= 0 {
+		return errors.New("auth.token_ttl must be greater than zero")
+	}
+	if cfg.Auth.Enabled {
+		if !cfg.MySQL.Enabled {
+			return errors.New("mysql must be enabled when campus auth is enabled")
+		}
+		if len([]byte(cfg.Auth.HMACSecret)) < 32 {
+			return errors.New("auth.hmac_secret must contain at least 32 bytes when campus auth is enabled")
+		}
 	}
 	if cfg.LongTermMemory.TopK < 1 || cfg.LongTermMemory.TopK > 20 {
 		return errors.New("long_term_memory.top_k must be between 1 and 20")

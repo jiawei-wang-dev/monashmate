@@ -15,6 +15,7 @@ import (
 	"time"
 
 	internalmysql "github.com/go-sql-driver/mysql"
+	campusauth "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
 )
 
@@ -23,11 +24,13 @@ func TestListReturnsOrderedCampusMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
-	if len(migrations) != 2 {
-		t.Fatalf("migration count = %d, want 2", len(migrations))
+	if len(migrations) != 3 {
+		t.Fatalf("migration count = %d, want 3", len(migrations))
 	}
-	if migrations[0].Version != "0001_campus_fact_plane.up.sql" || migrations[1].Version != "0002_seed_campus_departments.up.sql" {
-		t.Fatalf("migration order = %q, %q", migrations[0].Version, migrations[1].Version)
+	if migrations[0].Version != "0001_campus_fact_plane.up.sql" ||
+		migrations[1].Version != "0002_seed_campus_departments.up.sql" ||
+		migrations[2].Version != "0003_campus_auth.up.sql" {
+		t.Fatalf("migration order = %q, %q, %q", migrations[0].Version, migrations[1].Version, migrations[2].Version)
 	}
 	schema := strings.Join(migrations[0].Statements, "\n")
 	for _, table := range []string{
@@ -52,6 +55,21 @@ func TestListReturnsOrderedCampusMigrations(t *testing.T) {
 	} {
 		if !strings.Contains(schema, invariant) {
 			t.Errorf("schema migration is missing invariant %s", invariant)
+		}
+	}
+	authSchema := strings.Join(migrations[2].Statements, "\n")
+	for _, invariant := range []string{
+		"CREATE TABLE IF NOT EXISTS campus_users",
+		"CREATE TABLE IF NOT EXISTS campus_user_department_scopes",
+		"uk_campus_users_username",
+		"idx_campus_users_status",
+		"idx_campus_users_role",
+		"PRIMARY KEY (user_id, department_id)",
+		"idx_campus_user_scopes_department",
+		"fk_campus_user_scopes_department",
+	} {
+		if !strings.Contains(authSchema, invariant) {
+			t.Errorf("auth migration is missing invariant %s", invariant)
 		}
 	}
 }
@@ -127,10 +145,68 @@ func TestApplyFromCleanDatabaseAndRepeat(t *testing.T) {
 		WHERE table_schema = DATABASE() AND table_name = 'phase1_legacy_sentinel'`).Scan(&sentinelCount); err != nil {
 		t.Fatalf("count legacy sentinel: %v", err)
 	}
-	if migrationCount != 2 || departmentCount != len(fact.FrozenDepartments()) || sentinelCount != 1 {
+	if migrationCount != 3 || departmentCount != len(fact.FrozenDepartments()) || sentinelCount != 1 {
 		t.Fatalf("migrations=%d departments=%d sentinel=%d", migrationCount, departmentCount, sentinelCount)
 	}
 	testFactRepositoryTransactions(t, ctx, db)
+	testAuthRepositoryAndPermissionReload(t, ctx, db)
+}
+
+func testAuthRepositoryAndPermissionReload(t *testing.T, ctx context.Context, db *sql.DB) {
+	t.Helper()
+	passwordHash, err := campusauth.HashPassword("admin123")
+	if err != nil {
+		t.Fatalf("HashPassword() error = %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO campus_users (
+			id, username, display_name, password_hash, role, status, created_at, updated_at
+		) VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`,
+		"phase2_user_jwc", "phase2_jwc_admin", "Phase 2 JWC Admin", passwordHash,
+		campusauth.RoleDepartmentAdmin, campusauth.UserActive,
+	); err != nil {
+		t.Fatalf("insert integration user: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO campus_user_department_scopes (user_id, department_id, created_at)
+		VALUES (?, ?, UTC_TIMESTAMP(6))`, "phase2_user_jwc", fact.DepartmentJWC); err != nil {
+		t.Fatalf("insert integration scope: %v", err)
+	}
+	store, err := campusauth.NewMySQLStore(db)
+	if err != nil {
+		t.Fatalf("NewMySQLStore(auth) error = %v", err)
+	}
+	tokens, err := campusauth.NewTokenManager("phase-2-integration-secret-with-32-bytes", time.Hour)
+	if err != nil {
+		t.Fatalf("NewTokenManager() error = %v", err)
+	}
+	service, err := campusauth.NewService(store, tokens)
+	if err != nil {
+		t.Fatalf("NewService(auth) error = %v", err)
+	}
+	login, err := service.Login(ctx, "phase2_jwc_admin", "admin123")
+	if err != nil {
+		t.Fatalf("Login() error = %v", err)
+	}
+	if !login.Principal.DepartmentScope.Contains(fact.DepartmentJWC) {
+		t.Fatal("login principal is missing persisted department scope")
+	}
+	if _, err := db.ExecContext(ctx, `DELETE FROM campus_user_department_scopes WHERE user_id = ?`, "phase2_user_jwc"); err != nil {
+		t.Fatalf("revoke integration scope: %v", err)
+	}
+	principal, err := service.ResolvePrincipal(ctx, login.Token)
+	if err != nil {
+		t.Fatalf("ResolvePrincipal(after revoke) error = %v", err)
+	}
+	if principal.DepartmentScope.Contains(fact.DepartmentJWC) {
+		t.Fatal("revoked scope survived in an existing token")
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE campus_users SET status = 'disabled' WHERE id = ?`, "phase2_user_jwc"); err != nil {
+		t.Fatalf("disable integration user: %v", err)
+	}
+	if _, err := service.ResolvePrincipal(ctx, login.Token); !errors.Is(err, campusauth.ErrUserDisabled) {
+		t.Fatalf("ResolvePrincipal(disabled) error = %v, want ErrUserDisabled", err)
+	}
 }
 
 func testFactRepositoryTransactions(t *testing.T, ctx context.Context, db *sql.DB) {
@@ -301,6 +377,8 @@ func integrationPendingInput(documentID, versionID, label, supersedes string, in
 func resetCampusSchema(t *testing.T, ctx context.Context, db *sql.DB) {
 	t.Helper()
 	statements := []string{
+		"DROP TABLE IF EXISTS campus_user_department_scopes",
+		"DROP TABLE IF EXISTS campus_users",
 		"DROP TABLE IF EXISTS campus_document_relations",
 		"DROP TABLE IF EXISTS campus_chunks",
 		"DROP TABLE IF EXISTS campus_outbox_events",

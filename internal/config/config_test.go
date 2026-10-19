@@ -433,6 +433,29 @@ func TestLoadAppliesMySQLEnvironment(t *testing.T) {
 	}
 }
 
+func TestCampusAuthConfigurationIsFailClosed(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("WATCHOPS_MYSQL_ENABLED", "true")
+	t.Setenv("WATCHOPS_AUTH_ENABLED", "true")
+	if _, err := Load(path); err == nil {
+		t.Fatal("Load() error = nil, want missing HMAC secret error")
+	}
+
+	t.Setenv("WATCHOPS_AUTH_HMAC_SECRET", "phase-2-test-secret-that-is-at-least-32-bytes")
+	t.Setenv("WATCHOPS_AUTH_TOKEN_TTL", "2h")
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !cfg.Auth.Enabled || cfg.Auth.TokenTTL.Value() != 2*time.Hour {
+		t.Fatalf("Auth config = %#v", cfg.Auth)
+	}
+}
+
 func TestLoadAppliesTelemetryEnvironment(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, []byte(`{}`), 0o600); err != nil {
