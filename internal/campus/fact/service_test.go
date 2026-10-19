@@ -97,6 +97,115 @@ func TestActivationArchivesOldVersionAndRejectsDuplicateSource(t *testing.T) {
 	}
 }
 
+func TestActivateVersionRejectsUnavailableTargetWithoutArchivingCurrent(t *testing.T) {
+	activationTime := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name      string
+		configure func(*DocumentVersion)
+		wantError error
+	}{
+		{
+			name: "future effective",
+			configure: func(version *DocumentVersion) {
+				effectiveAt := activationTime.Add(time.Nanosecond)
+				version.EffectiveAt = &effectiveAt
+			},
+			wantError: ErrVersionNotEffective,
+		},
+		{
+			name: "expiry equals activation time",
+			configure: func(version *DocumentVersion) {
+				expiresAt := activationTime
+				version.ExpiresAt = &expiresAt
+			},
+			wantError: ErrVersionExpired,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			store := newMemoryStore()
+			service := newTestService(t, store)
+			base := pendingInput("doc_activation_reject", "ver_activation_base", "1.0", DepartmentJWC, "", true)
+			mustCommitAndActivate(t, service, base)
+			target := pendingInput("doc_activation_reject", "ver_activation_target", "1.1", DepartmentJWC, base.Version.ID, false)
+			test.configure(&target.Version)
+			mustCommit(t, service, target)
+
+			err := service.ActivateVersion(context.Background(), target.Version.DocumentID, target.Version.ID)
+			if !errors.Is(err, test.wantError) {
+				t.Fatalf("ActivateVersion() error = %v, want %v", err, test.wantError)
+			}
+
+			oldVersion, err := service.GetVersion(context.Background(), base.Version.ID)
+			if err != nil {
+				t.Fatalf("GetVersion(old) error = %v", err)
+			}
+			pendingVersion, err := service.GetVersion(context.Background(), target.Version.ID)
+			if err != nil {
+				t.Fatalf("GetVersion(target) error = %v", err)
+			}
+			if oldVersion.Status != VersionActive || oldVersion.ArchivedAt != nil {
+				t.Fatalf("old version status = %s, archived_at = %v; want active and unarchived", oldVersion.Status, oldVersion.ArchivedAt)
+			}
+			if pendingVersion.Status != VersionPending || pendingVersion.ActivatedAt != nil {
+				t.Fatalf("target status = %s, activated_at = %v; want pending and unactivated", pendingVersion.Status, pendingVersion.ActivatedAt)
+			}
+		})
+	}
+}
+
+func TestActivateVersionAllowsEffectiveAndExpiryBoundaries(t *testing.T) {
+	activationTime := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name      string
+		configure func(*DocumentVersion)
+	}{
+		{
+			name: "effective time equals activation time",
+			configure: func(version *DocumentVersion) {
+				effectiveAt := activationTime
+				version.EffectiveAt = &effectiveAt
+			},
+		},
+		{
+			name: "expiry is after activation time",
+			configure: func(version *DocumentVersion) {
+				expiresAt := activationTime.Add(time.Nanosecond)
+				version.ExpiresAt = &expiresAt
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			store := newMemoryStore()
+			service := newTestService(t, store)
+			base := pendingInput("doc_activation_allow", "ver_activation_base", "1.0", DepartmentJWC, "", true)
+			mustCommitAndActivate(t, service, base)
+			target := pendingInput("doc_activation_allow", "ver_activation_target", "1.1", DepartmentJWC, base.Version.ID, false)
+			test.configure(&target.Version)
+			mustCommit(t, service, target)
+
+			if err := service.ActivateVersion(context.Background(), target.Version.DocumentID, target.Version.ID); err != nil {
+				t.Fatalf("ActivateVersion() error = %v", err)
+			}
+
+			oldVersion, err := service.GetVersion(context.Background(), base.Version.ID)
+			if err != nil {
+				t.Fatalf("GetVersion(old) error = %v", err)
+			}
+			activeVersion, err := service.GetVersion(context.Background(), target.Version.ID)
+			if err != nil {
+				t.Fatalf("GetVersion(target) error = %v", err)
+			}
+			if oldVersion.Status != VersionArchived || activeVersion.Status != VersionActive {
+				t.Fatalf("version statuses = %s, %s; want archived, active", oldVersion.Status, activeVersion.Status)
+			}
+		})
+	}
+}
+
 func TestConcurrentActivationLeavesAtMostOneActiveVersion(t *testing.T) {
 	store := newMemoryStore()
 	service := newTestService(t, store)
@@ -167,11 +276,14 @@ func TestBatchFactValidationAppliesStatusScopeAndTimeRules(t *testing.T) {
 	expired := pendingInput("doc_expired", "ver_expired", "1.0", DepartmentJWC, "", true)
 	expiredAt := asOf
 	expired.Version.ExpiresAt = &expiredAt
+	service.now = func() time.Time { return asOf.Add(-time.Hour) }
 	mustCommitAndActivate(t, service, expired)
 	future := pendingInput("doc_future", "ver_future", "1.0", DepartmentJWC, "", true)
 	effectiveAt := asOf.Add(time.Hour)
 	future.Version.EffectiveAt = &effectiveAt
+	service.now = func() time.Time { return effectiveAt }
 	mustCommitAndActivate(t, service, future)
+	service.now = func() time.Time { return asOf }
 	wrongDepartment := pendingInput("doc_finance", "ver_finance", "1.0", DepartmentCWC, "", true)
 	mustCommitAndActivate(t, service, wrongDepartment)
 	archived := pendingInput("doc_history", "ver_history_1", "1.0", DepartmentJWC, "", true)

@@ -159,6 +159,24 @@ func (s *Service) ActivateVersion(ctx context.Context, documentID, versionID str
 			return fmt.Errorf("%w: version %s cannot transition from %s to active", ErrConflict, versionID, target.Status)
 		}
 		now := s.now().UTC()
+		if target.EffectiveAt != nil && target.EffectiveAt.After(now) {
+			return fmt.Errorf(
+				"%w: version %s becomes effective at %s after activation time %s",
+				ErrVersionNotEffective,
+				versionID,
+				target.EffectiveAt.UTC().Format(time.RFC3339Nano),
+				now.Format(time.RFC3339Nano),
+			)
+		}
+		if target.ExpiresAt != nil && !target.ExpiresAt.After(now) {
+			return fmt.Errorf(
+				"%w: version %s expired at %s on or before activation time %s",
+				ErrVersionExpired,
+				versionID,
+				target.ExpiresAt.UTC().Format(time.RFC3339Nano),
+				now.Format(time.RFC3339Nano),
+			)
+		}
 
 		active, err := transaction.FindActiveVersionForUpdate(ctx, documentID)
 		switch {

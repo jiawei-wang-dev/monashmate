@@ -17,6 +17,8 @@ var (
 	ErrUnavailable         = errors.New("campus fact store unavailable")
 	ErrConflict            = errors.New("campus fact conflict")
 	ErrDuplicateSourceHash = errors.New("duplicate document version source hash")
+	ErrVersionNotEffective = errors.New("document version is not effective")
+	ErrVersionExpired      = errors.New("document version is expired")
 )
 
 type DepartmentID string

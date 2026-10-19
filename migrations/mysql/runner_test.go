@@ -151,6 +151,28 @@ func testFactRepositoryTransactions(t *testing.T, ctx context.Context, db *sql.D
 		t.Fatalf("activate base: %v", err)
 	}
 
+	future := integrationPendingInput("phase1_doc", "phase1_ver_future", "1.1", base.Version.ID, false)
+	futureEffectiveAt := time.Now().UTC().Add(time.Hour)
+	future.Version.EffectiveAt = &futureEffectiveAt
+	if err := service.CommitPendingVersion(ctx, future); err != nil {
+		t.Fatalf("commit future version: %v", err)
+	}
+	if err := service.ActivateVersion(ctx, future.Version.DocumentID, future.Version.ID); !errors.Is(err, fact.ErrVersionNotEffective) {
+		t.Fatalf("activate future version error = %v, want ErrVersionNotEffective", err)
+	}
+	assertIntegrationActivationState(t, ctx, service, base.Version.ID, future.Version.ID)
+
+	expired := integrationPendingInput("phase1_doc", "phase1_ver_expired", "1.1", base.Version.ID, false)
+	expiredAt := time.Now().UTC().Add(-time.Hour)
+	expired.Version.ExpiresAt = &expiredAt
+	if err := service.CommitPendingVersion(ctx, expired); err != nil {
+		t.Fatalf("commit expired version: %v", err)
+	}
+	if err := service.ActivateVersion(ctx, expired.Version.DocumentID, expired.Version.ID); !errors.Is(err, fact.ErrVersionExpired) {
+		t.Fatalf("activate expired version error = %v, want ErrVersionExpired", err)
+	}
+	assertIntegrationActivationState(t, ctx, service, base.Version.ID, expired.Version.ID)
+
 	rollback := integrationPendingInput("phase1_doc_rollback", "phase1_ver_rollback", "1.0", "", true)
 	rollback.Outbox.ID = base.Outbox.ID
 	if err := service.CommitPendingVersion(ctx, rollback); err == nil {
@@ -223,6 +245,24 @@ func testFactRepositoryTransactions(t *testing.T, ctx context.Context, db *sql.D
 	}
 	if len(validated) != 1 {
 		t.Fatalf("validated chunks = %#v, want one active chunk", validated)
+	}
+}
+
+func assertIntegrationActivationState(t *testing.T, ctx context.Context, service *fact.Service, activeID, pendingID string) {
+	t.Helper()
+	active, err := service.GetVersion(ctx, activeID)
+	if err != nil {
+		t.Fatalf("get active version: %v", err)
+	}
+	pending, err := service.GetVersion(ctx, pendingID)
+	if err != nil {
+		t.Fatalf("get pending version: %v", err)
+	}
+	if active.Status != fact.VersionActive || active.ArchivedAt != nil {
+		t.Fatalf("current version status = %s, archived_at = %v; want active and unarchived", active.Status, active.ArchivedAt)
+	}
+	if pending.Status != fact.VersionPending || pending.ActivatedAt != nil {
+		t.Fatalf("target version status = %s, activated_at = %v; want pending and unactivated", pending.Status, pending.ActivatedAt)
 	}
 }
 

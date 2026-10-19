@@ -80,15 +80,20 @@ Activation uses a separate transaction:
 
 1. lock the logical document row with `SELECT ... FOR UPDATE`;
 2. lock and require the target version to be `pending`;
-3. lock the current active version, if any;
-4. require the target's `SupersedesVersionID` to match the current active
+3. require the target to be effective at the activation time and not expired;
+4. lock the current active version, if any;
+5. require the target's `SupersedesVersionID` to match the current active
    version;
-5. archive the current active version;
-6. activate the target and commit.
+6. archive the current active version;
+7. activate the target and commit.
 
 All activation attempts for one document serialize on the document row. A
 stale concurrent candidate fails with `ErrConflict`, leaving at most one active
-version. Archived and failed versions cannot be reactivated.
+version. A future-effective candidate fails with `ErrVersionNotEffective`; a
+candidate whose expiry is at or before the activation time fails with
+`ErrVersionExpired`. Both remain pending, and the transaction leaves the
+current active version unchanged. Archived and failed versions cannot be
+reactivated.
 
 ## Batch fact validation
 
@@ -108,8 +113,10 @@ Set `WATCHOPS_CAMPUS_MYSQL_TEST_DSN` to a dedicated database whose name contains
 `test` to run the destructive clean-schema integration test. It verifies clean
 migration, repeat application, coexistence with a legacy sentinel table,
 transaction rollback on outbox failure, concurrent activation, and real SQL
-fact validation. Without this variable, the test explicitly reports `SKIP`;
-all domain, service, repository-query, and race tests still run without MySQL.
+fact validation. It also checks that rejected future-effective and expired
+activations do not archive the current active version. Without this variable,
+the test explicitly reports `SKIP`; all domain, service, repository-query, and
+race tests still run without MySQL.
 
 ## Deliberate exclusions
 
