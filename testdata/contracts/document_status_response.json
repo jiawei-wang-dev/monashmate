@@ -1,0 +1,8 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "doc_id": "doc-example",
+    "status": "archived"
+  }
+}

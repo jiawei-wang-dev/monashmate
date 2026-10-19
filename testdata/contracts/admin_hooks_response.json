@@ -1,0 +1,16 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": [
+    {
+      "_id": "hook-example",
+      "name": "示例钩子",
+      "scope": "department",
+      "trigger": {"event": "before_answer"},
+      "action": {"type": "require_citation"},
+      "confidence": 1.0,
+      "status": "active",
+      "auto_generated": false
+    }
+  ]
+}

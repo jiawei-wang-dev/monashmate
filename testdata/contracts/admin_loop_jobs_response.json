@@ -1,0 +1,14 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": [
+    {
+      "_id": "job-loop-example",
+      "type": "run_loop",
+      "status": "queued",
+      "progress": {"stage": "observe", "detail": "waiting"},
+      "created_at": "2026-10-19T00:00:00Z",
+      "updated_at": "2026-10-19T00:00:00Z"
+    }
+  ]
+}

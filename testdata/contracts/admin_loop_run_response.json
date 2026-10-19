@@ -1,0 +1,10 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "queued": true,
+    "job_id": "job-loop-example",
+    "status": "queued",
+    "message": "loop job queued"
+  }
+}

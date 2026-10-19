@@ -1,0 +1,11 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "_id": "dept_example",
+    "name": "示例部门",
+    "name_en": "Example Department",
+    "category": "academic",
+    "admin_users": ["example_admin"]
+  }
+}

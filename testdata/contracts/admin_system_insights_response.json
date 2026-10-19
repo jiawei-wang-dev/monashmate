@@ -1,0 +1,20 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "memory_planes": [
+      {"key": "working", "name": "Working Memory", "count": 1, "detail": "session context", "store": "redis"},
+      {"key": "episodic", "name": "Episodic Memory", "count": 2, "detail": "conversation events", "store": "mysql"},
+      {"key": "user", "name": "User Memory", "count": 1, "detail": "consented preferences", "store": "mysql"},
+      {"key": "organization", "name": "Organization Memory", "count": 0, "detail": "source-backed knowledge", "store": "mysql"},
+      {"key": "learning", "name": "Learning Memory", "count": 0, "detail": "governed adaptations", "store": "mysql"}
+    ],
+    "fact_plane": {"documents": 7, "active_documents": 7, "chunks": 42, "relations": 0, "conflicts": 0},
+    "governance": {"usage_records": 1, "stale_org_memory": 0, "pending_candidates": 0},
+    "evolution": {"strategy_versions": 0, "executions": 0, "experiments": [], "proposals": [], "treatment": 0, "control": 0},
+    "signals": {"up": 1},
+    "recent_traces": [
+      {"id": "trace-example", "query": "开题报告字数", "latency_ms": 120, "success": true, "intent": "policy_qa", "created_at": "2026-10-19T00:00:00Z"}
+    ]
+  }
+}

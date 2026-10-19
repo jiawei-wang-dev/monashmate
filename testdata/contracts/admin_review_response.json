@@ -1,0 +1,29 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "_id": "review-example",
+    "dept_id": "dept_zfxy",
+    "doc_id": "doc-example",
+    "doc_title": "研究生开题报告通知-中法未来",
+    "status": "pending",
+    "qa_pairs": [
+      {
+        "question": "开题报告字数要求是多少？",
+        "expected": "不少于5000字",
+        "answer": "开题报告应不少于5000字。",
+        "citations": [],
+        "confidence": 0.94,
+        "verdict": null,
+        "correct": null,
+        "correction": ""
+      }
+    ],
+    "total": 1,
+    "correct": 0,
+    "accuracy": null,
+    "created_at": "2026-10-19T00:00:00Z",
+    "reviewed_at": null,
+    "reviewed_by": null
+  }
+}

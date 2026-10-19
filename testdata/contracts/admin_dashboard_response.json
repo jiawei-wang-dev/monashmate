@@ -1,0 +1,28 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "loop_phase_global": "human_in_loop",
+    "loop_enabled": true,
+    "thresholds": {"review_accuracy": 0.9},
+    "departments": [
+      {
+        "_id": "dept_zfxy",
+        "name": "中法学院",
+        "name_en": "Sino-French Institute",
+        "category": "academic",
+        "doc_count": 4,
+        "chunk_count": 20,
+        "skill_count": 0,
+        "conflict_count": 0
+      }
+    ],
+    "skills": [],
+    "hooks": [],
+    "rules": [],
+    "feedback": {"total": 1, "up": 1, "down": 0, "adoption_rate": 1.0},
+    "trace_count": 1,
+    "pending_review_count": 0,
+    "test_question_count": 10
+  }
+}

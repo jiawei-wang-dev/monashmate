@@ -1,0 +1,30 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "_id": "job-loop-example",
+    "type": "run_loop",
+    "status": "completed",
+    "progress": {"stage": "done", "detail": "cycle completed"},
+    "result": {
+      "cycle_id": "cycle-example",
+      "started_at": "2026-10-19T00:00:00Z",
+      "completed_at": "2026-10-19T00:00:01Z",
+      "duration_ms": 1000,
+      "observed": 1,
+      "bad_cases": 0,
+      "signals": {"up": 1},
+      "reflect": {"root_causes": {}, "suggestions": []},
+      "adaptations": [],
+      "deployed": {"skills": 0, "hooks": 0, "rules": 0, "rolled_back": 0},
+      "before": {},
+      "after": {},
+      "changes": {},
+      "summary": "No adaptation required.",
+      "next_action": "continue_observation",
+      "memory_retention": {}
+    },
+    "created_at": "2026-10-19T00:00:00Z",
+    "updated_at": "2026-10-19T00:00:01Z"
+  }
+}

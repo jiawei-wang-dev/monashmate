@@ -1,0 +1,14 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "token": "v1.example-token",
+    "user": {
+      "id": "student",
+      "username": "student",
+      "name": "Student",
+      "role": "student",
+      "dept_id": ""
+    }
+  }
+}

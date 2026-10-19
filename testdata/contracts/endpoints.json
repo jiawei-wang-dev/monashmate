@@ -1,0 +1,57 @@
+{
+  "source": {
+    "repository": "wenshu-project",
+    "branch": "migration/go-gin-eino",
+    "commit": "bc63b9e32c91c84a891dc7e3593ed1b603a6ccce",
+    "path": "web/src/lib/api.ts",
+    "sha256": "ff96ef35118e188018d42da2ee59a37740ee7111570db91b0d94a82e3a90da8c"
+  },
+  "response_envelope": {
+    "required_fields": ["code", "message", "data"],
+    "success_code": 0,
+    "healthz_uses_envelope": false
+  },
+  "authentication": {
+    "scheme": "Bearer",
+    "token_storage_key": "wenshu_token"
+  },
+  "endpoints": [
+    {"method": "POST", "path": "/api/v1/auth/login", "client": "login", "request": "auth_login_request.json", "response": "auth_login_response.json"},
+    {"method": "GET", "path": "/api/v1/auth/me", "client": "me", "response": "auth_me_response.json"},
+    {"method": "GET", "path": "/api/v1/departments", "client": "listDepartments", "response": "departments_response.json"},
+    {"method": "POST", "path": "/api/v1/departments", "client": "createDepartment", "request": "department_create_request.json", "response": "department_create_response.json"},
+    {"method": "POST", "path": "/api/v1/chat", "client": "askQuestion", "request": "chat_request.json", "response": "chat_response.json"},
+    {"method": "GET", "path": "/api/v1/chat/sessions", "client": "listSessions", "response": "chat_sessions_response.json"},
+    {"method": "GET", "path": "/api/v1/chat/{session_id}/history", "client": "sessionHistory", "response": "chat_history_response.json"},
+    {"method": "DELETE", "path": "/api/v1/chat/{session_id}", "client": "deleteSession", "response": "chat_delete_response.json"},
+    {"method": "POST", "path": "/api/v1/feedback", "client": "submitFeedback", "request": "feedback_request.json", "response": "feedback_response.json"},
+    {"method": "POST", "path": "/api/v1/feedback/implicit", "client": "submitImplicitFeedback", "request": "feedback_implicit_request.json", "response": "feedback_implicit_response.json"},
+    {"method": "GET", "path": "/api/v1/documents", "client": "listDocuments", "query": ["dept_id", "status"], "response": "documents_response.json"},
+    {"method": "GET", "path": "/api/v1/documents/{id}", "client": "getDocument", "response": "document_response.json"},
+    {"method": "POST", "path": "/api/v1/documents/upload", "client": "uploadDocument", "content_type": "multipart/form-data", "form_fields": ["file", "dept_id", "uploaded_by"], "response": "document_upload_response.json"},
+    {"method": "GET", "path": "/api/v1/documents/jobs/{job_id}", "client": "getUploadJob", "response": "document_job_response.json"},
+    {"method": "POST", "path": "/api/v1/documents/{id}/status", "client": "updateDocumentStatus", "request": "document_status_request.json", "response": "document_status_response.json"},
+    {"method": "GET", "path": "/api/v1/admin/dashboard", "client": "dashboard", "response": "admin_dashboard_response.json"},
+    {"method": "GET", "path": "/api/v1/admin/agents", "client": "agents", "response": "admin_agents_response.json"},
+    {"method": "GET", "path": "/api/v1/admin/review/orders", "client": "listReviewOrders", "query": ["dept_id", "status"], "response": "admin_review_orders_response.json"},
+    {"method": "GET", "path": "/api/v1/admin/review/orders/{id}", "client": "getReviewOrder", "response": "admin_review_response.json"},
+    {"method": "POST", "path": "/api/v1/admin/review/orders/{id}/submit", "client": "submitReview", "request": "admin_review_submit_request.json", "response": "admin_review_response.json"},
+    {"method": "POST", "path": "/api/v1/admin/documents/{doc_id}/review", "client": "generateReview", "response_type": "ReviewOrder|null"},
+    {"method": "GET", "path": "/api/v1/admin/skills", "client": "listSkills", "query": ["status"], "response": "admin_skills_response.json"},
+    {"method": "POST", "path": "/api/v1/admin/skills/{id}/approve", "client": "approveSkill", "response_type": "Skill"},
+    {"method": "GET", "path": "/api/v1/admin/hooks", "client": "listHooks", "response": "admin_hooks_response.json"},
+    {"method": "GET", "path": "/api/v1/admin/rules", "client": "listRules", "response": "admin_rules_response.json"},
+    {"method": "POST", "path": "/api/v1/admin/loop/run", "client": "runLoop", "response": "admin_loop_run_response.json"},
+    {"method": "GET", "path": "/api/v1/admin/loop/jobs/{job_id}", "client": "getLoopJob", "response": "admin_loop_job_response.json"},
+    {"method": "GET", "path": "/api/v1/admin/loop/jobs", "client": "listLoopJobs", "query": ["limit"], "response": "admin_loop_jobs_response.json"},
+    {"method": "GET", "path": "/api/v1/admin/loop/stats", "client": "loopStats", "response_type": "Record<string, unknown>"},
+    {"method": "GET", "path": "/api/v1/admin/feedback/pending", "client": "pendingFeedback", "response_type": "Record<string, unknown>[]"},
+    {"method": "GET", "path": "/api/v1/admin/traces", "client": "listTraces", "query": ["limit"], "response_type": "Record<string, unknown>[]"},
+    {"method": "GET", "path": "/api/v1/admin/system-insights", "client": "systemInsights", "response": "admin_system_insights_response.json"},
+    {"method": "POST", "path": "/api/v1/admin/loop/phase", "client": "setLoopPhase", "request": "admin_loop_phase_request.json", "response": "admin_loop_phase_response.json"},
+    {"method": "GET", "path": "/api/v1/memory/me", "client": "myMemories", "response": "memory_response.json"},
+    {"method": "POST", "path": "/api/v1/memory/me", "client": "rememberForMe", "request": "memory_create_request.json", "response": "memory_create_response.json"},
+    {"method": "DELETE", "path": "/api/v1/memory/me/{id}", "client": "forgetMemory", "response": "memory_delete_response.json"},
+    {"method": "GET", "path": "/healthz", "client": "checkHealth", "response_type": "HTTP success status only"}
+  ]
+}

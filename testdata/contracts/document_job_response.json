@@ -1,0 +1,14 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "_id": "job-upload-example",
+    "type": "document_ingest",
+    "status": "completed",
+    "result": {
+      "document_id": "doc-example",
+      "relations": 0,
+      "review_id": "review-example"
+    }
+  }
+}

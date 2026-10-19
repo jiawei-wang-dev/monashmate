@@ -1,0 +1,15 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": [
+    {
+      "_id": "rule-example",
+      "name": "示例规则",
+      "scope": "department",
+      "content": "回答必须引用受控来源。",
+      "priority": 50,
+      "status": "active",
+      "auto_generated": false
+    }
+  ]
+}

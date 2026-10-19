@@ -1,0 +1,9 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "queued": true,
+    "job_id": "job-upload-example",
+    "file_name": "研究生开题报告通知-中法未来.docx"
+  }
+}

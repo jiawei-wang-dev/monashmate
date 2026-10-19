@@ -1,0 +1,12 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": [
+    {
+      "session_id": "session-example",
+      "title": "开题报告字数要求",
+      "message_count": 2,
+      "updated_at": "2026-10-19T00:00:00Z"
+    }
+  ]
+}

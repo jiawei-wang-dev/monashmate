@@ -1,0 +1,11 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "id": "admin",
+    "username": "admin",
+    "name": "Administrator",
+    "role": "admin",
+    "dept_id": ""
+  }
+}

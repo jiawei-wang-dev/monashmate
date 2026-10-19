@@ -1,0 +1,21 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": [
+    {
+      "_id": "dept_zfxy",
+      "name": "中法学院",
+      "name_en": "Sino-French Institute",
+      "model": "deepseek-v4-flash",
+      "temperature": 0.1,
+      "agent_config": {"max_tokens": 2048},
+      "loop_phase": "human_in_loop",
+      "review_stats": {"total": 0, "correct": 0, "accuracy": 0.0},
+      "doc_count": 4,
+      "skill_count": 0,
+      "hook_count": 0,
+      "hot_queries": [{"q": "开题报告", "n": 1}],
+      "replicas": 1
+    }
+  ]
+}

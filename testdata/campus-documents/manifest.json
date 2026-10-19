@@ -1,0 +1,75 @@
+{
+  "classification": "controlled_sample_evaluation_asset",
+  "production_authoritative": false,
+  "source": {
+    "repository": "wenshu-project",
+    "branch": "migration/go-gin-eino",
+    "commit": "bc63b9e32c91c84a891dc7e3593ed1b603a6ccce",
+    "root": "department_files"
+  },
+  "documents": [
+    {
+      "relative_path": "department_files/中法学院/中法宿舍行李寄存承诺书.docx",
+      "department_id": "dept_zfxy",
+      "department_name": "中法学院",
+      "filename": "中法宿舍行李寄存承诺书.docx",
+      "file_type": "docx",
+      "size_bytes": 13692,
+      "sha256": "2bd005d4dd17c6592535dc7b3598061df2c4fb36db33820c68ff8cf8788d4acb"
+    },
+    {
+      "relative_path": "department_files/中法学院/开题答辩分组安排.docx",
+      "department_id": "dept_zfxy",
+      "department_name": "中法学院",
+      "filename": "开题答辩分组安排.docx",
+      "file_type": "docx",
+      "size_bytes": 22765,
+      "sha256": "90415a7e7912e3b1b9d98bdfe8d11569a44d9afad894d60f3c7d697a2a7f04e3"
+    },
+    {
+      "relative_path": "department_files/中法学院/心理测评操作说明.pdf",
+      "department_id": "dept_zfxy",
+      "department_name": "中法学院",
+      "filename": "心理测评操作说明.pdf",
+      "file_type": "pdf",
+      "size_bytes": 467822,
+      "sha256": "b0277e601f74ca5dad313f782ef61ccc131e85afc49759546664125fa3e15ee9"
+    },
+    {
+      "relative_path": "department_files/中法学院/研究生开题报告通知-中法未来.docx",
+      "department_id": "dept_zfxy",
+      "department_name": "中法学院",
+      "filename": "研究生开题报告通知-中法未来.docx",
+      "file_type": "docx",
+      "size_bytes": 165874,
+      "sha256": "02d65847b017394ba0c4a63b2691568a8b501557bf718ea8cbf7be75c8c5a1a6"
+    },
+    {
+      "relative_path": "department_files/后勤与安全保卫部/关于校园防汛应急响应措施的通知.docx",
+      "department_id": "dept_hqaq",
+      "department_name": "后勤与安全保卫部",
+      "filename": "关于校园防汛应急响应措施的通知.docx",
+      "file_type": "docx",
+      "size_bytes": 15221,
+      "sha256": "d777eca26183cc9fcbd208f1e433a58fc9c5a0212c951878efd9e12f0d671a8f"
+    },
+    {
+      "relative_path": "department_files/后勤与安全保卫部/关于防御第9号超强台风“巴威”的安全提示(1)(1).pdf",
+      "department_id": "dept_hqaq",
+      "department_name": "后勤与安全保卫部",
+      "filename": "关于防御第9号超强台风“巴威”的安全提示(1)(1).pdf",
+      "file_type": "pdf",
+      "size_bytes": 315572,
+      "sha256": "4413a0f147242c5e4509e56e6d810fc31a2fb2d06cec4833ef8fa98371d72f66"
+    },
+    {
+      "relative_path": "department_files/后勤与安全保卫部/暴雨天气致全体师生的温馨提醒.docx",
+      "department_id": "dept_hqaq",
+      "department_name": "后勤与安全保卫部",
+      "filename": "暴雨天气致全体师生的温馨提醒.docx",
+      "file_type": "docx",
+      "size_bytes": 12020,
+      "sha256": "df21aa7cb9d1784dbe03cb304dab5abc91dd625f1664c16084102bd0c5de8d05"
+    }
+  ]
+}
