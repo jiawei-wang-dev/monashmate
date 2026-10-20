@@ -53,6 +53,13 @@ type Tool interface {
 	Execute(context.Context, ToolContext, ToolArguments) (ToolResult, error)
 }
 
+// ReplaySafeTool is opt-in. Tools without this marker are never invoked while
+// a DepartmentTask is running in replay mode.
+type ReplaySafeTool interface {
+	Tool
+	ReplaySafe() bool
+}
+
 type ToolRegistry struct {
 	tools map[string]Tool
 }
@@ -86,6 +93,21 @@ func (r *ToolRegistry) Resolve(allowlist []string) ([]Tool, error) {
 			return nil, fmt.Errorf("%w: %s", ErrToolNotFound, name)
 		}
 		result = append(result, tool)
+	}
+	return result, nil
+}
+
+func (r *ToolRegistry) ResolveForReplay(allowlist []string) ([]Tool, error) {
+	resolved, err := r.Resolve(allowlist)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]Tool, 0, len(resolved))
+	for _, candidate := range resolved {
+		safe, ok := candidate.(ReplaySafeTool)
+		if ok && safe.ReplaySafe() {
+			result = append(result, candidate)
+		}
 	}
 	return result, nil
 }

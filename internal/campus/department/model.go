@@ -50,6 +50,7 @@ type DepartmentTask struct {
 	AsOf                time.Time
 	ContextInput        campuscontext.Input
 	TraceID             string
+	ExecutionMode       string
 	Metadata            map[string]any
 }
 
@@ -102,9 +103,24 @@ type BudgetUsage struct {
 }
 
 type RetrievalTrace struct {
-	Mode           retrieval.Mode `json:"mode"`
-	ResultCount    int            `json:"result_count"`
-	ValidatedCount int            `json:"validated_count"`
+	Mode           retrieval.Mode            `json:"mode"`
+	ResultCount    int                       `json:"result_count"`
+	ValidatedCount int                       `json:"validated_count"`
+	Candidates     []RetrievalCandidateTrace `json:"candidates,omitempty"`
+}
+
+type RetrievalCandidateTrace struct {
+	ChunkID      string            `json:"chunk_id"`
+	DocumentID   string            `json:"document_id"`
+	VersionID    string            `json:"version_id"`
+	DepartmentID fact.DepartmentID `json:"department_id"`
+	BM25Rank     *int              `json:"bm25_rank,omitempty"`
+	BM25Score    *float64          `json:"bm25_score,omitempty"`
+	DenseRank    *int              `json:"dense_rank,omitempty"`
+	DenseScore   *float64          `json:"dense_score,omitempty"`
+	RRFScore     float64           `json:"rrf_score,omitempty"`
+	RerankScore  *float64          `json:"rerank_score,omitempty"`
+	Accepted     bool              `json:"accepted"`
 }
 
 type BusinessTrace struct {

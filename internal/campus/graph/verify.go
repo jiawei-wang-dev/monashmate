@@ -61,6 +61,8 @@ func (r *Runtime) verifyCurrentState(ctx context.Context) (VerificationResult, e
 		state.TraceMetadata.Events = append(state.TraceMetadata.Events,
 			TraceEvent{Node: "verify", Outcome: string(result.Outcome), Duration: time.Since(started),
 				Attributes: map[string]string{"issue_count": fmt.Sprint(len(result.Issues))}})
+		r.recordBusinessEvent(ctx, state, BusinessTraceEvent{Type: EventVerifyCompleted, Timestamp: r.now(),
+			Outcome: string(result.Outcome), Payload: result})
 		return nil
 	}); err != nil {
 		return VerificationResult{}, err
@@ -250,6 +252,9 @@ func (r *Runtime) retrySynthesisNode(ctx context.Context, _ nodeSignal) (nodeSig
 			state.TraceMetadata.Events = append(state.TraceMetadata.Events,
 				TraceEvent{Node: "retry_synthesis", Outcome: map[bool]string{true: "error", false: "success"}[generateErr != nil],
 					Duration: time.Since(started), Attributes: map[string]string{"retry": fmt.Sprint(state.RetryState.SynthesisRetries)}})
+			r.recordBusinessEvent(ctx, state, BusinessTraceEvent{Type: EventSynthesisCompleted, Timestamp: r.now(),
+				Outcome: map[bool]string{true: "error", false: "retry_success"}[generateErr != nil],
+				Payload: synthesisEventPayload(draft, failure != "")})
 			return nil
 		}); err != nil {
 			return nodeSignal{}, err

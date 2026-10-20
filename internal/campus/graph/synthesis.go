@@ -47,8 +47,19 @@ func (r *Runtime) synthesisNode(ctx context.Context, _ nodeSignal) (nodeSignal, 
 		state.TraceMetadata.Events = append(state.TraceMetadata.Events,
 			TraceEvent{Node: "synthesis", Outcome: outcome, Duration: time.Since(started),
 				Attributes: map[string]string{"claim_count": fmt.Sprint(len(draft.Claims))}})
+		r.recordBusinessEvent(ctx, state, BusinessTraceEvent{Type: EventSynthesisCompleted, Timestamp: r.now(), Outcome: outcome,
+			Payload: synthesisEventPayload(draft, failure != "")})
 		return nil
 	})
+}
+
+func synthesisEventPayload(draft AnswerDraft, failed bool) SynthesisEventPayload {
+	claims := make([]string, 0, len(draft.Claims))
+	for _, claim := range draft.Claims {
+		claims = append(claims, claim.ClaimID)
+	}
+	return SynthesisEventPayload{ClaimIDs: claims, EvidenceIDs: append([]evidence.EvidenceID(nil), draft.UsedEvidenceIDs...),
+		Missing: append([]string(nil), draft.MissingRequirements...), Confidence: draft.Confidence, ProviderFailed: failed}
 }
 
 func synthesisInput(ctx context.Context) (SynthesisInput, error) {

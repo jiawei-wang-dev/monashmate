@@ -55,6 +55,15 @@ type Request struct {
 	StructuredInput StructuredInput   `json:"structured_input"`
 	AsOf            time.Time         `json:"as_of"`
 	TraceMetadata   map[string]string `json:"trace_metadata,omitempty"`
+	ExecutionMode   ExecutionMode     `json:"execution_mode,omitempty"`
+	Replay          *ReplaySnapshot   `json:"-"`
+	BusinessTraceID string            `json:"-"`
+	ResponseID      string            `json:"-"`
+}
+
+type ReplaySnapshot struct {
+	SessionFocus     *session.Focus     `json:"session_focus,omitempty"`
+	MemoryCandidates []memory.Candidate `json:"memory_candidates,omitempty"`
 }
 
 type IntentProposal struct {
@@ -195,6 +204,8 @@ type Citation struct {
 }
 
 type CampusFinalResult struct {
+	TraceID        string              `json:"trace_id,omitempty"`
+	ResponseID     string              `json:"response_id,omitempty"`
 	Outcome        FinalOutcome        `json:"outcome"`
 	SessionID      string              `json:"session_id"`
 	Answer         string              `json:"answer"`
@@ -213,6 +224,7 @@ type DegradedFlags struct {
 	SessionUnavailable bool     `json:"session_unavailable"`
 	MemoryUnavailable  bool     `json:"memory_unavailable"`
 	DepartmentPartial  bool     `json:"department_partial"`
+	TraceUnavailable   bool     `json:"trace_unavailable"`
 	Reasons            []string `json:"reasons,omitempty"`
 }
 
@@ -232,6 +244,7 @@ type GlobalTraceData struct {
 	Coverage           evidence.CoverageReport                 `json:"coverage"`
 	Degraded           DegradedFlags                           `json:"degraded"`
 	SynthesisCalls     int                                     `json:"synthesis_calls"`
+	ToolCalls          int                                     `json:"tool_calls"`
 	Verification       VerificationResult                      `json:"verification"`
 	Retry              RetryState                              `json:"retry"`
 	FinalOutcome       FinalOutcome                            `json:"final_outcome,omitempty"`
@@ -270,6 +283,11 @@ type CampusGraphState struct {
 	ResolvedSkills        []string
 	AsOf                  time.Time
 	SynthesisFailure      string
+	ExecutionMode         ExecutionMode
+	Replay                *ReplaySnapshot
+	BusinessTraceID       string
+	ResponseID            string
+	StartedAt             time.Time
 }
 
 type IntentModel interface {
@@ -359,4 +377,8 @@ type Config struct {
 	RetryBudget        GlobalRetryBudget
 	VerificationPolicy VerificationPolicy
 	MemoryLimits       memory.Query
+	BusinessTrace      BusinessTraceRecorder
+	StrategyVersions   StrategyVersions
+	TraceRetention     time.Duration
+	Now                func() time.Time
 }

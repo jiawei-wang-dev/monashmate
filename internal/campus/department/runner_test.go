@@ -82,12 +82,14 @@ type deterministicTool struct {
 	calls        int
 	active       int
 	maxActive    int
+	replaySafe   bool
 	mu           sync.Mutex
 }
 
 func (t *deterministicTool) Name() string           { return t.name }
 func (t *deterministicTool) Description() string    { return "read-only deterministic campus lookup" }
 func (t *deterministicTool) Timeout() time.Duration { return 100 * time.Millisecond }
+func (t *deterministicTool) ReplaySafe() bool       { return t.replaySafe }
 
 func (t *deterministicTool) Execute(ctx context.Context, _ ToolContext, _ ToolArguments) (ToolResult, error) {
 	t.mu.Lock()
@@ -116,6 +118,19 @@ func (t *deterministicTool) Execute(ctx context.Context, _ ToolContext, _ ToolAr
 			ObservedAt: time.Now().UTC(), RequirementKeys: []string{t.requirement}}}
 	}
 	return result, nil
+}
+
+func TestToolRegistryReplayRequiresExplicitSafeMarker(t *testing.T) {
+	unsafe := &deterministicTool{name: "unsafe"}
+	safe := &deterministicTool{name: "safe", replaySafe: true}
+	registry, err := NewToolRegistry([]Tool{unsafe, safe})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := registry.ResolveForReplay([]string{"unsafe", "safe"})
+	if err != nil || len(resolved) != 1 || resolved[0].Name() != "safe" {
+		t.Fatalf("resolved/error = %#v / %v", resolved, err)
+	}
 }
 
 func TestDefaultDepartmentConfigsAreDataDrivenAndScoped(t *testing.T) {

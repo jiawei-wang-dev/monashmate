@@ -33,11 +33,14 @@ func (r *Runtime) memoryNode(ctx context.Context, _ nodeSignal) (parallelSignal,
 		query       string
 		departments []fact.DepartmentID
 		asOf        time.Time
+		mode        ExecutionMode
+		replay      *ReplaySnapshot
 	}
 	if err := compose.ProcessState[*CampusGraphState](ctx, func(_ context.Context, state *CampusGraphState) error {
 		snapshot.principal = state.Principal
 		snapshot.query = state.RawQuery
 		snapshot.asOf = state.AsOf
+		snapshot.mode, snapshot.replay = state.ExecutionMode, state.Replay
 		if state.Route != nil {
 			snapshot.departments = append([]fact.DepartmentID(nil), state.Route.DepartmentIDs...)
 		}
@@ -47,7 +50,11 @@ func (r *Runtime) memoryNode(ctx context.Context, _ nodeSignal) (parallelSignal,
 	}
 	candidates := []memory.Candidate{}
 	degradedReason := ""
-	if r.memory == nil {
+	if snapshot.mode == ExecutionModeReplay {
+		if snapshot.replay != nil {
+			candidates = append([]memory.Candidate(nil), snapshot.replay.MemoryCandidates...)
+		}
+	} else if r.memory == nil {
 		outcome, degradedReason = "degraded", "memory_unavailable"
 	} else {
 		query := r.config.MemoryLimits
@@ -74,6 +81,12 @@ func (r *Runtime) memoryNode(ctx context.Context, _ nodeSignal) (parallelSignal,
 		state.TraceMetadata.Events = append(state.TraceMetadata.Events,
 			TraceEvent{Node: "memory", Outcome: outcome, Duration: time.Since(started),
 				Attributes: map[string]string{"candidate_count": fmt.Sprint(len(candidates))}})
+		ids := make([]string, 0, len(candidates))
+		for _, candidate := range candidates {
+			ids = append(ids, candidate.ID)
+		}
+		r.recordBusinessEvent(ctx, state, BusinessTraceEvent{Type: EventMemoryCompleted, Timestamp: r.now(), Outcome: outcome,
+			Payload: MemoryEventPayload{CandidateIDs: ids, Degraded: degradedReason != ""}})
 		return nil
 	})
 }
@@ -115,10 +128,22 @@ func (r *Runtime) departmentFanoutNode(ctx context.Context, _ nodeSignal) (paral
 		state.TraceMetadata.DepartmentStatuses = make(map[fact.DepartmentID]department.Status, len(result.Results))
 		for _, item := range result.Results {
 			state.TraceMetadata.DepartmentStatuses[item.DepartmentID] = item.Status
+			state.TraceMetadata.ToolCalls += len(item.ToolRuns)
 		}
 		state.TraceMetadata.Events = append(state.TraceMetadata.Events,
 			TraceEvent{Node: "department_fanout", Outcome: outcome, Duration: time.Since(started),
 				Attributes: map[string]string{"department_count": fmt.Sprint(len(tasks))}})
+		for _, item := range result.Results {
+			payload := departmentPayload(item)
+			for _, task := range tasks {
+				if task.TaskID == item.TaskID {
+					payload.Requirements = append([]string(nil), task.RequirementKeys...)
+					break
+				}
+			}
+			r.recordBusinessEvent(ctx, state, BusinessTraceEvent{Type: EventDepartmentCompleted,
+				Timestamp: r.now(), DepartmentID: item.DepartmentID, Outcome: string(item.Status), Payload: payload})
+		}
 		return nil
 	})
 }
@@ -177,6 +202,11 @@ func (r *Runtime) contextNode(ctx context.Context, joined map[string]any) (nodeS
 			TraceEvent{Node: "context", Outcome: outcome, Duration: time.Since(started),
 				Attributes: map[string]string{"evidence_count": fmt.Sprint(len(report.ValidEvidence)),
 					"coverage_complete": fmt.Sprint(report.Coverage.Complete)}})
+		r.recordBusinessEvent(ctx, state, BusinessTraceEvent{Type: EventContextCompleted, Timestamp: r.now(), Outcome: outcome,
+			Payload: ContextEventPayload{EvidenceIDs: append([]evidence.EvidenceID(nil), bundle.Trace.EvidenceIDs...),
+				MemoryIDs: append([]string(nil), bundle.Trace.MemoryIDsUsed...), Coverage: report.Coverage,
+				InputCharacters: bundle.Trace.InputCharacters, OutputCharacters: bundle.Trace.OutputCharacters,
+				Skills: append([]string(nil), snapshot.skills...)}})
 		return nil
 	})
 }

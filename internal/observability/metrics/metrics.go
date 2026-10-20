@@ -56,6 +56,13 @@ type Collector struct {
 	campusGlobalDuration           *prometheus.HistogramVec
 	campusGlobalVerification       *prometheus.CounterVec
 	campusGlobalRetries            prometheus.Histogram
+	campusBusinessTraceWrites      *prometheus.CounterVec
+	campusFeedback                 *prometheus.CounterVec
+	campusAttribution              *prometheus.CounterVec
+	campusReplayCases              *prometheus.CounterVec
+	campusRegressionCases          *prometheus.CounterVec
+	campusRegressionDuration       *prometheus.HistogramVec
+	campusCandidateRegressions     prometheus.Counter
 }
 
 var (
@@ -242,6 +249,28 @@ func New() *Collector {
 			Name: "watchops_campus_global_retries", Help: "Bounded synthesis retries per verification decision.",
 			Buckets: []float64{0, 1, 2},
 		}),
+		campusBusinessTraceWrites: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_business_trace_writes_total", Help: "Campus business trace writes by stage and outcome.",
+		}, []string{"stage", "status"}),
+		campusFeedback: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_feedback_total", Help: "Campus feedback by bounded type and reason.",
+		}, []string{"type", "reason"}),
+		campusAttribution: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_feedback_attribution_total", Help: "Campus feedback attribution by gap type.",
+		}, []string{"gap"}),
+		campusReplayCases: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_replay_cases_total", Help: "Campus replay case outcomes.",
+		}, []string{"outcome"}),
+		campusRegressionCases: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_regression_cases_total", Help: "Campus regression comparison outcomes.",
+		}, []string{"outcome"}),
+		campusRegressionDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: "watchops_campus_regression_duration_seconds", Help: "Campus regression suite duration by outcome.",
+			Buckets: prometheus.DefBuckets,
+		}, []string{"outcome"}),
+		campusCandidateRegressions: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "watchops_campus_candidate_regressions_total", Help: "Candidate validation runs that detected regressions.",
+		}),
 	}
 	registry.MustRegister(
 		collector.httpRequests,
@@ -289,6 +318,13 @@ func New() *Collector {
 		collector.campusGlobalDuration,
 		collector.campusGlobalVerification,
 		collector.campusGlobalRetries,
+		collector.campusBusinessTraceWrites,
+		collector.campusFeedback,
+		collector.campusAttribution,
+		collector.campusReplayCases,
+		collector.campusRegressionCases,
+		collector.campusRegressionDuration,
+		collector.campusCandidateRegressions,
 	)
 	return collector
 }
@@ -528,5 +564,48 @@ func ObserveCampusGlobalVerification(outcome string, retries int) {
 	if collector := current(); collector != nil {
 		collector.campusGlobalVerification.WithLabelValues(outcome).Inc()
 		collector.campusGlobalRetries.Observe(float64(retries))
+	}
+}
+
+func ObserveCampusBusinessTraceWrite(stage string, success bool) {
+	if collector := current(); collector != nil {
+		status := "success"
+		if !success {
+			status = "failure"
+		}
+		collector.campusBusinessTraceWrites.WithLabelValues(stage, status).Inc()
+	}
+}
+
+func ObserveCampusFeedback(kind, reason string) {
+	if collector := current(); collector != nil {
+		collector.campusFeedback.WithLabelValues(kind, reason).Inc()
+	}
+}
+
+func ObserveCampusAttribution(gap string) {
+	if collector := current(); collector != nil {
+		collector.campusAttribution.WithLabelValues(gap).Inc()
+	}
+}
+
+func ObserveCampusReplay(outcome string) {
+	if collector := current(); collector != nil {
+		collector.campusReplayCases.WithLabelValues(outcome).Inc()
+	}
+}
+
+func ObserveCampusRegressionCase(outcome string) {
+	if collector := current(); collector != nil {
+		collector.campusRegressionCases.WithLabelValues(outcome).Inc()
+		if outcome == "regression" {
+			collector.campusCandidateRegressions.Inc()
+		}
+	}
+}
+
+func ObserveCampusRegressionRun(outcome string, duration time.Duration) {
+	if collector := current(); collector != nil {
+		collector.campusRegressionDuration.WithLabelValues(outcome).Observe(duration.Seconds())
 	}
 }

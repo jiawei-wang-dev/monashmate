@@ -98,7 +98,8 @@ func (r *Runner) Run(ctx context.Context, task DepartmentTask) (result Departmen
 		return result, err
 	}
 	result.Trace.Retrieval = RetrievalTrace{Mode: retrievalResponse.Stats.Mode,
-		ResultCount: len(retrievalResponse.Results), ValidatedCount: len(report.ValidEvidence)}
+		ResultCount: len(retrievalResponse.Results), ValidatedCount: len(report.ValidEvidence),
+		Candidates: retrievalCandidateTrace(retrievalResponse.Results)}
 	result.Trace.CoverageBefore = report.Coverage
 	if report.Coverage.Complete {
 		result = buildResult(result, report, nil, StopCoverageSatisfied, BudgetUsage{}, started)
@@ -106,7 +107,12 @@ func (r *Runner) Run(ctx context.Context, task DepartmentTask) (result Departmen
 		return result, nil
 	}
 
-	allowedTools, err := r.tools.Resolve(config.ToolAllowlist)
+	var allowedTools []Tool
+	if task.ExecutionMode == "replay" {
+		allowedTools, err = r.tools.ResolveForReplay(config.ToolAllowlist)
+	} else {
+		allowedTools, err = r.tools.Resolve(config.ToolAllowlist)
+	}
 	if err != nil {
 		return r.finishError(result, started, StatusFailed, StopInternalError, "TOOL_CONFIGURATION_ERROR", err), err
 	}
@@ -163,6 +169,17 @@ func (r *Runner) Run(ctx context.Context, task DepartmentTask) (result Departmen
 		result.Summary = summarizeEvidence(finalReport.ValidEvidence)
 	}
 	return result, nil
+}
+
+func retrievalCandidateTrace(results []retrieval.Result) []RetrievalCandidateTrace {
+	values := make([]RetrievalCandidateTrace, 0, len(results))
+	for _, item := range results {
+		values = append(values, RetrievalCandidateTrace{ChunkID: item.ChunkID, DocumentID: item.DocumentID,
+			VersionID: item.VersionID, DepartmentID: item.DepartmentID, BM25Rank: item.BM25Rank,
+			BM25Score: item.BM25Score, DenseRank: item.DenseRank, DenseScore: item.DenseScore,
+			RRFScore: item.RRFScore, RerankScore: item.RerankScore, Accepted: item.FactValidation.Validated})
+	}
+	return values
 }
 
 func validateTask(task DepartmentTask, config DepartmentConfig) error {

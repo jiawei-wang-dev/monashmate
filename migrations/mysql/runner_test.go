@@ -24,14 +24,16 @@ func TestListReturnsOrderedCampusMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
-	if len(migrations) != 4 {
-		t.Fatalf("migration count = %d, want 4", len(migrations))
+	if len(migrations) != 5 {
+		t.Fatalf("migration count = %d, want 5", len(migrations))
 	}
 	if migrations[0].Version != "0001_campus_fact_plane.up.sql" ||
 		migrations[1].Version != "0002_seed_campus_departments.up.sql" ||
 		migrations[2].Version != "0003_campus_auth.up.sql" ||
-		migrations[3].Version != "0004_campus_memory.up.sql" {
-		t.Fatalf("migration order = %q, %q, %q, %q", migrations[0].Version, migrations[1].Version, migrations[2].Version, migrations[3].Version)
+		migrations[3].Version != "0004_campus_memory.up.sql" ||
+		migrations[4].Version != "0005_campus_learning.up.sql" {
+		t.Fatalf("migration order = %q, %q, %q, %q, %q", migrations[0].Version, migrations[1].Version,
+			migrations[2].Version, migrations[3].Version, migrations[4].Version)
 	}
 	schema := strings.Join(migrations[0].Statements, "\n")
 	for _, table := range []string{
@@ -78,6 +80,17 @@ func TestListReturnsOrderedCampusMigrations(t *testing.T) {
 	} {
 		if !strings.Contains(authSchema, invariant) {
 			t.Errorf("auth migration is missing invariant %s", invariant)
+		}
+	}
+	learningSchema := strings.Join(migrations[4].Statements, "\n")
+	for _, invariant := range []string{"CREATE TABLE IF NOT EXISTS campus_business_traces",
+		"CREATE TABLE IF NOT EXISTS campus_business_trace_events", "CREATE TABLE IF NOT EXISTS campus_feedback",
+		"CREATE TABLE IF NOT EXISTS campus_feedback_attributions", "CREATE TABLE IF NOT EXISTS campus_replay_cases",
+		"CREATE TABLE IF NOT EXISTS campus_strategy_candidates", "CREATE TABLE IF NOT EXISTS campus_regression_runs",
+		"CREATE TABLE IF NOT EXISTS campus_regression_results", "fk_campus_feedback_trace",
+		"chk_campus_business_trace_status", "chk_campus_replay_policy"} {
+		if !strings.Contains(learningSchema, invariant) {
+			t.Errorf("learning migration is missing invariant %s", invariant)
 		}
 	}
 }
@@ -153,7 +166,7 @@ func TestApplyFromCleanDatabaseAndRepeat(t *testing.T) {
 		WHERE table_schema = DATABASE() AND table_name = 'phase1_legacy_sentinel'`).Scan(&sentinelCount); err != nil {
 		t.Fatalf("count legacy sentinel: %v", err)
 	}
-	if migrationCount != 4 || departmentCount != len(fact.FrozenDepartments()) || sentinelCount != 1 {
+	if migrationCount != 5 || departmentCount != len(fact.FrozenDepartments()) || sentinelCount != 1 {
 		t.Fatalf("migrations=%d departments=%d sentinel=%d", migrationCount, departmentCount, sentinelCount)
 	}
 	testCampusForeignKeys(t, ctx, db)
@@ -476,6 +489,14 @@ func integrationPendingInput(documentID, versionID, label, supersedes string, in
 func resetCampusSchema(t *testing.T, ctx context.Context, db *sql.DB) {
 	t.Helper()
 	statements := []string{
+		"DROP TABLE IF EXISTS campus_regression_results",
+		"DROP TABLE IF EXISTS campus_regression_runs",
+		"DROP TABLE IF EXISTS campus_strategy_candidates",
+		"DROP TABLE IF EXISTS campus_replay_cases",
+		"DROP TABLE IF EXISTS campus_feedback_attributions",
+		"DROP TABLE IF EXISTS campus_feedback",
+		"DROP TABLE IF EXISTS campus_business_trace_events",
+		"DROP TABLE IF EXISTS campus_business_traces",
 		"DROP TABLE IF EXISTS campus_memories",
 		"DROP TABLE IF EXISTS campus_user_department_scopes",
 		"DROP TABLE IF EXISTS campus_users",

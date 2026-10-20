@@ -2,6 +2,7 @@ package campusgraph
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"strings"
@@ -71,6 +72,15 @@ func NewRuntime(
 		config.RetryBudget.MaxDepartmentRetries < 0 {
 		return nil, fmt.Errorf("%w: models, fanout, context, registry, timeout, and non-negative retries are required", ErrInvalidConfig)
 	}
+	if config.Now == nil {
+		config.Now = func() time.Time { return time.Now().UTC() }
+	}
+	if config.TraceRetention <= 0 {
+		config.TraceRetention = 30 * 24 * time.Hour
+	}
+	if config.StrategyVersions == (StrategyVersions{}) {
+		config.StrategyVersions = DefaultStrategyVersions()
+	}
 	runtime := &Runtime{intentModel: intentModel, routeModel: routeModel, synthesis: synthesis, judge: judge,
 		sessions: sessions, memory: memoryService, fanout: fanout, context: contextAssembler, configs: configs,
 		episodic: episodic, config: config}
@@ -82,18 +92,52 @@ func NewRuntime(
 }
 
 func (r *Runtime) Run(ctx context.Context, request Request) (result CampusFinalResult, resultErr error) {
-	started := time.Now()
+	started := r.now()
 	if r == nil || r.runner == nil || r.compileErr != nil {
 		return CampusFinalResult{}, fmt.Errorf("%w: graph is not compiled", ErrUnavailable)
 	}
 	if err := validateRequest(request); err != nil {
 		return CampusFinalResult{}, err
 	}
+	request.ExecutionMode = normalizeExecutionMode(request.ExecutionMode)
+	request.ResponseID = "resp_" + request.RequestID
+	if request.TraceMetadata == nil {
+		request.TraceMetadata = map[string]string{}
+	}
+	if r.config.BusinessTrace != nil && request.ExecutionMode != ExecutionModeReplay {
+		subject := sha256.Sum256([]byte(request.Principal.UserID))
+		traceID, err := r.config.BusinessTrace.Start(ctx, BusinessTraceStart{RequestID: request.RequestID,
+			ResponseID: request.ResponseID, SessionID: request.SessionID, UserID: request.Principal.UserID,
+			Query: strings.TrimSpace(request.RawQuery), StructuredInput: cloneStructured(request.StructuredInput),
+			Principal: PrincipalSnapshot{SubjectHash: fmt.Sprintf("%x", subject[:12]), Role: string(request.Principal.Role),
+				GlobalScope:     request.Principal.DepartmentScope.Global,
+				DepartmentScope: sortedDepartmentScope(request.Principal.DepartmentScope.Departments)},
+			AsOf: request.AsOf.UTC(), Mode: request.ExecutionMode, StartedAt: started,
+			RetentionUntil: started.Add(r.config.TraceRetention), StrategyVersions: r.config.StrategyVersions})
+		if err != nil {
+			request.TraceMetadata["business_trace_degraded"] = "start_failed"
+			metrics.ObserveCampusBusinessTraceWrite("start", false)
+		} else {
+			request.BusinessTraceID = traceID
+			metrics.ObserveCampusBusinessTraceWrite("start", true)
+		}
+	}
 	runContext, cancel := context.WithTimeout(ctx, r.config.Timeout)
 	defer cancel()
 	runContext, span := observability.StartSpan(runContext, "campus.global.run",
 		attribute.Int("query_length", len(request.RawQuery)))
 	defer func() {
+		if recovered := recover(); recovered != nil {
+			if request.BusinessTraceID != "" && r.config.BusinessTrace != nil {
+				completionContext, completionCancel := context.WithTimeout(context.Background(), 2*time.Second)
+				_ = r.config.BusinessTrace.Complete(completionContext, request.BusinessTraceID, BusinessTraceCompletion{
+					CompletedAt: r.now(), Status: "failed", ErrorCode: "PANIC",
+					Snapshot: BusinessTraceSnapshot{StrategyVersions: r.config.StrategyVersions,
+						Latency: LatencySummary{TotalMS: r.now().Sub(started).Milliseconds(), NodesMS: map[string]int64{}}}})
+				completionCancel()
+			}
+			panic(recovered)
+		}
 		outcome := string(result.Outcome)
 		if outcome == "" {
 			outcome = "error"
@@ -107,7 +151,23 @@ func (r *Runtime) Run(ctx context.Context, request Request) (result CampusFinalR
 		span.End()
 	}()
 	result, resultErr = r.runner.Invoke(runContext, request)
+	if resultErr != nil && request.BusinessTraceID != "" && r.config.BusinessTrace != nil {
+		completionContext, completionCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer completionCancel()
+		completionErr := r.config.BusinessTrace.Complete(completionContext, request.BusinessTraceID, BusinessTraceCompletion{
+			CompletedAt: r.now(), Outcome: result.Outcome, Status: traceCompletionStatus(result.Outcome, resultErr),
+			ErrorCode: traceErrorCode(resultErr), Snapshot: BusinessTraceSnapshot{StrategyVersions: r.config.StrategyVersions,
+				Latency: LatencySummary{TotalMS: r.now().Sub(started).Milliseconds(), NodesMS: map[string]int64{}}}})
+		metrics.ObserveCampusBusinessTraceWrite("complete", completionErr == nil)
+	}
 	return result, resultErr
+}
+
+func (r *Runtime) now() time.Time {
+	if r != nil && r.config.Now != nil {
+		return r.config.Now().UTC()
+	}
+	return time.Now().UTC()
 }
 
 func validateRequest(request Request) error {
@@ -117,6 +177,9 @@ func validateRequest(request Request) error {
 	}
 	if !request.Principal.Role.Valid() {
 		return fmt.Errorf("%w: principal role is invalid", ErrInvalidInput)
+	}
+	if mode := normalizeExecutionMode(request.ExecutionMode); mode != ExecutionModeOnline && mode != ExecutionModeReplay {
+		return fmt.Errorf("%w: execution mode is invalid", ErrInvalidInput)
 	}
 	return nil
 }
@@ -229,7 +292,11 @@ func (r *Runtime) intentNode(ctx context.Context, request Request) (nodeSignal, 
 	focusAvailable := false
 	degraded := false
 	degradedReason := ""
-	if r.sessions != nil {
+	if request.ExecutionMode == ExecutionModeReplay && request.Replay != nil && request.Replay.SessionFocus != nil {
+		focus = *request.Replay.SessionFocus
+		focus.SessionID, focus.UserID = request.SessionID, request.Principal.UserID
+		focusAvailable = true
+	} else if request.ExecutionMode != ExecutionModeReplay && r.sessions != nil {
 		loaded, err := r.sessions.Load(ctx, request.SessionID, request.Principal.UserID)
 		switch {
 		case err == nil && loaded.UserID == request.Principal.UserID && loaded.SessionID == request.SessionID:
@@ -257,10 +324,16 @@ func (r *Runtime) intentNode(ctx context.Context, request Request) (nodeSignal, 
 		state.RequestID, state.SessionID = request.RequestID, request.SessionID
 		state.Principal, state.RawQuery = request.Principal, strings.TrimSpace(request.RawQuery)
 		state.StructuredInput, state.AsOf = cloneStructured(request.StructuredInput), request.AsOf.UTC()
+		state.ExecutionMode, state.Replay = request.ExecutionMode, request.Replay
+		state.BusinessTraceID, state.ResponseID, state.StartedAt = request.BusinessTraceID, request.ResponseID, started
 		state.RestoredSessionFocus, state.SessionFocusAvailable = focus, focusAvailable
 		state.Intent, state.Slots, state.Clarification = intent, cloneStrings(intent.Slots), clarification
 		state.RetryState = RetryState{}
 		state.DegradedFlags.SessionUnavailable = degraded
+		if request.TraceMetadata["business_trace_degraded"] != "" {
+			state.DegradedFlags.TraceUnavailable = true
+			state.DegradedFlags.Reasons = append(state.DegradedFlags.Reasons, "business_trace_start_failed")
+		}
 		if degradedReason != "" {
 			state.DegradedFlags.Reasons = append(state.DegradedFlags.Reasons, degradedReason)
 		}
@@ -268,6 +341,8 @@ func (r *Runtime) intentNode(ctx context.Context, request Request) (nodeSignal, 
 			Degraded: state.DegradedFlags, Metadata: cloneStrings(request.TraceMetadata)}
 		state.TraceMetadata.Events = append(state.TraceMetadata.Events,
 			TraceEvent{Node: "intent", Outcome: outcome, Duration: time.Since(started)})
+		r.recordBusinessEvent(ctx, state, BusinessTraceEvent{Type: EventIntentCompleted,
+			Timestamp: r.now(), Outcome: outcome, Payload: IntentEventPayload{Intent: intent}})
 		return nil
 	})
 }

@@ -30,7 +30,8 @@ func (r *Runtime) finalizeNode(ctx context.Context, _ nodeSignal) (CampusFinalRe
 		return CampusFinalResult{}, err
 	}
 	result := buildFinalResult(state)
-	if r.sessions != nil {
+	result.TraceID, result.ResponseID = state.BusinessTraceID, state.ResponseID
+	if state.ExecutionMode != ExecutionModeReplay && r.sessions != nil {
 		pending := ""
 		if state.Clarification != nil {
 			pending = state.Clarification.Question
@@ -47,7 +48,8 @@ func (r *Runtime) finalizeNode(ctx context.Context, _ nodeSignal) (CampusFinalRe
 			state.DegradedFlags.Reasons = appendUnique(state.DegradedFlags.Reasons, "session_update_failed")
 		}
 	}
-	if r.episodic != nil && (result.Outcome == OutcomeAnswered || result.Outcome == OutcomeLimited) {
+	if state.ExecutionMode != ExecutionModeReplay && r.episodic != nil &&
+		(result.Outcome == OutcomeAnswered || result.Outcome == OutcomeLimited) {
 		if err := r.episodic.Append(ctx, state.Principal, result); err != nil {
 			state.DegradedFlags.Reasons = appendUnique(state.DegradedFlags.Reasons, "episodic_update_failed")
 		}
@@ -56,6 +58,29 @@ func (r *Runtime) finalizeNode(ctx context.Context, _ nodeSignal) (CampusFinalRe
 	result.Trace.FinalOutcome = result.Outcome
 	result.Trace.Events = append(result.Trace.Events,
 		TraceEvent{Node: "finalize", Outcome: string(result.Outcome), Duration: time.Since(started)})
+	finalPayload := FinalizeEventPayload{Outcome: result.Outcome, DisplayMapping: map[string]evidence.EvidenceID{},
+		EvidenceIDs: make([]evidence.EvidenceID, 0, len(result.Citations))}
+	for _, citation := range result.Citations {
+		finalPayload.DisplayMapping[citation.DisplayID] = citation.EvidenceID
+		finalPayload.EvidenceIDs = append(finalPayload.EvidenceIDs, citation.EvidenceID)
+	}
+	r.recordBusinessEvent(ctx, &state, BusinessTraceEvent{Type: EventFinalizeCompleted, Timestamp: r.now(),
+		Outcome: string(result.Outcome), Payload: finalPayload})
+	result.Trace.Degraded = state.DegradedFlags
+	if state.BusinessTraceID != "" && r.config.BusinessTrace != nil {
+		completion := BusinessTraceCompletion{CompletedAt: r.now(), Outcome: result.Outcome,
+			Status:   traceCompletionStatus(result.Outcome, nil),
+			Snapshot: buildBusinessSnapshot(state, result, r.now().Sub(state.StartedAt), r.config.StrategyVersions)}
+		completionContext, completionCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		completionErr := r.config.BusinessTrace.Complete(completionContext, state.BusinessTraceID, completion)
+		completionCancel()
+		metrics.ObserveCampusBusinessTraceWrite("complete", completionErr == nil)
+		if completionErr != nil {
+			state.DegradedFlags.TraceUnavailable = true
+			state.DegradedFlags.Reasons = appendUnique(state.DegradedFlags.Reasons, "business_trace_complete_failed")
+			result.Trace.Degraded = state.DegradedFlags
+		}
+	}
 	if result.HITL != nil {
 		result.HITL.Trace = sanitizeTrace(result.Trace)
 	}
@@ -84,7 +109,8 @@ func finalizeSnapshot(source *CampusGraphState) CampusGraphState {
 }
 
 func buildFinalResult(state CampusGraphState) CampusFinalResult {
-	result := CampusFinalResult{SessionID: state.SessionID, Citations: []Citation{}, Confidence: state.AnswerDraft.Confidence,
+	result := CampusFinalResult{TraceID: state.BusinessTraceID, ResponseID: state.ResponseID,
+		SessionID: state.SessionID, Citations: []Citation{}, Confidence: state.AnswerDraft.Confidence,
 		IntentType: state.Intent.Type, Verification: state.Verification,
 		RetrievedCount: len(state.AggregatedEvidence.ValidEvidence), Trace: state.TraceMetadata}
 	if state.Route != nil {

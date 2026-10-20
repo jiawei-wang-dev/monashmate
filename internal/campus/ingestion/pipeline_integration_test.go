@@ -26,6 +26,7 @@ import (
 	campusevidence "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/evidence"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
 	campusgraph "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/graph"
+	campuslearning "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/learning"
 	campusmemory "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/memory"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/publishing"
 	campusretrieval "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/retrieval"
@@ -495,13 +496,23 @@ func runCampusGlobalGraphIntegration(t *testing.T, ctx context.Context, db *sql.
 		t.Fatal(err)
 	}
 	models := campusgraph.DeterministicModels{}
+	learningStore, err := campuslearning.NewMySQLStore(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	learningService, err := campuslearning.NewService(learningStore, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	newRuntime := func(intentModel campusgraph.IntentModel) *campusgraph.Runtime {
 		runtime, newErr := campusgraph.NewRuntime(ctx, intentModel, models, models, nil, sessionService, memoryService,
 			fanout, contextAssembler, configs, nil, campusgraph.Config{Timeout: 30 * time.Second,
 				RetryBudget: campusgraph.GlobalRetryBudget{MaxSynthesisRetries: 1},
 				VerificationPolicy: campusgraph.VerificationPolicy{HITLOnConflict: true,
 					HITLOnHighRiskMissing: true, HITLOnSemanticUncertain: true},
-				MemoryLimits: campusmemory.Query{EpisodicLimit: 3, UserLimit: 3, OrganizationLimit: 5}})
+				MemoryLimits:  campusmemory.Query{EpisodicLimit: 3, UserLimit: 3, OrganizationLimit: 5},
+				BusinessTrace: learningService, StrategyVersions: campusgraph.DefaultStrategyVersions(),
+				TraceRetention: 30 * 24 * time.Hour})
 		if newErr != nil {
 			t.Fatal(newErr)
 		}
@@ -511,6 +522,9 @@ func runCampusGlobalGraphIntegration(t *testing.T, ctx context.Context, db *sql.
 	principal := auth.Principal{UserID: "phase9-global-" + suffix, Role: auth.RoleStudent,
 		DepartmentScope: auth.NewDepartmentScope(true, nil)}
 	sessionIDs := make([]string, 0, len(cases)+3)
+	traceIDs := []string{}
+	replayCaseIDs := []string{}
+	var feedbackID, candidateID, regressionRunID string
 	defer func() {
 		keys := make([]string, 0, len(sessionIDs))
 		for _, sessionID := range sessionIDs {
@@ -519,7 +533,9 @@ func runCampusGlobalGraphIntegration(t *testing.T, ctx context.Context, db *sql.
 		if len(keys) > 0 {
 			_ = redisClient.Del(context.Background(), keys...).Err()
 		}
+		cleanupPhase10Rows(db, regressionRunID, replayCaseIDs, candidateID, feedbackID, traceIDs)
 	}()
+	var firstResult campusgraph.CampusFinalResult
 	for index, item := range cases {
 		sessionID := fmt.Sprintf("phase9-e2e-%d-%s", index, suffix)
 		sessionIDs = append(sessionIDs, sessionID)
@@ -529,6 +545,10 @@ func runCampusGlobalGraphIntegration(t *testing.T, ctx context.Context, db *sql.
 			AsOf:            time.Now().UTC()})
 		if runErr != nil || result.Outcome != campusgraph.OutcomeAnswered || !result.Verification.Passed || len(result.Citations) == 0 {
 			t.Fatalf("Phase 9 real single-department case %s: result=%#v error=%v", item.ID, result, runErr)
+		}
+		traceIDs = append(traceIDs, result.TraceID)
+		if index == 0 {
+			firstResult = result
 		}
 	}
 	var zfxyCase, hqaqCase *campusevaluation.Case
@@ -552,6 +572,7 @@ func runCampusGlobalGraphIntegration(t *testing.T, ctx context.Context, db *sql.
 	if err != nil || multi.Outcome != campusgraph.OutcomeAnswered || len(multi.DepartmentIDs) != 2 || len(multi.Citations) < 2 {
 		t.Fatalf("Phase 9 real multi-department result=%#v error=%v", multi, err)
 	}
+	traceIDs = append(traceIDs, multi.TraceID)
 	clarifySession := "phase9-e2e-clarify-" + suffix
 	sessionIDs = append(sessionIDs, clarifySession)
 	clarification, err := newRuntime(integrationClarificationIntent{}).Run(ctx, campusgraph.Request{
@@ -560,6 +581,7 @@ func runCampusGlobalGraphIntegration(t *testing.T, ctx context.Context, db *sql.
 	if err != nil || clarification.Outcome != campusgraph.OutcomeClarification || clarification.Route != nil {
 		t.Fatalf("Phase 9 real clarification result=%#v error=%v", clarification, err)
 	}
+	traceIDs = append(traceIDs, clarification.TraceID)
 	incompleteSession := "phase9-e2e-incomplete-" + suffix
 	sessionIDs = append(sessionIDs, incompleteSession)
 	incomplete, err := runtime.Run(ctx, campusgraph.Request{RequestID: "phase9-incomplete-" + suffix,
@@ -569,7 +591,102 @@ func runCampusGlobalGraphIntegration(t *testing.T, ctx context.Context, db *sql.
 	if err != nil || incomplete.Outcome != campusgraph.OutcomeLimited || incomplete.Verification.Outcome != campusgraph.VerificationLimited {
 		t.Fatalf("Phase 9 real incomplete coverage result=%#v error=%v", incomplete, err)
 	}
+	traceIDs = append(traceIDs, incomplete.TraceID)
+
+	trace, err := learningStore.GetTrace(ctx, firstResult.TraceID)
+	if err != nil || trace.Status != "completed" || len(trace.Snapshot.Evidence) == 0 {
+		t.Fatalf("Phase 10 persisted trace = %#v / %v", trace, err)
+	}
+	events, err := learningStore.ListTraceEvents(ctx, firstResult.TraceID)
+	if err != nil || len(events) < 8 {
+		t.Fatalf("Phase 10 trace events = %d / %v", len(events), err)
+	}
+	claimID := trace.Snapshot.Synthesis.Claims[0].ClaimID
+	feedback, attributions, err := learningService.CreateFeedback(ctx, principal, campuslearning.FeedbackInput{
+		TraceID: firstResult.TraceID, ResponseID: firstResult.ResponseID, Type: campuslearning.FeedbackNotHelpful,
+		Reason: campuslearning.ReasonIncorrect, EvidenceIDs: []campusevidence.EvidenceID{firstResult.Citations[0].EvidenceID},
+		ClaimIDs: []string{claimID}}, campuslearning.AttributionSignals{GeneratedClaimWrong: true})
+	if err != nil || len(attributions) != 1 || attributions[0].Gap != campuslearning.GapGeneration {
+		t.Fatalf("Phase 10 feedback = %#v / %#v / %v", feedback, attributions, err)
+	}
+	feedbackID = feedback.ID
+	candidate, err := learningService.CreateCandidateFromFeedback(ctx, principal, feedback.ID,
+		"integration-synthesis-v2", "integration:deterministic", "validate grounded synthesis candidate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidateID = candidate.ID
+	replayCase, err := learningService.CreateReplayFromTrace(ctx, principal, firstResult.TraceID,
+		"phase10-trace-"+suffix, campuslearning.ReplayCurrentPolicy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replayCaseIDs = append(replayCaseIDs, replayCase.ID)
+	admin := auth.Principal{UserID: "phase10-admin", Role: auth.RoleSystemAdmin, IsSystemAdmin: true,
+		DepartmentScope: auth.NewDepartmentScope(true, nil)}
+	if err := learningService.UpdateReplayStatus(ctx, admin, replayCase.ID, campuslearning.ReplayApproved); err != nil {
+		t.Fatal(err)
+	}
+	replayCase.Status = campuslearning.ReplayApproved
+	replayResult, err := learningService.RunReplay(ctx, runtime, replayCase)
+	if err != nil || !replayResult.Passed {
+		t.Fatalf("Phase 10 real replay = %#v / %v", replayResult, err)
+	}
+	regression, regressionResults, err := learningService.RunRegression(ctx, campuslearning.RegressionRequest{
+		SuiteName: replayCase.SuiteName, SuiteVersion: "v1", BaselineVersion: "deterministic-v1",
+		CandidateID: candidate.ID, CandidateVersion: candidate.Version, Baseline: runtime, Candidate: runtime,
+		Policy: campuslearning.GuardrailPolicy{NoCorrectnessRegression: true, CitationMustNotDrop: true,
+			CoverageMustNotDrop: true, MaxScopeViolations: 0, MaxLatencyIncreaseMS: 5000, MaxToolCalls: 3}})
+	if err != nil || !regression.Passed || len(regressionResults) != 1 {
+		t.Fatalf("Phase 10 real regression = %#v / %#v / %v", regression, regressionResults, err)
+	}
+	regressionRunID = regression.ID
+
+	fixture, err := os.Open(filepath.Join(ingestionRepositoryRoot(t), "testdata/eval/real_document_qa.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	qaReplay, err := campuslearning.LoadQAFixture(fixture, "campus-core-v1", principal, time.Now().UTC())
+	_ = fixture.Close()
+	if err != nil || len(qaReplay) != 10 {
+		t.Fatalf("Phase 10 QA adapter = %d / %v", len(qaReplay), err)
+	}
+	coreCases := append(qaReplay, campuslearning.Phase9StructuredCases("campus-core-v1", principal, time.Now().UTC())...)
+	for index := range coreCases {
+		coreCases[index].ID += "-" + suffix
+		created, createErr := learningService.CreateReplayCase(ctx, admin, coreCases[index])
+		if createErr != nil {
+			t.Fatal(createErr)
+		}
+		replayCaseIDs = append(replayCaseIDs, created.ID)
+	}
 	t.Logf("Phase 9 global graph E2E passed with real MySQL/Redis/Elasticsearch: single=%d multi=1 clarification=1 incomplete=1", len(cases))
+	t.Logf("Phase 10 learning E2E passed: trace=1 feedback=1 attribution=1 replay=1 regression=1 core_suite_cases=%d", len(coreCases))
+}
+
+func cleanupPhase10Rows(db *sql.DB, runID string, replayIDs []string, candidateID, feedbackID string, traceIDs []string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if runID != "" {
+		_, _ = db.ExecContext(ctx, `DELETE FROM campus_regression_results WHERE run_id = ?`, runID)
+		_, _ = db.ExecContext(ctx, `DELETE FROM campus_regression_runs WHERE id = ?`, runID)
+	}
+	for _, id := range replayIDs {
+		_, _ = db.ExecContext(ctx, `DELETE FROM campus_replay_cases WHERE id = ?`, id)
+	}
+	if candidateID != "" {
+		_, _ = db.ExecContext(ctx, `DELETE FROM campus_strategy_candidates WHERE id = ?`, candidateID)
+	}
+	if feedbackID != "" {
+		_, _ = db.ExecContext(ctx, `DELETE FROM campus_feedback_attributions WHERE feedback_id = ?`, feedbackID)
+		_, _ = db.ExecContext(ctx, `DELETE FROM campus_feedback WHERE id = ?`, feedbackID)
+	}
+	for _, id := range traceIDs {
+		if id != "" {
+			_, _ = db.ExecContext(ctx, `DELETE FROM campus_business_trace_events WHERE trace_id = ?`, id)
+			_, _ = db.ExecContext(ctx, `DELETE FROM campus_business_traces WHERE id = ?`, id)
+		}
+	}
 }
 
 func ingestionRepositoryRoot(t *testing.T) string {

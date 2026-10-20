@@ -60,6 +60,8 @@ func (r *Runtime) routeNode(ctx context.Context, _ nodeSignal) (nodeSignal, erro
 		state.TraceMetadata.Events = append(state.TraceMetadata.Events,
 			TraceEvent{Node: "route", Outcome: outcome, Duration: time.Since(started),
 				Attributes: map[string]string{"department_count": fmt.Sprint(len(tasks)), "requirement_count": fmt.Sprint(len(requirements))}})
+		r.recordBusinessEvent(ctx, state, BusinessTraceEvent{Type: EventRouteCompleted, Timestamp: r.now(), Outcome: outcome,
+			Payload: RouteEventPayload{Route: state.Route, Requirements: append([]evidence.CoverageRequirement(nil), requirements...)}})
 		return nil
 	})
 }
@@ -67,7 +69,8 @@ func (r *Runtime) routeNode(ctx context.Context, _ nodeSignal) (nodeSignal, erro
 func routeSnapshot(state *CampusGraphState) CampusGraphState {
 	return CampusGraphState{RequestID: state.RequestID, SessionID: state.SessionID, Principal: state.Principal,
 		RawQuery: state.RawQuery, StructuredInput: cloneStructured(state.StructuredInput), Intent: state.Intent,
-		Slots: cloneStrings(state.Slots), AsOf: state.AsOf}
+		Slots: cloneStrings(state.Slots), AsOf: state.AsOf, ExecutionMode: state.ExecutionMode,
+		BusinessTraceID: state.BusinessTraceID}
 }
 
 func mergeRequirementTemplate(intent IntentResult, proposed []evidence.CoverageRequirement) []evidence.CoverageRequirement {
@@ -183,7 +186,9 @@ func (r *Runtime) validateAndBuildRoute(
 			DepartmentID: departmentID, UserID: state.Principal.UserID, Principal: state.Principal,
 			Query: state.RawQuery, RequirementKeys: uniqueStrings(keys), StructuredSlots: cloneStrings(state.Slots),
 			AllowedDepartments: append([]fact.DepartmentID(nil), route.DepartmentIDs...), AsOf: state.AsOf,
-			TraceID: traceID, Metadata: map[string]any{"intent_type": state.Intent.Type, "action": state.Intent.Action}})
+			TraceID: traceID, ExecutionMode: string(state.ExecutionMode),
+			Metadata: map[string]any{"intent_type": state.Intent.Type, "action": state.Intent.Action,
+				"execution_mode": state.ExecutionMode}})
 		skills = append(skills, config.SkillInstructions...)
 	}
 	sort.SliceStable(tasks, func(i, j int) bool { return tasks[i].DepartmentID < tasks[j].DepartmentID })
