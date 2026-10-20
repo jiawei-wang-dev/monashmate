@@ -25,10 +25,12 @@ import (
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/document/parser"
 	campusevidence "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/evidence"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
+	campusgraph "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/graph"
 	campusmemory "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/memory"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/publishing"
 	campusretrieval "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/retrieval"
 	campusevaluation "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/retrieval/evaluation"
+	campussession "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/session"
 	elasticsearchplatform "github.com/jiawei-wang-dev/WatchOps-Lite/internal/platform/elasticsearch"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/retrieval/embedding"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/retrieval/rerank"
@@ -346,6 +348,8 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 				len(departmentResult.Trace.EvidenceAdded) != 1 || !departmentResult.RequirementCoverage.Complete {
 				t.Fatalf("real retrieval plus deterministic tool DepartmentRunner: result=%#v error=%v", departmentResult, runErr)
 			}
+			runCampusGlobalGraphIntegration(t, ctx, db, redisClient, factService, retrievalService,
+				departmentRunner, cases, suffix)
 		}
 		metrics := campusevaluation.Calculate(cases, caseResults)
 		encoded, _ := json.Marshal(metrics)
@@ -442,6 +446,130 @@ func integrationDepartmentTask(taskID, query string, departmentID fact.Departmen
 		task.ToolRequirementKeys = []string{"tool-only"}
 	}
 	return task
+}
+
+type integrationClarificationIntent struct{}
+
+func (integrationClarificationIntent) Recognize(context.Context, campusgraph.IntentModelInput) (campusgraph.IntentProposal, error) {
+	return campusgraph.IntentProposal{Type: campusgraph.IntentKnowledgeQuery, RequiredSlots: []string{"program"},
+		Confidence: .9, ReasonCode: "integration_missing_slot"}, nil
+}
+
+func runCampusGlobalGraphIntegration(t *testing.T, ctx context.Context, db *sql.DB, redisClient *redis.Client,
+	factService *fact.Service, retrievalService *campusretrieval.Service, departmentRunner *campusdepartment.Runner,
+	cases []campusevaluation.Case, suffix string) {
+	t.Helper()
+	configs, err := campusdepartment.NewConfigRegistry([]campusdepartment.DepartmentConfig{
+		{DepartmentID: fact.DepartmentZFXY, Name: "中法学院", AllowedScope: []fact.DepartmentID{fact.DepartmentZFXY},
+			RetrievalMode: campusretrieval.ModeBM25},
+		{DepartmentID: fact.DepartmentHQAQ, Name: "后勤与安全保卫部", AllowedScope: []fact.DepartmentID{fact.DepartmentHQAQ},
+			RetrievalMode: campusretrieval.ModeBM25},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fanout, err := campusdepartment.NewFanout(departmentRunner, campusdepartment.FanoutConfig{
+		MaxConcurrentDepartments: 2, GlobalTimeout: 20 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	contextAssembler, err := campuscontext.NewAssembler(campuscontext.Config{MaxCharacters: 16000, SingleItemMaxRunes: 1600})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessionStore, err := campussession.NewRedisStore(redisClient, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessionService, err := campussession.NewService(sessionStore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	memoryStore, err := campusmemory.NewMySQLStore(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	memoryService, err := campusmemory.NewService(memoryStore, factService,
+		campusmemory.Limits{Episodic: 3, User: 3, Organization: 5, MaxItemRunes: 1200})
+	if err != nil {
+		t.Fatal(err)
+	}
+	models := campusgraph.DeterministicModels{}
+	newRuntime := func(intentModel campusgraph.IntentModel) *campusgraph.Runtime {
+		runtime, newErr := campusgraph.NewRuntime(ctx, intentModel, models, models, nil, sessionService, memoryService,
+			fanout, contextAssembler, configs, nil, campusgraph.Config{Timeout: 30 * time.Second,
+				RetryBudget: campusgraph.GlobalRetryBudget{MaxSynthesisRetries: 1},
+				VerificationPolicy: campusgraph.VerificationPolicy{HITLOnConflict: true,
+					HITLOnHighRiskMissing: true, HITLOnSemanticUncertain: true},
+				MemoryLimits: campusmemory.Query{EpisodicLimit: 3, UserLimit: 3, OrganizationLimit: 5}})
+		if newErr != nil {
+			t.Fatal(newErr)
+		}
+		return runtime
+	}
+	runtime := newRuntime(models)
+	principal := auth.Principal{UserID: "phase9-global-" + suffix, Role: auth.RoleStudent,
+		DepartmentScope: auth.NewDepartmentScope(true, nil)}
+	sessionIDs := make([]string, 0, len(cases)+3)
+	defer func() {
+		keys := make([]string, 0, len(sessionIDs))
+		for _, sessionID := range sessionIDs {
+			keys = append(keys, "campus:session_focus:"+sessionID)
+		}
+		if len(keys) > 0 {
+			_ = redisClient.Del(context.Background(), keys...).Err()
+		}
+	}()
+	for index, item := range cases {
+		sessionID := fmt.Sprintf("phase9-e2e-%d-%s", index, suffix)
+		sessionIDs = append(sessionIDs, sessionID)
+		result, runErr := runtime.Run(ctx, campusgraph.Request{RequestID: "phase9-" + item.ID,
+			SessionID: sessionID, Principal: principal, RawQuery: item.Query,
+			StructuredInput: campusgraph.StructuredInput{RequestedDepartments: []fact.DepartmentID{item.DepartmentID}},
+			AsOf:            time.Now().UTC()})
+		if runErr != nil || result.Outcome != campusgraph.OutcomeAnswered || !result.Verification.Passed || len(result.Citations) == 0 {
+			t.Fatalf("Phase 9 real single-department case %s: result=%#v error=%v", item.ID, result, runErr)
+		}
+	}
+	var zfxyCase, hqaqCase *campusevaluation.Case
+	for index := range cases {
+		if cases[index].DepartmentID == fact.DepartmentZFXY && zfxyCase == nil {
+			zfxyCase = &cases[index]
+		}
+		if cases[index].DepartmentID == fact.DepartmentHQAQ && hqaqCase == nil {
+			hqaqCase = &cases[index]
+		}
+	}
+	if zfxyCase == nil || hqaqCase == nil {
+		t.Fatal("controlled QA must include both document departments")
+	}
+	multiSession := "phase9-e2e-multi-" + suffix
+	sessionIDs = append(sessionIDs, multiSession)
+	multi, err := runtime.Run(ctx, campusgraph.Request{RequestID: "phase9-multi-" + suffix, SessionID: multiSession,
+		Principal: principal, RawQuery: zfxyCase.Query + "，同时" + hqaqCase.Query,
+		StructuredInput: campusgraph.StructuredInput{RequestedDepartments: []fact.DepartmentID{fact.DepartmentZFXY, fact.DepartmentHQAQ}},
+		AsOf:            time.Now().UTC()})
+	if err != nil || multi.Outcome != campusgraph.OutcomeAnswered || len(multi.DepartmentIDs) != 2 || len(multi.Citations) < 2 {
+		t.Fatalf("Phase 9 real multi-department result=%#v error=%v", multi, err)
+	}
+	clarifySession := "phase9-e2e-clarify-" + suffix
+	sessionIDs = append(sessionIDs, clarifySession)
+	clarification, err := newRuntime(integrationClarificationIntent{}).Run(ctx, campusgraph.Request{
+		RequestID: "phase9-clarify-" + suffix, SessionID: clarifySession, Principal: principal,
+		RawQuery: "请问申请要求？", AsOf: time.Now().UTC()})
+	if err != nil || clarification.Outcome != campusgraph.OutcomeClarification || clarification.Route != nil {
+		t.Fatalf("Phase 9 real clarification result=%#v error=%v", clarification, err)
+	}
+	incompleteSession := "phase9-e2e-incomplete-" + suffix
+	sessionIDs = append(sessionIDs, incompleteSession)
+	incomplete, err := runtime.Run(ctx, campusgraph.Request{RequestID: "phase9-incomplete-" + suffix,
+		SessionID: incompleteSession, Principal: principal, RawQuery: "no_matching_term_" + suffix,
+		StructuredInput: campusgraph.StructuredInput{RequestedDepartments: []fact.DepartmentID{fact.DepartmentHQAQ}},
+		AsOf:            time.Now().UTC()})
+	if err != nil || incomplete.Outcome != campusgraph.OutcomeLimited || incomplete.Verification.Outcome != campusgraph.VerificationLimited {
+		t.Fatalf("Phase 9 real incomplete coverage result=%#v error=%v", incomplete, err)
+	}
+	t.Logf("Phase 9 global graph E2E passed with real MySQL/Redis/Elasticsearch: single=%d multi=1 clarification=1 incomplete=1", len(cases))
 }
 
 func ingestionRepositoryRoot(t *testing.T) string {

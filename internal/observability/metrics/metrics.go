@@ -51,6 +51,11 @@ type Collector struct {
 	campusDepartmentFanout         *prometheus.CounterVec
 	campusDepartmentFanoutDuration prometheus.Histogram
 	campusDepartmentPartial        prometheus.Histogram
+	campusGlobalNodes              *prometheus.HistogramVec
+	campusGlobalRuns               *prometheus.CounterVec
+	campusGlobalDuration           *prometheus.HistogramVec
+	campusGlobalVerification       *prometheus.CounterVec
+	campusGlobalRetries            prometheus.Histogram
 }
 
 var (
@@ -219,6 +224,24 @@ func New() *Collector {
 			Name: "watchops_campus_department_partial_results", Help: "Partial department results per fan-out.",
 			Buckets: []float64{0, 1, 2, 3, 5, 7},
 		}),
+		campusGlobalNodes: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: "watchops_campus_global_node_duration_seconds", Help: "Campus global graph node latency by bounded node and outcome.",
+			Buckets: prometheus.DefBuckets,
+		}, []string{"node", "outcome"}),
+		campusGlobalRuns: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_global_runs_total", Help: "Campus global graph runs by final outcome.",
+		}, []string{"outcome"}),
+		campusGlobalDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: "watchops_campus_global_duration_seconds", Help: "Campus global graph runtime latency by final outcome.",
+			Buckets: prometheus.DefBuckets,
+		}, []string{"outcome"}),
+		campusGlobalVerification: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_global_verification_total", Help: "Campus global verification decisions by bounded outcome.",
+		}, []string{"outcome"}),
+		campusGlobalRetries: prometheus.NewHistogram(prometheus.HistogramOpts{
+			Name: "watchops_campus_global_retries", Help: "Bounded synthesis retries per verification decision.",
+			Buckets: []float64{0, 1, 2},
+		}),
 	}
 	registry.MustRegister(
 		collector.httpRequests,
@@ -261,6 +284,11 @@ func New() *Collector {
 		collector.campusDepartmentFanout,
 		collector.campusDepartmentFanoutDuration,
 		collector.campusDepartmentPartial,
+		collector.campusGlobalNodes,
+		collector.campusGlobalRuns,
+		collector.campusGlobalDuration,
+		collector.campusGlobalVerification,
+		collector.campusGlobalRetries,
 	)
 	return collector
 }
@@ -480,5 +508,25 @@ func ObserveCampusDepartmentFanout(status string, partialResults int, duration t
 		collector.campusDepartmentFanout.WithLabelValues(status).Inc()
 		collector.campusDepartmentFanoutDuration.Observe(duration.Seconds())
 		collector.campusDepartmentPartial.Observe(float64(partialResults))
+	}
+}
+
+func ObserveCampusGlobalNode(node, outcome string, duration time.Duration) {
+	if collector := current(); collector != nil {
+		collector.campusGlobalNodes.WithLabelValues(node, outcome).Observe(duration.Seconds())
+	}
+}
+
+func ObserveCampusGlobalRuntime(outcome string, duration time.Duration) {
+	if collector := current(); collector != nil {
+		collector.campusGlobalRuns.WithLabelValues(outcome).Inc()
+		collector.campusGlobalDuration.WithLabelValues(outcome).Observe(duration.Seconds())
+	}
+}
+
+func ObserveCampusGlobalVerification(outcome string, retries int) {
+	if collector := current(); collector != nil {
+		collector.campusGlobalVerification.WithLabelValues(outcome).Inc()
+		collector.campusGlobalRetries.Observe(float64(retries))
 	}
 }
