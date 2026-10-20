@@ -87,6 +87,16 @@ func TestLongTermMemoryDefaultsAndEnvironmentOverride(t *testing.T) {
 	}
 }
 
+func TestCampusMemoryDefaults(t *testing.T) {
+	cfg := Default()
+	if cfg.CampusMemory.SessionFocusTTL.Value() != 24*time.Hour ||
+		cfg.CampusMemory.MaxEpisodicCandidates != 5 || cfg.CampusMemory.MaxUserMemoryCandidates != 5 ||
+		cfg.CampusMemory.MaxOrganizationCandidates != 5 || cfg.CampusMemory.ContextMaxCharacters != 12000 ||
+		cfg.CampusMemory.SingleMemoryItemMaxRunes != 1200 {
+		t.Fatalf("unexpected campus memory defaults: %#v", cfg.CampusMemory)
+	}
+}
+
 func TestLoadRejectsUnknownFields(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, []byte(`{"unknown": true}`), 0o600); err != nil {

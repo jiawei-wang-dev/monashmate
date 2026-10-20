@@ -16,10 +16,12 @@ import (
 	"time"
 
 	mysqldriver "github.com/go-sql-driver/mysql"
+	campuscontext "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/context"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/document/chunker"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/document/parser"
 	campusevidence "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/evidence"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
+	campusmemory "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/memory"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/publishing"
 	campusretrieval "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/retrieval"
 	campusevaluation "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/retrieval/evaluation"
@@ -292,6 +294,19 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 				if !report.Coverage.Complete || len(report.CitationAllowlist) == 0 || len(report.ValidEvidence) != len(response.Results) {
 					t.Fatalf("BM25 evidence governance case %s: results=%d valid=%d allowlist=%d coverage=%#v rejected=%#v",
 						item.ID, len(response.Results), len(report.ValidEvidence), len(report.CitationAllowlist), report.Coverage, report.RejectedEvidence)
+				}
+				contextAssembler, newErr := campuscontext.NewAssembler(campuscontext.Config{MaxCharacters: 12000, SingleItemMaxRunes: 1200})
+				if newErr != nil {
+					t.Fatal(newErr)
+				}
+				bundle, contextErr := contextAssembler.Build(campuscontext.Input{HardRules: []string{"Use current verified campus evidence."},
+					CurrentQuery: item.Query, EvidenceReport: report,
+					Memories: []campusmemory.Candidate{{ID: "stale-org-" + item.ID, Type: campusmemory.TypeOrganization,
+						Content: "outdated organization summary", Keys: []string{item.ID}, Valid: true,
+						DepartmentID: item.DepartmentID, Provenance: campusmemory.Provenance{Type: campusmemory.ProvenanceOrganization}}}})
+				if contextErr != nil || len(bundle.Evidence) == 0 || len(bundle.OrganizationMemory) != 0 ||
+					!strings.Contains(campuscontext.Render(bundle), string(bundle.Evidence[0].ID)) {
+					t.Fatalf("BM25 evidence-to-context case %s: bundle=%#v error=%v", item.ID, bundle, contextErr)
 				}
 			}
 		}

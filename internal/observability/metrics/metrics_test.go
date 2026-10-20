@@ -28,6 +28,10 @@ func TestCollectorExposesRecordedMetrics(t *testing.T) {
 	ObserveCampusESBulk(true, 4, 60*time.Millisecond)
 	ObserveCampusActivation(true)
 	ObserveCampusEvidence(5, 3, 2, 2, false, 1, 15*time.Millisecond)
+	ObserveCampusSessionLoad("hit", time.Millisecond)
+	ObserveCampusSessionConflict()
+	ObserveCampusMemoryQuery("success", 3, 1, 2*time.Millisecond)
+	ObserveCampusContext(100, 80, map[string]int{"organization": 2}, true, time.Millisecond)
 
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest("GET", "/metrics", nil)
@@ -53,6 +57,10 @@ func TestCollectorExposesRecordedMetrics(t *testing.T) {
 		`watchops_campus_activation_total{status="success"} 1`,
 		`watchops_campus_evidence_coverage_total{status="partial"} 1`,
 		`watchops_campus_evidence_candidates_count{stage="allowlist"} 1`,
+		`watchops_campus_session_conflicts_total 1`,
+		`watchops_campus_memory_candidates_count{stage="filtered"} 1`,
+		`watchops_campus_context_trimmed_total{type="organization"} 2`,
+		`watchops_campus_context_degraded_total 1`,
 	} {
 		if !strings.Contains(recorder.Body.String(), expected) {
 			t.Errorf("metrics output does not contain %q", expected)
@@ -77,4 +85,8 @@ func TestDisabledDefaultIsNoOp(t *testing.T) {
 	ObserveCampusESBulk(false, 1, time.Millisecond)
 	ObserveCampusActivation(false)
 	ObserveCampusEvidence(0, 0, 0, 0, true, 0, time.Millisecond)
+	ObserveCampusSessionLoad("miss", time.Millisecond)
+	ObserveCampusSessionConflict()
+	ObserveCampusMemoryQuery("error", 0, 0, time.Millisecond)
+	ObserveCampusContext(0, 0, nil, false, time.Millisecond)
 }

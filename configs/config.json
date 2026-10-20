@@ -144,6 +144,14 @@
     "final_top_n": 5,
     "rrf_k": 60
   },
+  "campus_memory": {
+    "session_focus_ttl": "24h",
+    "max_episodic_candidates": 5,
+    "max_user_memory_candidates": 5,
+    "max_organization_candidates": 5,
+    "context_max_characters": 12000,
+    "single_memory_item_max_runes": 1200
+  },
   "auth": {
     "enabled": false,
     "hmac_secret": "",

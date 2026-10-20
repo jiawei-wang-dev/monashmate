@@ -35,6 +35,13 @@ type Collector struct {
 	campusEvidenceCandidates  *prometheus.HistogramVec
 	campusEvidenceCoverage    *prometheus.CounterVec
 	campusEvidenceDuration    prometheus.Histogram
+	campusSessionLoads        *prometheus.HistogramVec
+	campusSessionConflicts    prometheus.Counter
+	campusMemoryQueries       *prometheus.HistogramVec
+	campusMemoryCandidates    *prometheus.HistogramVec
+	campusContextSize         *prometheus.HistogramVec
+	campusContextTrimmed      *prometheus.CounterVec
+	campusContextDegraded     prometheus.Counter
 }
 
 var (
@@ -146,6 +153,31 @@ func New() *Collector {
 			Name: "watchops_campus_evidence_duration_seconds", Help: "Campus evidence governance duration in seconds.",
 			Buckets: prometheus.DefBuckets,
 		}),
+		campusSessionLoads: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: "watchops_campus_session_load_duration_seconds", Help: "Campus session focus load latency by outcome.",
+			Buckets: prometheus.DefBuckets,
+		}, []string{"outcome"}),
+		campusSessionConflicts: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "watchops_campus_session_conflicts_total", Help: "Campus session focus optimistic concurrency conflicts.",
+		}),
+		campusMemoryQueries: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: "watchops_campus_memory_query_duration_seconds", Help: "Campus memory query latency by outcome.",
+			Buckets: prometheus.DefBuckets,
+		}, []string{"outcome"}),
+		campusMemoryCandidates: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: "watchops_campus_memory_candidates", Help: "Campus memory candidate and filtered counts.",
+			Buckets: []float64{0, 1, 2, 5, 10, 20, 50},
+		}, []string{"stage"}),
+		campusContextSize: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: "watchops_campus_context_characters", Help: "Campus context character counts.",
+			Buckets: []float64{0, 256, 512, 1024, 2048, 4096, 8192, 16384},
+		}, []string{"stage"}),
+		campusContextTrimmed: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_context_trimmed_total", Help: "Campus context items trimmed by bounded section type.",
+		}, []string{"type"}),
+		campusContextDegraded: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "watchops_campus_context_degraded_total", Help: "Campus context builds degraded by optional memory failures.",
+		}),
 	}
 	registry.MustRegister(
 		collector.httpRequests,
@@ -172,6 +204,13 @@ func New() *Collector {
 		collector.campusEvidenceCandidates,
 		collector.campusEvidenceCoverage,
 		collector.campusEvidenceDuration,
+		collector.campusSessionLoads,
+		collector.campusSessionConflicts,
+		collector.campusMemoryQueries,
+		collector.campusMemoryCandidates,
+		collector.campusContextSize,
+		collector.campusContextTrimmed,
+		collector.campusContextDegraded,
 	)
 	return collector
 }
@@ -326,5 +365,38 @@ func ObserveCampusEvidence(raw, valid, rejected, allowlist int, complete bool, m
 		}
 		collector.campusEvidenceCoverage.WithLabelValues(status).Inc()
 		collector.campusEvidenceDuration.Observe(duration.Seconds())
+	}
+}
+
+func ObserveCampusSessionLoad(outcome string, duration time.Duration) {
+	if collector := current(); collector != nil {
+		collector.campusSessionLoads.WithLabelValues(outcome).Observe(duration.Seconds())
+	}
+}
+
+func ObserveCampusSessionConflict() {
+	if collector := current(); collector != nil {
+		collector.campusSessionConflicts.Inc()
+	}
+}
+
+func ObserveCampusMemoryQuery(outcome string, candidates, filtered int, duration time.Duration) {
+	if collector := current(); collector != nil {
+		collector.campusMemoryQueries.WithLabelValues(outcome).Observe(duration.Seconds())
+		collector.campusMemoryCandidates.WithLabelValues("candidate").Observe(float64(candidates))
+		collector.campusMemoryCandidates.WithLabelValues("filtered").Observe(float64(filtered))
+	}
+}
+
+func ObserveCampusContext(input, output int, trimmed map[string]int, degraded bool, _ time.Duration) {
+	if collector := current(); collector != nil {
+		collector.campusContextSize.WithLabelValues("input").Observe(float64(input))
+		collector.campusContextSize.WithLabelValues("output").Observe(float64(output))
+		for kind, count := range trimmed {
+			collector.campusContextTrimmed.WithLabelValues(kind).Add(float64(count))
+		}
+		if degraded {
+			collector.campusContextDegraded.Inc()
+		}
 	}
 }

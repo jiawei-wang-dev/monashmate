@@ -56,6 +56,7 @@ type Config struct {
 	CampusPublishing CampusPublishingConfig `json:"campus_publishing"`
 	CampusIngestion  CampusIngestionConfig  `json:"campus_ingestion"`
 	CampusRetrieval  CampusRetrievalConfig  `json:"campus_retrieval"`
+	CampusMemory     CampusMemoryConfig     `json:"campus_memory"`
 	Auth             AuthConfig             `json:"auth"`
 	LongTermMemory   LongTermMemoryConfig   `json:"long_term_memory"`
 	Agent            AgentConfig            `json:"agent"`
@@ -221,6 +222,15 @@ type CampusIngestionConfig struct {
 	ChunkMaxSize     int      `json:"chunk_max_size"`
 	PythonExecutable string   `json:"python_executable"`
 	PythonWorkerPath string   `json:"python_worker_path"`
+}
+
+type CampusMemoryConfig struct {
+	SessionFocusTTL           Duration `json:"session_focus_ttl"`
+	MaxEpisodicCandidates     int      `json:"max_episodic_candidates"`
+	MaxUserMemoryCandidates   int      `json:"max_user_memory_candidates"`
+	MaxOrganizationCandidates int      `json:"max_organization_candidates"`
+	ContextMaxCharacters      int      `json:"context_max_characters"`
+	SingleMemoryItemMaxRunes  int      `json:"single_memory_item_max_runes"`
 }
 
 type AuthConfig struct {
@@ -420,6 +430,9 @@ func Default() Config {
 			Mode: "hybrid", BM25TopK: 20, DenseTopK: 20, FusionTopK: 30,
 			RerankTopK: 20, FinalTopN: 5, RRFK: 60,
 		},
+		CampusMemory: CampusMemoryConfig{SessionFocusTTL: Duration(24 * time.Hour), MaxEpisodicCandidates: 5,
+			MaxUserMemoryCandidates: 5, MaxOrganizationCandidates: 5, ContextMaxCharacters: 12000,
+			SingleMemoryItemMaxRunes: 1200},
 		Auth: AuthConfig{
 			Enabled:  false,
 			TokenTTL: Duration(24 * time.Hour),
@@ -598,6 +611,7 @@ func applyEnvironment(cfg *Config) error {
 		{"CAMPUS_RETRY_MAX_BACKOFF", &cfg.CampusPublishing.RetryMaxBackoff},
 		{"CAMPUS_SHUTDOWN_TIMEOUT", &cfg.CampusPublishing.ShutdownTimeout},
 		{"CAMPUS_PARSER_TIMEOUT", &cfg.CampusIngestion.ParserTimeout},
+		{"CAMPUS_SESSION_FOCUS_TTL", &cfg.CampusMemory.SessionFocusTTL},
 		{"AUTH_TOKEN_TTL", &cfg.Auth.TokenTTL},
 		{"AGENT_TIMEOUT", &cfg.Agent.Timeout},
 		{"AGENT_TOTAL_EXECUTION_TIMEOUT", &cfg.Agent.TotalExecutionTimeout},
@@ -653,6 +667,11 @@ func applyEnvironment(cfg *Config) error {
 		{"CAMPUS_CHUNK_TARGET_SIZE", &cfg.CampusIngestion.ChunkTargetSize},
 		{"CAMPUS_CHUNK_MIN_SIZE", &cfg.CampusIngestion.ChunkMinSize},
 		{"CAMPUS_CHUNK_MAX_SIZE", &cfg.CampusIngestion.ChunkMaxSize},
+		{"CAMPUS_MAX_EPISODIC_CANDIDATES", &cfg.CampusMemory.MaxEpisodicCandidates},
+		{"CAMPUS_MAX_USER_MEMORY_CANDIDATES", &cfg.CampusMemory.MaxUserMemoryCandidates},
+		{"CAMPUS_MAX_ORGANIZATION_CANDIDATES", &cfg.CampusMemory.MaxOrganizationCandidates},
+		{"CAMPUS_CONTEXT_MAX_CHARACTERS", &cfg.CampusMemory.ContextMaxCharacters},
+		{"CAMPUS_SINGLE_MEMORY_ITEM_MAX_RUNES", &cfg.CampusMemory.SingleMemoryItemMaxRunes},
 		{"LONG_TERM_MEMORY_TOP_K", &cfg.LongTermMemory.TopK},
 		{"AGENT_MAX_ITERATIONS", &cfg.Agent.MaxIterations},
 		{"AGENT_MAX_TOOL_CALLS", &cfg.Agent.MaxToolCalls},
@@ -1268,6 +1287,23 @@ func (cfg Config) Validate() error {
 	if strings.TrimSpace(cfg.CampusIngestion.PythonExecutable) == "" ||
 		strings.TrimSpace(cfg.CampusIngestion.PythonWorkerPath) == "" {
 		return errors.New("campus_ingestion Python executable and worker path are required")
+	}
+	if cfg.CampusMemory.SessionFocusTTL <= 0 {
+		return errors.New("campus_memory.session_focus_ttl must be greater than zero")
+	}
+	for name, value := range map[string]int{
+		"campus_memory.max_episodic_candidates":      cfg.CampusMemory.MaxEpisodicCandidates,
+		"campus_memory.max_user_memory_candidates":   cfg.CampusMemory.MaxUserMemoryCandidates,
+		"campus_memory.max_organization_candidates":  cfg.CampusMemory.MaxOrganizationCandidates,
+		"campus_memory.context_max_characters":       cfg.CampusMemory.ContextMaxCharacters,
+		"campus_memory.single_memory_item_max_runes": cfg.CampusMemory.SingleMemoryItemMaxRunes,
+	} {
+		if value <= 0 {
+			return fmt.Errorf("%s must be greater than zero", name)
+		}
+	}
+	if cfg.CampusMemory.SingleMemoryItemMaxRunes > cfg.CampusMemory.ContextMaxCharacters {
+		return errors.New("campus memory item limit must not exceed context budget")
 	}
 	if cfg.Auth.TokenTTL <= 0 {
 		return errors.New("auth.token_ttl must be greater than zero")
