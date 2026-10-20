@@ -109,7 +109,7 @@
   "campus_publishing": {
     "outbox_relay_enabled": false,
     "index_worker_enabled": false,
-    "index_name": "monashmate-campus-chunks-v1",
+    "index_name": "monashmate-campus-chunks-v2",
     "stream_key": "campus:index:stream",
     "dead_letter_key": "campus:index:dead-letter",
     "consumer_group": "campus-index-workers",
@@ -117,6 +117,7 @@
     "relay_batch_size": 20,
     "worker_batch_size": 10,
     "bulk_size": 100,
+    "embedding_batch_size": 32,
     "max_attempts": 5,
     "relay_poll_interval": "500ms",
     "worker_block_timeout": "2s",
@@ -133,6 +134,15 @@
     "chunk_max_size": 600,
     "python_executable": "python3",
     "python_worker_path": "workers/parser-python/worker.py"
+  },
+  "campus_retrieval": {
+    "mode": "hybrid",
+    "bm25_top_k": 20,
+    "dense_top_k": 20,
+    "fusion_top_k": 30,
+    "rerank_top_k": 20,
+    "final_top_n": 5,
+    "rrf_k": 60
   },
   "auth": {
     "enabled": false,

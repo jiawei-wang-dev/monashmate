@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	metrics "github.com/jiawei-wang-dev/WatchOps-Lite/internal/observability/metrics"
 	elasticsearchplatform "github.com/jiawei-wang-dev/WatchOps-Lite/internal/platform/elasticsearch"
 	mysqlplatform "github.com/jiawei-wang-dev/WatchOps-Lite/internal/platform/mysql"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/retrieval/embedding"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -128,7 +130,7 @@ func runWorker(ctx context.Context, cfg config.Config, logger *slog.Logger) erro
 			return err
 		}
 		defer esClient.Close(context.Background())
-		indexStore, err := publishing.NewElasticsearchStore(esClient, cfg.CampusPublishing.IndexName)
+		indexStore, err := publishing.NewElasticsearchStoreWithVector(esClient, cfg.CampusPublishing.IndexName, cfg.Embedding.Dimension)
 		if err != nil {
 			return err
 		}
@@ -143,7 +145,20 @@ func runWorker(ctx context.Context, cfg config.Config, logger *slog.Logger) erro
 		if err != nil {
 			return err
 		}
-		processor, err := publishing.NewProcessor(store, indexStore, factService, publishingConfig.BulkSize)
+		embeddingAPIKey := strings.TrimSpace(os.Getenv(cfg.Embedding.APIKeyEnv))
+		if embeddingAPIKey == "" {
+			return fmt.Errorf("campus index worker requires embedding API key in %s", cfg.Embedding.APIKeyEnv)
+		}
+		embeddingProvider, err := embedding.NewOpenAICompatible(embedding.OpenAICompatibleConfig{
+			BaseURL: cfg.Embedding.BaseURL, APIKey: embeddingAPIKey, Model: cfg.Embedding.Model,
+			Dimension: cfg.Embedding.Dimension, Timeout: cfg.Embedding.RequestTimeout.Value(),
+		})
+		if err != nil {
+			return fmt.Errorf("initialize campus embedding provider: %w", err)
+		}
+		processor, err := publishing.NewProcessorWithEmbedding(store, indexStore, factService, embeddingProvider,
+			publishing.EmbeddingOptions{Model: cfg.Embedding.Model, Dimension: cfg.Embedding.Dimension,
+				BatchSize: cfg.CampusPublishing.EmbeddingBatchSize}, publishingConfig.BulkSize)
 		if err != nil {
 			return err
 		}

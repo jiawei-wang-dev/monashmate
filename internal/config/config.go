@@ -55,6 +55,7 @@ type Config struct {
 	MySQL            MySQLConfig            `json:"mysql"`
 	CampusPublishing CampusPublishingConfig `json:"campus_publishing"`
 	CampusIngestion  CampusIngestionConfig  `json:"campus_ingestion"`
+	CampusRetrieval  CampusRetrievalConfig  `json:"campus_retrieval"`
 	Auth             AuthConfig             `json:"auth"`
 	LongTermMemory   LongTermMemoryConfig   `json:"long_term_memory"`
 	Agent            AgentConfig            `json:"agent"`
@@ -192,6 +193,7 @@ type CampusPublishingConfig struct {
 	RelayBatchSize     int      `json:"relay_batch_size"`
 	WorkerBatchSize    int      `json:"worker_batch_size"`
 	BulkSize           int      `json:"bulk_size"`
+	EmbeddingBatchSize int      `json:"embedding_batch_size"`
 	MaxAttempts        int      `json:"max_attempts"`
 	RelayPollInterval  Duration `json:"relay_poll_interval"`
 	WorkerBlockTimeout Duration `json:"worker_block_timeout"`
@@ -199,6 +201,16 @@ type CampusPublishingConfig struct {
 	RetryBaseBackoff   Duration `json:"retry_base_backoff"`
 	RetryMaxBackoff    Duration `json:"retry_max_backoff"`
 	ShutdownTimeout    Duration `json:"shutdown_timeout"`
+}
+
+type CampusRetrievalConfig struct {
+	Mode       string `json:"mode"`
+	BM25TopK   int    `json:"bm25_top_k"`
+	DenseTopK  int    `json:"dense_top_k"`
+	FusionTopK int    `json:"fusion_top_k"`
+	RerankTopK int    `json:"rerank_top_k"`
+	FinalTopN  int    `json:"final_top_n"`
+	RRFK       int    `json:"rrf_k"`
 }
 
 type CampusIngestionConfig struct {
@@ -378,7 +390,7 @@ func Default() Config {
 			RequestTimeout:  Duration(3 * time.Second),
 		},
 		CampusPublishing: CampusPublishingConfig{
-			IndexName:          "monashmate-campus-chunks-v1",
+			IndexName:          "monashmate-campus-chunks-v2",
 			StreamKey:          "campus:index:stream",
 			DeadLetterKey:      "campus:index:dead-letter",
 			ConsumerGroup:      "campus-index-workers",
@@ -386,6 +398,7 @@ func Default() Config {
 			RelayBatchSize:     20,
 			WorkerBatchSize:    10,
 			BulkSize:           100,
+			EmbeddingBatchSize: 32,
 			MaxAttempts:        5,
 			RelayPollInterval:  Duration(500 * time.Millisecond),
 			WorkerBlockTimeout: Duration(2 * time.Second),
@@ -402,6 +415,10 @@ func Default() Config {
 			ChunkMaxSize:     600,
 			PythonExecutable: "python3",
 			PythonWorkerPath: "workers/parser-python/worker.py",
+		},
+		CampusRetrieval: CampusRetrievalConfig{
+			Mode: "hybrid", BM25TopK: 20, DenseTopK: 20, FusionTopK: 30,
+			RerankTopK: 20, FinalTopN: 5, RRFK: 60,
 		},
 		Auth: AuthConfig{
 			Enabled:  false,
@@ -532,6 +549,7 @@ func applyEnvironment(cfg *Config) error {
 	setString("TRACES_DEFAULT_SERVICE", &cfg.Traces.DefaultService)
 	setString("MYSQL_DSN", &cfg.MySQL.DSN)
 	setString("CAMPUS_INDEX_NAME", &cfg.CampusPublishing.IndexName)
+	setString("CAMPUS_RETRIEVAL_MODE", &cfg.CampusRetrieval.Mode)
 	setString("CAMPUS_STREAM_KEY", &cfg.CampusPublishing.StreamKey)
 	setString("CAMPUS_DEAD_LETTER_KEY", &cfg.CampusPublishing.DeadLetterKey)
 	setString("CAMPUS_CONSUMER_GROUP", &cfg.CampusPublishing.ConsumerGroup)
@@ -624,7 +642,14 @@ func applyEnvironment(cfg *Config) error {
 		{"CAMPUS_RELAY_BATCH_SIZE", &cfg.CampusPublishing.RelayBatchSize},
 		{"CAMPUS_WORKER_BATCH_SIZE", &cfg.CampusPublishing.WorkerBatchSize},
 		{"CAMPUS_BULK_SIZE", &cfg.CampusPublishing.BulkSize},
+		{"CAMPUS_EMBEDDING_BATCH_SIZE", &cfg.CampusPublishing.EmbeddingBatchSize},
 		{"CAMPUS_MAX_ATTEMPTS", &cfg.CampusPublishing.MaxAttempts},
+		{"CAMPUS_BM25_TOP_K", &cfg.CampusRetrieval.BM25TopK},
+		{"CAMPUS_DENSE_TOP_K", &cfg.CampusRetrieval.DenseTopK},
+		{"CAMPUS_FUSION_TOP_K", &cfg.CampusRetrieval.FusionTopK},
+		{"CAMPUS_RERANK_TOP_K", &cfg.CampusRetrieval.RerankTopK},
+		{"CAMPUS_FINAL_TOP_N", &cfg.CampusRetrieval.FinalTopN},
+		{"CAMPUS_RRF_K", &cfg.CampusRetrieval.RRFK},
 		{"CAMPUS_CHUNK_TARGET_SIZE", &cfg.CampusIngestion.ChunkTargetSize},
 		{"CAMPUS_CHUNK_MIN_SIZE", &cfg.CampusIngestion.ChunkMinSize},
 		{"CAMPUS_CHUNK_MAX_SIZE", &cfg.CampusIngestion.ChunkMaxSize},
@@ -1181,10 +1206,11 @@ func (cfg Config) Validate() error {
 		}
 	}
 	for name, value := range map[string]int{
-		"campus_publishing.relay_batch_size":  cfg.CampusPublishing.RelayBatchSize,
-		"campus_publishing.worker_batch_size": cfg.CampusPublishing.WorkerBatchSize,
-		"campus_publishing.bulk_size":         cfg.CampusPublishing.BulkSize,
-		"campus_publishing.max_attempts":      cfg.CampusPublishing.MaxAttempts,
+		"campus_publishing.relay_batch_size":     cfg.CampusPublishing.RelayBatchSize,
+		"campus_publishing.worker_batch_size":    cfg.CampusPublishing.WorkerBatchSize,
+		"campus_publishing.bulk_size":            cfg.CampusPublishing.BulkSize,
+		"campus_publishing.embedding_batch_size": cfg.CampusPublishing.EmbeddingBatchSize,
+		"campus_publishing.max_attempts":         cfg.CampusPublishing.MaxAttempts,
 	} {
 		if value <= 0 {
 			return fmt.Errorf("%s must be greater than zero", name)
@@ -1204,6 +1230,29 @@ func (cfg Config) Validate() error {
 	}
 	if cfg.CampusPublishing.RetryMaxBackoff < cfg.CampusPublishing.RetryBaseBackoff {
 		return errors.New("campus_publishing.retry_max_backoff must not be shorter than retry_base_backoff")
+	}
+	if cfg.CampusPublishing.IndexWorkerEnabled && !cfg.Embedding.Enabled {
+		return errors.New("embedding must be enabled when the campus index worker is enabled")
+	}
+	switch strings.ToLower(strings.TrimSpace(cfg.CampusRetrieval.Mode)) {
+	case "bm25", "dense", "hybrid":
+	default:
+		return errors.New("campus_retrieval.mode must be bm25, dense, or hybrid")
+	}
+	for name, value := range map[string]int{
+		"campus_retrieval.bm25_top_k":   cfg.CampusRetrieval.BM25TopK,
+		"campus_retrieval.dense_top_k":  cfg.CampusRetrieval.DenseTopK,
+		"campus_retrieval.fusion_top_k": cfg.CampusRetrieval.FusionTopK,
+		"campus_retrieval.rerank_top_k": cfg.CampusRetrieval.RerankTopK,
+		"campus_retrieval.final_top_n":  cfg.CampusRetrieval.FinalTopN,
+		"campus_retrieval.rrf_k":        cfg.CampusRetrieval.RRFK,
+	} {
+		if value <= 0 {
+			return fmt.Errorf("%s must be greater than zero", name)
+		}
+	}
+	if cfg.CampusRetrieval.RerankTopK > cfg.CampusRetrieval.FusionTopK || cfg.CampusRetrieval.FinalTopN > cfg.CampusRetrieval.RerankTopK {
+		return errors.New("campus retrieval limits must satisfy final_top_n <= rerank_top_k <= fusion_top_k")
 	}
 	if cfg.CampusIngestion.MaxDocumentBytes <= 0 {
 		return errors.New("campus_ingestion.max_document_bytes must be greater than zero")

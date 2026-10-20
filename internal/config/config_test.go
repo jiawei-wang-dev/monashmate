@@ -284,7 +284,7 @@ func TestLoadAppliesRedisAndSessionEnvironment(t *testing.T) {
 func TestCampusPublishingDefaultsAndEnvironment(t *testing.T) {
 	cfg := Default()
 	if cfg.CampusPublishing.OutboxRelayEnabled || cfg.CampusPublishing.IndexWorkerEnabled ||
-		cfg.CampusPublishing.IndexName != "monashmate-campus-chunks-v1" ||
+		cfg.CampusPublishing.IndexName != "monashmate-campus-chunks-v2" ||
 		cfg.CampusPublishing.StreamKey != "campus:index:stream" ||
 		cfg.CampusPublishing.ConsumerGroup != "campus-index-workers" {
 		t.Fatalf("CampusPublishing config = %#v", cfg.CampusPublishing)
@@ -300,6 +300,9 @@ func TestCampusPublishingDefaultsAndEnvironment(t *testing.T) {
 	}
 	cfg.MySQL.Enabled = true
 	cfg.Elasticsearch.Enabled = true
+	cfg.Embedding.Enabled = true
+	cfg.Embedding.BaseURL = "https://embedding.test/v1"
+	cfg.Embedding.Model = "embed-test"
 	if err := cfg.Validate(); err != nil {
 		t.Fatalf("Validate() error = %v", err)
 	}
@@ -309,6 +312,26 @@ func TestCampusPublishingDefaultsAndEnvironment(t *testing.T) {
 		cfg.CampusPublishing.MaxAttempts != 7 ||
 		cfg.CampusPublishing.ClaimIdleTimeout.Value() != 45*time.Second {
 		t.Fatalf("CampusPublishing config = %#v", cfg.CampusPublishing)
+	}
+}
+
+func TestCampusRetrievalDefaultsAndEnvironment(t *testing.T) {
+	cfg := Default()
+	if cfg.CampusRetrieval.Mode != "hybrid" || cfg.CampusRetrieval.BM25TopK != 20 ||
+		cfg.CampusRetrieval.DenseTopK != 20 || cfg.CampusRetrieval.FinalTopN != 5 ||
+		cfg.CampusPublishing.EmbeddingBatchSize != 32 {
+		t.Fatalf("CampusRetrieval=%#v CampusPublishing=%#v", cfg.CampusRetrieval, cfg.CampusPublishing)
+	}
+	t.Setenv("WATCHOPS_CAMPUS_RETRIEVAL_MODE", "bm25")
+	t.Setenv("WATCHOPS_CAMPUS_BM25_TOP_K", "9")
+	t.Setenv("WATCHOPS_CAMPUS_FINAL_TOP_N", "3")
+	t.Setenv("WATCHOPS_CAMPUS_EMBEDDING_BATCH_SIZE", "7")
+	if err := applyEnvironment(&cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.CampusRetrieval.Mode != "bm25" || cfg.CampusRetrieval.BM25TopK != 9 ||
+		cfg.CampusRetrieval.FinalTopN != 3 || cfg.CampusPublishing.EmbeddingBatchSize != 7 {
+		t.Fatalf("CampusRetrieval=%#v CampusPublishing=%#v", cfg.CampusRetrieval, cfg.CampusPublishing)
 	}
 }
 

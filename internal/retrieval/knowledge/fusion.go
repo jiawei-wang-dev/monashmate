@@ -53,3 +53,15 @@ func fuseRRF(
 	}
 	return fused
 }
+
+// FuseRRF exposes the shared reciprocal-rank fusion implementation to domain
+// adapters. Callers keep their own business models and map only retrieval
+// ranking fields through SearchResult.
+func FuseRRF(
+	bm25Results []SearchResult,
+	vectorResults []SearchResult,
+	rrfK int,
+	limit int,
+) []SearchResult {
+	return fuseRRF(bm25Results, vectorResults, rrfK, limit)
+}

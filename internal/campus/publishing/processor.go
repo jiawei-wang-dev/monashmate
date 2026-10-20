@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/observability"
 	metrics "github.com/jiawei-wang-dev/WatchOps-Lite/internal/observability/metrics"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/retrieval/embedding"
 	"go.opentelemetry.io/otel/attribute"
 )
 
@@ -16,6 +18,35 @@ type Processor struct {
 	index     IndexStore
 	activator Activator
 	bulkSize  int
+	embedder  embedding.Provider
+	embedding EmbeddingOptions
+}
+
+func NewProcessorWithEmbedding(
+	loader FactLoader,
+	index IndexStore,
+	activator Activator,
+	embedder embedding.Provider,
+	embeddingOptions EmbeddingOptions,
+	bulkSize int,
+) (*Processor, error) {
+	processor, err := NewProcessor(loader, index, activator, bulkSize)
+	if err != nil {
+		return nil, err
+	}
+	if embedder == nil {
+		return nil, fmt.Errorf("%w: embedding provider is required", ErrInvalidArgument)
+	}
+	if err := embeddingOptions.Validate(); err != nil {
+		return nil, err
+	}
+	if embedder.Dimension() != embeddingOptions.Dimension {
+		return nil, fmt.Errorf("%w: embedding provider dimension %d does not match configured dimension %d",
+			ErrInvalidArgument, embedder.Dimension(), embeddingOptions.Dimension)
+	}
+	processor.embedder = embedder
+	processor.embedding = embeddingOptions
+	return processor, nil
 }
 
 func NewProcessor(loader FactLoader, index IndexStore, activator Activator, bulkSize int) (*Processor, error) {
@@ -60,18 +91,18 @@ func (p *Processor) Process(ctx context.Context, message StreamMessage) (resultE
 		return fmt.Errorf("%w: unsupported version status %s", ErrStaleJob, snapshot.Version.Status)
 	}
 
-	chunks := make([]IndexChunk, 0, len(snapshot.Chunks))
+	chunks := indexChunks(snapshot)
 	chunkIDs := make([]string, 0, len(snapshot.Chunks))
 	for _, chunk := range snapshot.Chunks {
-		chunks = append(chunks, IndexChunk{
-			ChunkID: chunk.ID, DocumentID: chunk.DocumentID, VersionID: chunk.VersionID,
-			Department: chunk.DepartmentID, Title: chunk.Title, Content: chunk.Content,
-			SectionPath: append([]string(nil), chunk.SectionPath...), ChunkIndex: chunk.ChunkIndex,
-			PageStart: chunk.PageStart, PageEnd: chunk.PageEnd, ContentHash: chunk.ContentHash,
-			Status: fact.VersionActive, EffectiveAt: snapshot.Version.EffectiveAt,
-			ExpiresAt: snapshot.Version.ExpiresAt, Metadata: cloneMetadata(chunk.Metadata),
-		})
 		chunkIDs = append(chunkIDs, chunk.ID)
+	}
+	for index := range chunks {
+		chunks[index].Status = fact.VersionActive
+	}
+	if p.embedder != nil {
+		if err := p.embedChunks(ctx, chunks); err != nil {
+			return err
+		}
 	}
 	if err := p.index.BulkUpsert(ctx, chunks, p.bulkSize); err != nil {
 		return err
@@ -104,6 +135,50 @@ func (p *Processor) Process(ctx context.Context, message StreamMessage) (resultE
 		return fmt.Errorf("%w: %v", ErrStaleJob, err)
 	}
 	return err
+}
+
+func EmbeddingInput(chunk IndexChunk) string {
+	parts := make([]string, 0, 3)
+	if title := strings.TrimSpace(chunk.Title); title != "" {
+		parts = append(parts, title)
+	}
+	if section := strings.TrimSpace(strings.Join(chunk.SectionPath, " > ")); section != "" {
+		parts = append(parts, section)
+	}
+	if content := strings.TrimSpace(chunk.Content); content != "" {
+		parts = append(parts, content)
+	}
+	return strings.Join(parts, "\n")
+}
+
+func (p *Processor) embedChunks(ctx context.Context, chunks []IndexChunk) error {
+	for start := 0; start < len(chunks); start += p.embedding.BatchSize {
+		end := min(start+p.embedding.BatchSize, len(chunks))
+		inputs := make([]string, 0, end-start)
+		for index := start; index < end; index++ {
+			inputs = append(inputs, EmbeddingInput(chunks[index]))
+		}
+		vectors, err := p.embedder.Embed(ctx, inputs)
+		if err != nil {
+			return fmt.Errorf("%w: embed campus chunks: %v", ErrUnavailable, err)
+		}
+		if len(vectors) != len(inputs) {
+			return fmt.Errorf("%w: embedding provider returned %d vectors for %d chunks",
+				ErrIndexValidation, len(vectors), len(inputs))
+		}
+		for offset, vector := range vectors {
+			if len(vector) != p.embedding.Dimension {
+				return fmt.Errorf("%w: embedding vector dimension %d does not match %d",
+					ErrIndexValidation, len(vector), p.embedding.Dimension)
+			}
+			chunk := &chunks[start+offset]
+			chunk.Embedding = append([]float32(nil), vector...)
+			chunk.EmbeddingModel = p.embedding.Model
+			chunk.EmbeddingDimension = p.embedding.Dimension
+			chunk.EmbeddingInputVersion = EmbeddingInputVersionV1
+		}
+	}
+	return nil
 }
 
 func (p *Processor) Fail(ctx context.Context, message StreamMessage) error {

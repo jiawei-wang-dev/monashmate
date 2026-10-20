@@ -93,21 +93,40 @@ type VersionSnapshot struct {
 }
 
 type IndexChunk struct {
-	ChunkID     string             `json:"chunk_id"`
-	DocumentID  string             `json:"document_id"`
-	VersionID   string             `json:"version_id"`
-	Department  fact.DepartmentID  `json:"department_id"`
-	Title       string             `json:"title"`
-	Content     string             `json:"content"`
-	SectionPath []string           `json:"section_path"`
-	ChunkIndex  int                `json:"chunk_index"`
-	PageStart   *int               `json:"page_start,omitempty"`
-	PageEnd     *int               `json:"page_end,omitempty"`
-	ContentHash string             `json:"content_hash"`
-	Status      fact.VersionStatus `json:"status"`
-	EffectiveAt *time.Time         `json:"effective_at,omitempty"`
-	ExpiresAt   *time.Time         `json:"expires_at,omitempty"`
-	Metadata    map[string]any     `json:"metadata"`
+	ChunkID               string             `json:"chunk_id"`
+	DocumentID            string             `json:"document_id"`
+	VersionID             string             `json:"version_id"`
+	Department            fact.DepartmentID  `json:"department_id"`
+	Title                 string             `json:"title"`
+	Content               string             `json:"content"`
+	SectionPath           []string           `json:"section_path"`
+	ChunkIndex            int                `json:"chunk_index"`
+	PageStart             *int               `json:"page_start,omitempty"`
+	PageEnd               *int               `json:"page_end,omitempty"`
+	ContentHash           string             `json:"content_hash"`
+	Status                fact.VersionStatus `json:"status"`
+	EffectiveAt           *time.Time         `json:"effective_at,omitempty"`
+	ExpiresAt             *time.Time         `json:"expires_at,omitempty"`
+	Metadata              map[string]any     `json:"metadata"`
+	Embedding             []float32          `json:"embedding,omitempty"`
+	EmbeddingModel        string             `json:"embedding_model,omitempty"`
+	EmbeddingDimension    int                `json:"embedding_dimension,omitempty"`
+	EmbeddingInputVersion string             `json:"embedding_input_version,omitempty"`
+}
+
+const EmbeddingInputVersionV1 = "campus-title-section-content-v1"
+
+type EmbeddingOptions struct {
+	Model     string
+	Dimension int
+	BatchSize int
+}
+
+func (o EmbeddingOptions) Validate() error {
+	if o.Model == "" || o.Dimension <= 0 || o.BatchSize <= 0 {
+		return fmt.Errorf("%w: embedding model, dimension, and batch size are required", ErrInvalidArgument)
+	}
+	return nil
 }
 
 type OutboxStore interface {

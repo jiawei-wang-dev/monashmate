@@ -31,7 +31,7 @@ func TestCampusElasticsearchRealIndexAndIdempotentUpsert(t *testing.T) {
 			response.Body.Close()
 		}
 	})
-	store, err := NewElasticsearchStore(client, indexName)
+	store, err := NewElasticsearchStoreWithVector(client, indexName, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,8 +44,8 @@ func TestCampusElasticsearchRealIndexAndIdempotentUpsert(t *testing.T) {
 		t.Fatalf("idempotent EnsureIndex() error = %v", err)
 	}
 	chunks := []IndexChunk{
-		{ChunkID: "chunk_1", DocumentID: "doc_1", VersionID: "ver_1", Department: fact.DepartmentJWC, Title: "Policy", Content: "first", ContentHash: strings.Repeat("a", 64), Status: fact.VersionActive},
-		{ChunkID: "chunk_2", DocumentID: "doc_1", VersionID: "ver_1", Department: fact.DepartmentJWC, Title: "Policy", Content: "second", ContentHash: strings.Repeat("b", 64), Status: fact.VersionActive},
+		{ChunkID: "chunk_1", DocumentID: "doc_1", VersionID: "ver_1", Department: fact.DepartmentJWC, Title: "Policy", Content: "first", ContentHash: strings.Repeat("a", 64), Status: fact.VersionActive, Embedding: []float32{1, 0, 0}, EmbeddingModel: "integration", EmbeddingDimension: 3, EmbeddingInputVersion: EmbeddingInputVersionV1},
+		{ChunkID: "chunk_2", DocumentID: "doc_1", VersionID: "ver_1", Department: fact.DepartmentJWC, Title: "Policy", Content: "second", ContentHash: strings.Repeat("b", 64), Status: fact.VersionActive, Embedding: []float32{0, 1, 0}, EmbeddingModel: "integration", EmbeddingDimension: 3, EmbeddingInputVersion: EmbeddingInputVersionV1},
 	}
 	if err := store.BulkUpsert(ctx, chunks, 1); err != nil {
 		t.Fatalf("BulkUpsert() error = %v", err)
@@ -67,7 +67,7 @@ func TestCampusElasticsearchRealIndexAndIdempotentUpsert(t *testing.T) {
 	}
 	defer response.Body.Close()
 	mapping, _ := io.ReadAll(response.Body)
-	if response.StatusCode != http.StatusOK || !strings.Contains(string(mapping), `"embedding"`) {
+	if response.StatusCode != http.StatusOK || !strings.Contains(string(mapping), `"embedding"`) || !strings.Contains(string(mapping), `"dims":3`) {
 		t.Fatalf("mapping status = %s, body = %s", response.Status, mapping)
 	}
 }

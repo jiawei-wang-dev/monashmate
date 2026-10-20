@@ -21,11 +21,16 @@ import (
 const maximumElasticsearchResponse = 8 << 20
 
 type ElasticsearchStore struct {
-	client elasticsearchplatform.Executor
-	index  string
+	client          elasticsearchplatform.Executor
+	index           string
+	vectorDimension int
 }
 
 func NewElasticsearchStore(client elasticsearchplatform.Executor, index string) (*ElasticsearchStore, error) {
+	return NewElasticsearchStoreWithVector(client, index, 0)
+}
+
+func NewElasticsearchStoreWithVector(client elasticsearchplatform.Executor, index string, vectorDimension int) (*ElasticsearchStore, error) {
 	if client == nil {
 		return nil, fmt.Errorf("%w: Elasticsearch client is required", ErrInvalidArgument)
 	}
@@ -33,7 +38,10 @@ func NewElasticsearchStore(client elasticsearchplatform.Executor, index string) 
 	if index == "" {
 		return nil, fmt.Errorf("%w: campus index name is required", ErrInvalidArgument)
 	}
-	return &ElasticsearchStore{client: client, index: index}, nil
+	if vectorDimension < 0 {
+		return nil, fmt.Errorf("%w: vector dimension must not be negative", ErrInvalidArgument)
+	}
+	return &ElasticsearchStore{client: client, index: index, vectorDimension: vectorDimension}, nil
 }
 
 func (s *ElasticsearchStore) EnsureIndex(ctx context.Context) error {
@@ -50,7 +58,7 @@ func (s *ElasticsearchStore) EnsureIndex(ctx context.Context) error {
 	}
 	response.Body.Close()
 
-	body, err := json.Marshal(map[string]any{"mappings": map[string]any{"properties": campusIndexProperties()}})
+	body, err := json.Marshal(map[string]any{"mappings": map[string]any{"properties": s.campusIndexProperties()}})
 	if err != nil {
 		return fmt.Errorf("encode campus index mapping: %w", err)
 	}
@@ -69,7 +77,7 @@ func (s *ElasticsearchStore) EnsureIndex(ctx context.Context) error {
 }
 
 func (s *ElasticsearchStore) putMapping(ctx context.Context) error {
-	body, err := json.Marshal(map[string]any{"properties": campusIndexProperties()})
+	body, err := json.Marshal(map[string]any{"properties": s.campusIndexProperties()})
 	if err != nil {
 		return fmt.Errorf("encode campus index mapping: %w", err)
 	}
@@ -87,25 +95,31 @@ func (s *ElasticsearchStore) putMapping(ctx context.Context) error {
 	return nil
 }
 
-func campusIndexProperties() map[string]any {
-	return map[string]any{
-		"chunk_id":      map[string]string{"type": "keyword"},
-		"document_id":   map[string]string{"type": "keyword"},
-		"version_id":    map[string]string{"type": "keyword"},
-		"department_id": map[string]string{"type": "keyword"},
-		"title":         map[string]string{"type": "text"},
-		"content":       map[string]string{"type": "text"},
-		"section_path":  map[string]string{"type": "keyword"},
-		"chunk_index":   map[string]string{"type": "integer"},
-		"page_start":    map[string]string{"type": "integer"},
-		"page_end":      map[string]string{"type": "integer"},
-		"content_hash":  map[string]string{"type": "keyword"},
-		"status":        map[string]string{"type": "keyword"},
-		"effective_at":  map[string]string{"type": "date"},
-		"expires_at":    map[string]string{"type": "date"},
-		"metadata":      map[string]any{"type": "object", "dynamic": true},
-		"embedding":     map[string]string{"type": "dense_vector"},
+func (s *ElasticsearchStore) campusIndexProperties() map[string]any {
+	properties := map[string]any{
+		"chunk_id":                map[string]string{"type": "keyword"},
+		"document_id":             map[string]string{"type": "keyword"},
+		"version_id":              map[string]string{"type": "keyword"},
+		"department_id":           map[string]string{"type": "keyword"},
+		"title":                   map[string]string{"type": "text", "analyzer": "cjk"},
+		"content":                 map[string]string{"type": "text", "analyzer": "cjk"},
+		"section_path":            map[string]any{"type": "text", "analyzer": "cjk", "fields": map[string]any{"keyword": map[string]string{"type": "keyword"}}},
+		"chunk_index":             map[string]string{"type": "integer"},
+		"page_start":              map[string]string{"type": "integer"},
+		"page_end":                map[string]string{"type": "integer"},
+		"content_hash":            map[string]string{"type": "keyword"},
+		"status":                  map[string]string{"type": "keyword"},
+		"effective_at":            map[string]string{"type": "date"},
+		"expires_at":              map[string]string{"type": "date"},
+		"metadata":                map[string]any{"type": "object", "dynamic": true},
+		"embedding_model":         map[string]string{"type": "keyword"},
+		"embedding_dimension":     map[string]string{"type": "integer"},
+		"embedding_input_version": map[string]string{"type": "keyword"},
 	}
+	if s.vectorDimension > 0 {
+		properties["embedding"] = map[string]any{"type": "dense_vector", "dims": s.vectorDimension, "index": true, "similarity": "cosine"}
+	}
+	return properties
 }
 
 func (s *ElasticsearchStore) BulkUpsert(ctx context.Context, chunks []IndexChunk, bulkSize int) (resultErr error) {

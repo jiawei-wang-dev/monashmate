@@ -10,26 +10,28 @@ import (
 )
 
 type Collector struct {
-	registry                 *prometheus.Registry
-	httpRequests             *prometheus.CounterVec
-	httpDuration             *prometheus.HistogramVec
-	chatRequests             *prometheus.CounterVec
-	chatDuration             prometheus.Histogram
-	toolCalls                *prometheus.CounterVec
-	toolDuration             *prometheus.HistogramVec
-	toolErrors               *prometheus.CounterVec
-	ragSearchDuration        *prometheus.HistogramVec
-	sessionMemoryUnavailable prometheus.Counter
-	agentFallback            *prometheus.CounterVec
-	summaryFallback          *prometheus.CounterVec
-	evalRuns                 *prometheus.CounterVec
-	campusOutbox             *prometheus.GaugeVec
-	campusStreamPending      prometheus.Gauge
-	campusIndexTasks         *prometheus.CounterVec
-	campusIndexRetries       prometheus.Counter
-	campusESBulkDuration     *prometheus.HistogramVec
-	campusChunksIndexed      prometheus.Counter
-	campusActivations        *prometheus.CounterVec
+	registry                  *prometheus.Registry
+	httpRequests              *prometheus.CounterVec
+	httpDuration              *prometheus.HistogramVec
+	chatRequests              *prometheus.CounterVec
+	chatDuration              prometheus.Histogram
+	toolCalls                 *prometheus.CounterVec
+	toolDuration              *prometheus.HistogramVec
+	toolErrors                *prometheus.CounterVec
+	ragSearchDuration         *prometheus.HistogramVec
+	sessionMemoryUnavailable  prometheus.Counter
+	agentFallback             *prometheus.CounterVec
+	summaryFallback           *prometheus.CounterVec
+	evalRuns                  *prometheus.CounterVec
+	campusOutbox              *prometheus.GaugeVec
+	campusStreamPending       prometheus.Gauge
+	campusIndexTasks          *prometheus.CounterVec
+	campusIndexRetries        prometheus.Counter
+	campusESBulkDuration      *prometheus.HistogramVec
+	campusChunksIndexed       prometheus.Counter
+	campusActivations         *prometheus.CounterVec
+	campusRetrievalCandidates *prometheus.HistogramVec
+	campusRetrievalDuration   *prometheus.HistogramVec
 }
 
 var (
@@ -122,6 +124,14 @@ func New() *Collector {
 			Name: "watchops_campus_activation_total",
 			Help: "Total Campus version activation attempts by outcome.",
 		}, []string{"status"}),
+		campusRetrievalCandidates: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: "watchops_campus_retrieval_candidates", Help: "Campus retrieval candidate counts by stage.",
+			Buckets: []float64{0, 1, 2, 5, 10, 20, 50, 100},
+		}, []string{"mode", "stage"}),
+		campusRetrievalDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: "watchops_campus_retrieval_duration_seconds", Help: "Campus retrieval latency by stage.",
+			Buckets: prometheus.DefBuckets,
+		}, []string{"mode", "stage"}),
 	}
 	registry.MustRegister(
 		collector.httpRequests,
@@ -143,6 +153,8 @@ func New() *Collector {
 		collector.campusESBulkDuration,
 		collector.campusChunksIndexed,
 		collector.campusActivations,
+		collector.campusRetrievalCandidates,
+		collector.campusRetrievalDuration,
 	)
 	return collector
 }
@@ -268,5 +280,18 @@ func ObserveCampusActivation(success bool) {
 			status = "error"
 		}
 		collector.campusActivations.WithLabelValues(status).Inc()
+	}
+}
+
+func ObserveCampusRetrieval(mode string, bm25, dense, fusion, reranked, preValidation, postValidation int, factValidation, total time.Duration) {
+	if collector := current(); collector != nil {
+		for stage, count := range map[string]int{
+			"bm25": bm25, "dense": dense, "fusion": fusion, "rerank": reranked,
+			"pre_validation": preValidation, "post_validation": postValidation,
+		} {
+			collector.campusRetrievalCandidates.WithLabelValues(mode, stage).Observe(float64(count))
+		}
+		collector.campusRetrievalDuration.WithLabelValues(mode, "fact_validation").Observe(factValidation.Seconds())
+		collector.campusRetrievalDuration.WithLabelValues(mode, "total").Observe(total.Seconds())
 	}
 }

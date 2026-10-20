@@ -38,7 +38,7 @@ func TestCampusElasticsearchStoreCreatesMappingAndUsesStableChunkIDs(t *testing.
 		esResponse(http.StatusOK, `{"acknowledged":true}`),
 		esResponse(http.StatusOK, `{"errors":false,"items":[{"index":{"status":201}}]}`),
 	}}
-	store, err := NewElasticsearchStore(executor, "monashmate-campus-chunks-test")
+	store, err := NewElasticsearchStoreWithVector(executor, "monashmate-campus-chunks-test", 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,6 +56,9 @@ func TestCampusElasticsearchStoreCreatesMappingAndUsesStableChunkIDs(t *testing.
 		if !strings.Contains(string(mapping), `"`+field+`"`) {
 			t.Fatalf("mapping is missing %s: %s", field, mapping)
 		}
+	}
+	if !strings.Contains(string(mapping), `"dims":3`) || !strings.Contains(string(mapping), `"analyzer":"cjk"`) {
+		t.Fatalf("mapping lacks explicit vector dimension or CJK analyzer: %s", mapping)
 	}
 	bulk, _ := io.ReadAll(executor.requests[2].Body)
 	if !strings.Contains(string(bulk), `"_id":"chunk_1"`) || strings.Contains(string(bulk), `"embedding"`) {

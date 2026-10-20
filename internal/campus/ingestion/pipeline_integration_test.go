@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -19,7 +20,11 @@ import (
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/document/parser"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/publishing"
+	campusretrieval "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/retrieval"
+	campusevaluation "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/retrieval/evaluation"
 	elasticsearchplatform "github.com/jiawei-wang-dev/WatchOps-Lite/internal/platform/elasticsearch"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/retrieval/embedding"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/retrieval/rerank"
 	mysqlmigrations "github.com/jiawei-wang-dev/WatchOps-Lite/migrations/mysql"
 	"github.com/redis/go-redis/v9"
 )
@@ -86,7 +91,8 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 			response.Body.Close()
 		}
 	})
-	indexStore, err := publishing.NewElasticsearchStore(esClient, indexName)
+	const testEmbeddingDimension = 8
+	indexStore, err := publishing.NewElasticsearchStoreWithVector(esClient, indexName, testEmbeddingDimension)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,8 +131,13 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 		relativePath string
 		department   fact.DepartmentID
 	}{
+		{filename: "中法宿舍行李寄存承诺书.docx", relativePath: "department_files/中法学院/中法宿舍行李寄存承诺书.docx", department: fact.DepartmentZFXY},
+		{filename: "开题答辩分组安排.docx", relativePath: "department_files/中法学院/开题答辩分组安排.docx", department: fact.DepartmentZFXY},
 		{filename: "心理测评操作说明.pdf", relativePath: "department_files/中法学院/心理测评操作说明.pdf", department: fact.DepartmentZFXY},
+		{filename: "研究生开题报告通知-中法未来.docx", relativePath: "department_files/中法学院/研究生开题报告通知-中法未来.docx", department: fact.DepartmentZFXY},
 		{filename: "关于校园防汛应急响应措施的通知.docx", relativePath: "department_files/后勤与安全保卫部/关于校园防汛应急响应措施的通知.docx", department: fact.DepartmentHQAQ},
+		{filename: "关于防御第9号超强台风“巴威”的安全提示(1)(1).pdf", relativePath: "department_files/后勤与安全保卫部/关于防御第9号超强台风“巴威”的安全提示(1)(1).pdf", department: fact.DepartmentHQAQ},
+		{filename: "暴雨天气致全体师生的温馨提醒.docx", relativePath: "department_files/后勤与安全保卫部/暴雨天气致全体师生的温馨提醒.docx", department: fact.DepartmentHQAQ},
 	}
 	results := make([]Result, 0, len(fixtures))
 	for index, fixture := range fixtures {
@@ -172,7 +183,12 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 	if err := relay.RunOnce(ctx); err != nil {
 		t.Fatal(err)
 	}
-	processor, err := publishing.NewProcessor(publishingStore, indexStore, factService, configuration.BulkSize)
+	testEmbedder, err := embedding.NewDeterministic(testEmbeddingDimension)
+	if err != nil {
+		t.Fatal(err)
+	}
+	processor, err := publishing.NewProcessorWithEmbedding(publishingStore, indexStore, factService, testEmbedder,
+		publishing.EmbeddingOptions{Model: "deterministic-integration-test-only", Dimension: testEmbeddingDimension, BatchSize: 16}, configuration.BulkSize)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,6 +231,56 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 	}
 	if pending, err := stream.PendingCount(ctx); err != nil || pending != 0 {
 		t.Fatalf("stream pending = %d, error = %v", pending, err)
+	}
+
+	datasetFile, err := os.Open(filepath.Join(repositoryRoot, "testdata/eval/real_document_qa.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer datasetFile.Close()
+	cases, err := campusevaluation.Load(datasetFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidateStore, err := campusretrieval.NewElasticsearchStore(esClient, indexName,
+		"deterministic-integration-test-only", testEmbeddingDimension)
+	if err != nil {
+		t.Fatal(err)
+	}
+	composite, _ := rerank.NewComposite(nil, rerank.NewRuleBased())
+	experiments := []struct {
+		name   string
+		mode   campusretrieval.Mode
+		ranker rerank.Reranker
+	}{
+		{name: "bm25", mode: campusretrieval.ModeBM25},
+		{name: "dense_test_double", mode: campusretrieval.ModeDense},
+		{name: "hybrid_pre_rerank_test_double", mode: campusretrieval.ModeHybrid},
+		{name: "hybrid_rerank_test_double", mode: campusretrieval.ModeHybrid, ranker: composite},
+	}
+	for _, experiment := range experiments {
+		retrievalService, err := campusretrieval.NewService(candidateStore, factService, testEmbedder, experiment.ranker,
+			campusretrieval.Config{Mode: experiment.mode, BM25TopK: 20, DenseTopK: 20, FusionTopK: 30,
+				RerankTopK: 20, FinalTopN: 5, RRFK: 60,
+				EmbeddingModel: "deterministic-integration-test-only", EmbeddingDimension: testEmbeddingDimension})
+		if err != nil {
+			t.Fatal(err)
+		}
+		caseResults := make(map[string][]campusretrieval.Result, len(cases))
+		for _, item := range cases {
+			response, err := retrievalService.Retrieve(ctx, campusretrieval.Request{Query: item.Query,
+				AllowedDepartments: []fact.DepartmentID{item.DepartmentID}, AsOf: time.Now().UTC(), Mode: experiment.mode})
+			if err != nil {
+				t.Fatalf("%s case %s: %v", experiment.name, item.ID, err)
+			}
+			caseResults[item.ID] = response.Results
+		}
+		metrics := campusevaluation.Calculate(cases, caseResults)
+		encoded, _ := json.Marshal(metrics)
+		t.Logf("controlled 10-QA evaluation %s (deterministic vectors are test doubles, not semantic quality): %s", experiment.name, encoded)
+		if experiment.mode == campusretrieval.ModeBM25 && metrics.RecallAt5 == 0 {
+			t.Fatal("BM25 failed to retrieve any relevant controlled source")
+		}
 	}
 }
 

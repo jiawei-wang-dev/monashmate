@@ -185,6 +185,77 @@ func TestProcessorDoesNotActivateWhenIndexingOrValidationFails(t *testing.T) {
 	}
 }
 
+func TestProcessorEmbedsStableInputBeforeIndexAndHasNoFailureFallback(t *testing.T) {
+	loader := &loaderFake{snapshot: publishingSnapshot(fact.VersionPending)}
+	loader.snapshot.Chunks[0].SectionPath = []string{"Enrollment", "Deadlines"}
+	index := &indexFake{count: 1}
+	activator := &activatorFake{version: loader.snapshot.Version}
+	embedder := &embeddingFake{dimension: 3, vectors: [][]float32{{1, 0, 0}}}
+	processor, err := NewProcessorWithEmbedding(loader, index, activator, embedder,
+		EmbeddingOptions{Model: "embed-v1", Dimension: 3, BatchSize: 8}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := processor.Process(context.Background(), publishingMessage()); err != nil {
+		t.Fatalf("Process() error = %v", err)
+	}
+	if len(embedder.inputs) != 1 || embedder.inputs[0] != "Policy\nEnrollment > Deadlines\ncontent" {
+		t.Fatalf("embedding inputs = %#v", embedder.inputs)
+	}
+	if len(index.chunks) != 1 || len(index.chunks[0].Embedding) != 3 ||
+		index.chunks[0].EmbeddingModel != "embed-v1" || index.chunks[0].EmbeddingInputVersion != EmbeddingInputVersionV1 {
+		t.Fatalf("indexed chunks = %#v", index.chunks)
+	}
+	if activator.activateCalls != 1 {
+		t.Fatalf("activation calls = %d", activator.activateCalls)
+	}
+}
+
+func TestProcessorEmbeddingFailureOrDimensionMismatchNeverIndexesOrActivates(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		embedder *embeddingFake
+	}{
+		{name: "provider failure", embedder: &embeddingFake{dimension: 3, err: errors.New("provider unavailable")}},
+		{name: "dimension mismatch", embedder: &embeddingFake{dimension: 3, vectors: [][]float32{{1, 0}}}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			loader := &loaderFake{snapshot: publishingSnapshot(fact.VersionPending)}
+			index := &indexFake{count: 1}
+			activator := &activatorFake{version: loader.snapshot.Version}
+			processor, err := NewProcessorWithEmbedding(loader, index, activator, test.embedder,
+				EmbeddingOptions{Model: "embed-v1", Dimension: 3, BatchSize: 8}, 10)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := processor.Process(context.Background(), publishingMessage()); err == nil {
+				t.Fatal("Process() error = nil")
+			}
+			if index.bulkCalls != 0 || activator.activateCalls != 0 {
+				t.Fatalf("bulk calls=%d activation calls=%d", index.bulkCalls, activator.activateCalls)
+			}
+		})
+	}
+}
+
+func TestRebuilderAcceptsActiveAndPendingWithoutActivation(t *testing.T) {
+	for _, status := range []fact.VersionStatus{fact.VersionActive, fact.VersionPending} {
+		loader := &loaderFake{snapshot: publishingSnapshot(status)}
+		index := &indexFake{count: 1}
+		rebuilder, err := NewRebuilder(loader, index, &embeddingFake{dimension: 2, vectors: [][]float32{{1, 0}}},
+			EmbeddingOptions{Model: "embed-v1", Dimension: 2, BatchSize: 4}, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := rebuilder.RebuildVersion(context.Background(), "ver_1"); err != nil {
+			t.Fatalf("RebuildVersion(%s) error = %v", status, err)
+		}
+		if index.bulkCalls != 1 || index.checkCalls != 1 {
+			t.Fatalf("index = %#v", index)
+		}
+	}
+}
+
 func TestProcessorClassifiesActivationConflictButRetriesTimeErrors(t *testing.T) {
 	for _, test := range []struct {
 		name      string
@@ -355,13 +426,29 @@ type indexFake struct {
 	count      int64
 	bulkCalls  int
 	checkCalls int
+	chunks     []IndexChunk
 }
 
 func (f *indexFake) EnsureIndex(context.Context) error { return nil }
-func (f *indexFake) BulkUpsert(context.Context, []IndexChunk, int) error {
+func (f *indexFake) BulkUpsert(_ context.Context, chunks []IndexChunk, _ int) error {
 	f.bulkCalls++
+	f.chunks = append([]IndexChunk(nil), chunks...)
 	return f.bulkErr
 }
+
+type embeddingFake struct {
+	dimension int
+	vectors   [][]float32
+	err       error
+	inputs    []string
+}
+
+func (f *embeddingFake) Embed(_ context.Context, inputs []string) ([][]float32, error) {
+	f.inputs = append(f.inputs, inputs...)
+	return f.vectors, f.err
+}
+
+func (f *embeddingFake) Dimension() int                                    { return f.dimension }
 func (f *indexFake) CountByVersion(context.Context, string) (int64, error) { return f.count, nil }
 func (f *indexFake) CheckChunkIDs(context.Context, string, []string) error {
 	f.checkCalls++
