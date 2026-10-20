@@ -54,6 +54,7 @@ type Config struct {
 	Traces           TracesConfig           `json:"traces"`
 	MySQL            MySQLConfig            `json:"mysql"`
 	CampusPublishing CampusPublishingConfig `json:"campus_publishing"`
+	CampusIngestion  CampusIngestionConfig  `json:"campus_ingestion"`
 	Auth             AuthConfig             `json:"auth"`
 	LongTermMemory   LongTermMemoryConfig   `json:"long_term_memory"`
 	Agent            AgentConfig            `json:"agent"`
@@ -198,6 +199,16 @@ type CampusPublishingConfig struct {
 	RetryBaseBackoff   Duration `json:"retry_base_backoff"`
 	RetryMaxBackoff    Duration `json:"retry_max_backoff"`
 	ShutdownTimeout    Duration `json:"shutdown_timeout"`
+}
+
+type CampusIngestionConfig struct {
+	MaxDocumentBytes int64    `json:"max_document_bytes"`
+	ParserTimeout    Duration `json:"parser_timeout"`
+	ChunkTargetSize  int      `json:"chunk_target_size"`
+	ChunkMinSize     int      `json:"chunk_min_size"`
+	ChunkMaxSize     int      `json:"chunk_max_size"`
+	PythonExecutable string   `json:"python_executable"`
+	PythonWorkerPath string   `json:"python_worker_path"`
 }
 
 type AuthConfig struct {
@@ -383,6 +394,15 @@ func Default() Config {
 			RetryMaxBackoff:    Duration(30 * time.Second),
 			ShutdownTimeout:    Duration(15 * time.Second),
 		},
+		CampusIngestion: CampusIngestionConfig{
+			MaxDocumentBytes: 20 << 20,
+			ParserTimeout:    Duration(30 * time.Second),
+			ChunkTargetSize:  450,
+			ChunkMinSize:     300,
+			ChunkMaxSize:     600,
+			PythonExecutable: "python3",
+			PythonWorkerPath: "workers/parser-python/worker.py",
+		},
 		Auth: AuthConfig{
 			Enabled:  false,
 			TokenTTL: Duration(24 * time.Hour),
@@ -516,6 +536,8 @@ func applyEnvironment(cfg *Config) error {
 	setString("CAMPUS_DEAD_LETTER_KEY", &cfg.CampusPublishing.DeadLetterKey)
 	setString("CAMPUS_CONSUMER_GROUP", &cfg.CampusPublishing.ConsumerGroup)
 	setString("CAMPUS_CONSUMER_NAME", &cfg.CampusPublishing.ConsumerName)
+	setString("CAMPUS_PARSER_PYTHON", &cfg.CampusIngestion.PythonExecutable)
+	setString("CAMPUS_PARSER_WORKER_PATH", &cfg.CampusIngestion.PythonWorkerPath)
 	setString("AUTH_HMAC_SECRET", &cfg.Auth.HMACSecret)
 	setString("AGENT_MODE", &cfg.Agent.Mode)
 	setString("AGENT_PROMPT_VERSION", &cfg.Agent.PromptVersion)
@@ -557,6 +579,7 @@ func applyEnvironment(cfg *Config) error {
 		{"CAMPUS_RETRY_BASE_BACKOFF", &cfg.CampusPublishing.RetryBaseBackoff},
 		{"CAMPUS_RETRY_MAX_BACKOFF", &cfg.CampusPublishing.RetryMaxBackoff},
 		{"CAMPUS_SHUTDOWN_TIMEOUT", &cfg.CampusPublishing.ShutdownTimeout},
+		{"CAMPUS_PARSER_TIMEOUT", &cfg.CampusIngestion.ParserTimeout},
 		{"AUTH_TOKEN_TTL", &cfg.Auth.TokenTTL},
 		{"AGENT_TIMEOUT", &cfg.Agent.Timeout},
 		{"AGENT_TOTAL_EXECUTION_TIMEOUT", &cfg.Agent.TotalExecutionTimeout},
@@ -602,6 +625,9 @@ func applyEnvironment(cfg *Config) error {
 		{"CAMPUS_WORKER_BATCH_SIZE", &cfg.CampusPublishing.WorkerBatchSize},
 		{"CAMPUS_BULK_SIZE", &cfg.CampusPublishing.BulkSize},
 		{"CAMPUS_MAX_ATTEMPTS", &cfg.CampusPublishing.MaxAttempts},
+		{"CAMPUS_CHUNK_TARGET_SIZE", &cfg.CampusIngestion.ChunkTargetSize},
+		{"CAMPUS_CHUNK_MIN_SIZE", &cfg.CampusIngestion.ChunkMinSize},
+		{"CAMPUS_CHUNK_MAX_SIZE", &cfg.CampusIngestion.ChunkMaxSize},
 		{"LONG_TERM_MEMORY_TOP_K", &cfg.LongTermMemory.TopK},
 		{"AGENT_MAX_ITERATIONS", &cfg.Agent.MaxIterations},
 		{"AGENT_MAX_TOOL_CALLS", &cfg.Agent.MaxToolCalls},
@@ -611,6 +637,13 @@ func applyEnvironment(cfg *Config) error {
 		if err := setInteger(item.name, item.target); err != nil {
 			return err
 		}
+	}
+	if value, ok := lookup("CAMPUS_MAX_DOCUMENT_BYTES"); ok {
+		parsed, err := strconv.ParseInt(value, 10, 64)
+		if err != nil {
+			return fmt.Errorf("%sCAMPUS_MAX_DOCUMENT_BYTES must be an integer: %w", envPrefix, err)
+		}
+		cfg.CampusIngestion.MaxDocumentBytes = parsed
 	}
 
 	if value, ok := lookup("ELASTICSEARCH_ADDRESSES"); ok {
@@ -1171,6 +1204,21 @@ func (cfg Config) Validate() error {
 	}
 	if cfg.CampusPublishing.RetryMaxBackoff < cfg.CampusPublishing.RetryBaseBackoff {
 		return errors.New("campus_publishing.retry_max_backoff must not be shorter than retry_base_backoff")
+	}
+	if cfg.CampusIngestion.MaxDocumentBytes <= 0 {
+		return errors.New("campus_ingestion.max_document_bytes must be greater than zero")
+	}
+	if cfg.CampusIngestion.ParserTimeout <= 0 {
+		return errors.New("campus_ingestion.parser_timeout must be greater than zero")
+	}
+	if cfg.CampusIngestion.ChunkMinSize <= 0 ||
+		cfg.CampusIngestion.ChunkTargetSize < cfg.CampusIngestion.ChunkMinSize ||
+		cfg.CampusIngestion.ChunkMaxSize < cfg.CampusIngestion.ChunkTargetSize {
+		return errors.New("campus_ingestion chunk sizes must satisfy 0 < min <= target <= max")
+	}
+	if strings.TrimSpace(cfg.CampusIngestion.PythonExecutable) == "" ||
+		strings.TrimSpace(cfg.CampusIngestion.PythonWorkerPath) == "" {
+		return errors.New("campus_ingestion Python executable and worker path are required")
 	}
 	if cfg.Auth.TokenTTL <= 0 {
 		return errors.New("auth.token_ttl must be greater than zero")

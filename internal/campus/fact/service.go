@@ -67,6 +67,29 @@ func (s *Service) GetVersion(ctx context.Context, id string) (DocumentVersion, e
 	return s.store.GetVersion(ctx, id)
 }
 
+// CheckDuplicateSource performs an early duplicate check for ingestion. The
+// same unique constraint and transaction check remain in CommitPendingVersion
+// to close the race between this advisory check and the final commit.
+func (s *Service) CheckDuplicateSource(ctx context.Context, documentID, sourceSHA256 string) error {
+	if err := validateID("document ID", documentID); err != nil {
+		return err
+	}
+	if !validSHA256(sourceSHA256) {
+		return fmt.Errorf("%w: source SHA-256 must be 64 hexadecimal characters", ErrInvalidArgument)
+	}
+	return s.store.WithTransaction(ctx, func(transaction Transaction) error {
+		_, err := transaction.FindVersionBySourceHash(ctx, documentID, sourceSHA256)
+		switch {
+		case err == nil:
+			return ErrDuplicateSourceHash
+		case errors.Is(err, ErrNotFound):
+			return nil
+		default:
+			return err
+		}
+	})
+}
+
 // CommitPendingVersion writes a new logical document when supplied, its
 // pending version, authoritative chunk bodies, and the outbox event in one
 // transaction. A failure at any step rolls the complete unit back.

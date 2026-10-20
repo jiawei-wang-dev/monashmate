@@ -325,6 +325,32 @@ func TestCampusOutboxRelayDoesNotRequireElasticsearch(t *testing.T) {
 	}
 }
 
+func TestCampusIngestionEnvironmentOverridesAndValidation(t *testing.T) {
+	t.Setenv("WATCHOPS_CAMPUS_MAX_DOCUMENT_BYTES", "4096")
+	t.Setenv("WATCHOPS_CAMPUS_PARSER_TIMEOUT", "12s")
+	t.Setenv("WATCHOPS_CAMPUS_CHUNK_MIN_SIZE", "100")
+	t.Setenv("WATCHOPS_CAMPUS_CHUNK_TARGET_SIZE", "200")
+	t.Setenv("WATCHOPS_CAMPUS_CHUNK_MAX_SIZE", "300")
+	t.Setenv("WATCHOPS_CAMPUS_PARSER_PYTHON", "/tmp/venv/bin/python")
+	t.Setenv("WATCHOPS_CAMPUS_PARSER_WORKER_PATH", "/tmp/parser.py")
+	cfg := Default()
+	if err := applyEnvironment(&cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.CampusIngestion.MaxDocumentBytes != 4096 || cfg.CampusIngestion.ParserTimeout.Value() != 12*time.Second ||
+		cfg.CampusIngestion.ChunkMinSize != 100 || cfg.CampusIngestion.ChunkTargetSize != 200 || cfg.CampusIngestion.ChunkMaxSize != 300 ||
+		cfg.CampusIngestion.PythonExecutable != "/tmp/venv/bin/python" || cfg.CampusIngestion.PythonWorkerPath != "/tmp/parser.py" {
+		t.Fatalf("campus ingestion config = %#v", cfg.CampusIngestion)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	cfg.CampusIngestion.ChunkTargetSize = 99
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("Validate() error = nil for invalid chunk sizes")
+	}
+}
+
 func TestDefaultSummaryConfigurationUsesDeterministicMode(t *testing.T) {
 	cfg := Default()
 

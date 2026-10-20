@@ -125,6 +125,15 @@
     "retry_max_backoff": "30s",
     "shutdown_timeout": "15s"
   },
+  "campus_ingestion": {
+    "max_document_bytes": 20971520,
+    "parser_timeout": "30s",
+    "chunk_target_size": 450,
+    "chunk_min_size": 300,
+    "chunk_max_size": 600,
+    "python_executable": "python3",
+    "python_worker_path": "workers/parser-python/worker.py"
+  },
   "auth": {
     "enabled": false,
     "hmac_secret": "",

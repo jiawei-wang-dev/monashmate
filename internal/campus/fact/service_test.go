@@ -97,6 +97,20 @@ func TestActivationArchivesOldVersionAndRejectsDuplicateSource(t *testing.T) {
 	}
 }
 
+func TestCheckDuplicateSourceUsesFactPlaneSemantics(t *testing.T) {
+	store := newMemoryStore()
+	service := newTestService(t, store)
+	input := pendingInput("doc_duplicate_check", "ver_duplicate_check", "1.0", DepartmentJWC, "", true)
+	mustCommit(t, service, input)
+	if err := service.CheckDuplicateSource(context.Background(), input.Version.DocumentID, input.Version.SourceSHA256); !errors.Is(err, ErrDuplicateSourceHash) {
+		t.Fatalf("CheckDuplicateSource() error = %v", err)
+	}
+	otherHash := sha256.Sum256([]byte("different source"))
+	if err := service.CheckDuplicateSource(context.Background(), input.Version.DocumentID, hex.EncodeToString(otherHash[:])); err != nil {
+		t.Fatalf("CheckDuplicateSource(different) error = %v", err)
+	}
+}
+
 func TestActivateVersionRejectsUnavailableTargetWithoutArchivingCurrent(t *testing.T) {
 	activationTime := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
 	tests := []struct {
