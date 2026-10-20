@@ -18,6 +18,7 @@ import (
 	mysqldriver "github.com/go-sql-driver/mysql"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/document/chunker"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/document/parser"
+	campusevidence "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/evidence"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/publishing"
 	campusretrieval "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/retrieval"
@@ -268,12 +269,31 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 		}
 		caseResults := make(map[string][]campusretrieval.Result, len(cases))
 		for _, item := range cases {
+			asOf := time.Now().UTC()
 			response, err := retrievalService.Retrieve(ctx, campusretrieval.Request{Query: item.Query,
-				AllowedDepartments: []fact.DepartmentID{item.DepartmentID}, AsOf: time.Now().UTC(), Mode: experiment.mode})
+				AllowedDepartments: []fact.DepartmentID{item.DepartmentID}, AsOf: asOf, Mode: experiment.mode})
 			if err != nil {
 				t.Fatalf("%s case %s: %v", experiment.name, item.ID, err)
 			}
 			caseResults[item.ID] = response.Results
+			if experiment.mode == campusretrieval.ModeBM25 {
+				evidenceProcessor, newErr := campusevidence.NewProcessor(factService, campusevidence.ScoringPolicy{})
+				if newErr != nil {
+					t.Fatal(newErr)
+				}
+				report, processErr := evidenceProcessor.Process(ctx, campusevidence.ProcessRequest{
+					Evidence:           campusevidence.FromRetrieval(response.Results, item.ID),
+					AllowedDepartments: []fact.DepartmentID{item.DepartmentID}, AsOf: asOf,
+					Requirements: []campusevidence.CoverageRequirement{{Key: item.ID, Required: true, DepartmentID: item.DepartmentID}},
+				})
+				if processErr != nil {
+					t.Fatalf("BM25 evidence governance case %s: %v", item.ID, processErr)
+				}
+				if !report.Coverage.Complete || len(report.CitationAllowlist) == 0 || len(report.ValidEvidence) != len(response.Results) {
+					t.Fatalf("BM25 evidence governance case %s: results=%d valid=%d allowlist=%d coverage=%#v rejected=%#v",
+						item.ID, len(response.Results), len(report.ValidEvidence), len(report.CitationAllowlist), report.Coverage, report.RejectedEvidence)
+				}
+			}
 		}
 		metrics := campusevaluation.Calculate(cases, caseResults)
 		encoded, _ := json.Marshal(metrics)

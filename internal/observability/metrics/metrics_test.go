@@ -27,6 +27,7 @@ func TestCollectorExposesRecordedMetrics(t *testing.T) {
 	IncCampusIndexRetry()
 	ObserveCampusESBulk(true, 4, 60*time.Millisecond)
 	ObserveCampusActivation(true)
+	ObserveCampusEvidence(5, 3, 2, 2, false, 1, 15*time.Millisecond)
 
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest("GET", "/metrics", nil)
@@ -50,6 +51,8 @@ func TestCollectorExposesRecordedMetrics(t *testing.T) {
 		`watchops_campus_index_retries_total 1`,
 		`watchops_campus_chunks_indexed_total 4`,
 		`watchops_campus_activation_total{status="success"} 1`,
+		`watchops_campus_evidence_coverage_total{status="partial"} 1`,
+		`watchops_campus_evidence_candidates_count{stage="allowlist"} 1`,
 	} {
 		if !strings.Contains(recorder.Body.String(), expected) {
 			t.Errorf("metrics output does not contain %q", expected)
@@ -73,4 +76,5 @@ func TestDisabledDefaultIsNoOp(t *testing.T) {
 	IncCampusIndexRetry()
 	ObserveCampusESBulk(false, 1, time.Millisecond)
 	ObserveCampusActivation(false)
+	ObserveCampusEvidence(0, 0, 0, 0, true, 0, time.Millisecond)
 }

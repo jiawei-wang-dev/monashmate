@@ -135,7 +135,7 @@ func (s *Service) Retrieve(ctx context.Context, request Request) (response Respo
 			continue
 		}
 		acceptedIDs = append(acceptedIDs, candidate.ChunkID)
-		response.Results = append(response.Results, hydrate(candidate, value))
+		response.Results = append(response.Results, hydrate(candidate, value, request.AsOf))
 		if len(response.Results) == s.config.FinalTopN {
 			break
 		}
@@ -226,17 +226,19 @@ func rerankCandidates(ctx context.Context, provider rerank.Reranker, query strin
 	return ranked, nil
 }
 
-func hydrate(candidate RankedCandidate, value fact.ValidatedChunk) Result {
+func hydrate(candidate RankedCandidate, value fact.ValidatedChunk, validatedAt time.Time) Result {
 	return Result{ChunkID: value.Chunk.ID, DocumentID: value.Document.ID, VersionID: value.Version.ID,
-		SourceFilename: value.Version.SourceFilename,
-		DepartmentID:   value.Chunk.DepartmentID, Title: value.Chunk.Title, Content: value.Chunk.Content,
+		SourceFilename: value.Version.SourceFilename, DocumentType: value.Document.DocumentType,
+		DocumentSourceType: value.Document.SourceType, VersionStatus: value.Version.Status,
+		DepartmentID: value.Chunk.DepartmentID, Title: value.Chunk.Title, Content: value.Chunk.Content,
 		SectionPath: append([]string(nil), value.Chunk.SectionPath...), ChunkIndex: value.Chunk.ChunkIndex,
 		PageStart: value.Chunk.PageStart, PageEnd: value.Chunk.PageEnd, ContentHash: value.Chunk.ContentHash,
 		EffectiveAt: value.Version.EffectiveAt, ExpiresAt: value.Version.ExpiresAt,
 		Metadata: cloneMetadata(value.Chunk.Metadata), BM25Score: candidate.BM25Score, BM25Rank: candidate.BM25Rank,
 		DenseScore: candidate.DenseScore, DenseRank: candidate.DenseRank, RRFScore: candidate.RRFScore,
 		RerankScore: candidate.RerankScore, RerankProvider: candidate.RerankProvider,
-		RerankFallback: candidate.RerankFallback}
+		RerankFallback: candidate.RerankFallback,
+		FactValidation: FactValidationProvenance{Validated: true, Validator: FactValidatorMySQLBatch, ValidatedAt: validatedAt}}
 }
 
 func cloneMetadata(source map[string]any) map[string]any {

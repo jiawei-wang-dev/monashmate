@@ -32,6 +32,9 @@ type Collector struct {
 	campusActivations         *prometheus.CounterVec
 	campusRetrievalCandidates *prometheus.HistogramVec
 	campusRetrievalDuration   *prometheus.HistogramVec
+	campusEvidenceCandidates  *prometheus.HistogramVec
+	campusEvidenceCoverage    *prometheus.CounterVec
+	campusEvidenceDuration    prometheus.Histogram
 }
 
 var (
@@ -132,6 +135,17 @@ func New() *Collector {
 			Name: "watchops_campus_retrieval_duration_seconds", Help: "Campus retrieval latency by stage.",
 			Buckets: prometheus.DefBuckets,
 		}, []string{"mode", "stage"}),
+		campusEvidenceCandidates: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: "watchops_campus_evidence_candidates", Help: "Campus evidence counts by governance stage.",
+			Buckets: []float64{0, 1, 2, 5, 10, 20, 50, 100},
+		}, []string{"stage"}),
+		campusEvidenceCoverage: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_evidence_coverage_total", Help: "Campus evidence coverage outcomes.",
+		}, []string{"status"}),
+		campusEvidenceDuration: prometheus.NewHistogram(prometheus.HistogramOpts{
+			Name: "watchops_campus_evidence_duration_seconds", Help: "Campus evidence governance duration in seconds.",
+			Buckets: prometheus.DefBuckets,
+		}),
 	}
 	registry.MustRegister(
 		collector.httpRequests,
@@ -155,6 +169,9 @@ func New() *Collector {
 		collector.campusActivations,
 		collector.campusRetrievalCandidates,
 		collector.campusRetrievalDuration,
+		collector.campusEvidenceCandidates,
+		collector.campusEvidenceCoverage,
+		collector.campusEvidenceDuration,
 	)
 	return collector
 }
@@ -293,5 +310,21 @@ func ObserveCampusRetrieval(mode string, bm25, dense, fusion, reranked, preValid
 		}
 		collector.campusRetrievalDuration.WithLabelValues(mode, "fact_validation").Observe(factValidation.Seconds())
 		collector.campusRetrievalDuration.WithLabelValues(mode, "total").Observe(total.Seconds())
+	}
+}
+
+func ObserveCampusEvidence(raw, valid, rejected, allowlist int, complete bool, missing int, duration time.Duration) {
+	if collector := current(); collector != nil {
+		for stage, count := range map[string]int{
+			"raw": raw, "valid": valid, "rejected": rejected, "allowlist": allowlist, "missing": missing,
+		} {
+			collector.campusEvidenceCandidates.WithLabelValues(stage).Observe(float64(count))
+		}
+		status := "complete"
+		if !complete {
+			status = "partial"
+		}
+		collector.campusEvidenceCoverage.WithLabelValues(status).Inc()
+		collector.campusEvidenceDuration.Observe(duration.Seconds())
 	}
 }

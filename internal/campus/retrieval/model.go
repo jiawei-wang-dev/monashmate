@@ -64,30 +64,42 @@ type RankedCandidate struct {
 }
 
 type Result struct {
-	ChunkID        string
-	DocumentID     string
-	VersionID      string
-	SourceFilename string
-	DepartmentID   fact.DepartmentID
-	Title          string
-	Content        string
-	SectionPath    []string
-	ChunkIndex     int
-	PageStart      *int
-	PageEnd        *int
-	ContentHash    string
-	EffectiveAt    *time.Time
-	ExpiresAt      *time.Time
-	Metadata       map[string]any
-	BM25Score      *float64
-	BM25Rank       *int
-	DenseScore     *float64
-	DenseRank      *int
-	RRFScore       float64
-	RerankScore    *float64
-	RerankProvider string
-	RerankFallback string
+	ChunkID            string
+	DocumentID         string
+	VersionID          string
+	SourceFilename     string
+	DocumentType       string
+	DocumentSourceType string
+	VersionStatus      fact.VersionStatus
+	DepartmentID       fact.DepartmentID
+	Title              string
+	Content            string
+	SectionPath        []string
+	ChunkIndex         int
+	PageStart          *int
+	PageEnd            *int
+	ContentHash        string
+	EffectiveAt        *time.Time
+	ExpiresAt          *time.Time
+	Metadata           map[string]any
+	BM25Score          *float64
+	BM25Rank           *int
+	DenseScore         *float64
+	DenseRank          *int
+	RRFScore           float64
+	RerankScore        *float64
+	RerankProvider     string
+	RerankFallback     string
+	FactValidation     FactValidationProvenance
 }
+
+type FactValidationProvenance struct {
+	Validated   bool      `json:"validated"`
+	Validator   string    `json:"validator"`
+	ValidatedAt time.Time `json:"validated_at"`
+}
+
+const FactValidatorMySQLBatch = "mysql_batch"
 
 type Stats struct {
 	Mode                Mode
