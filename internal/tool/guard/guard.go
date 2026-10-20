@@ -32,6 +32,20 @@ type ValidationResult struct {
 
 func New(config Config) *Guard {
 	config = Normalize(config)
+	return newGuard(config)
+}
+
+// NewScoped builds a guard whose allowlist is exact. Unlike New, an empty
+// allowlist intentionally allows no tools; this is the safe default for
+// per-agent runtime scopes.
+func NewScoped(config Config) *Guard {
+	allowedTools := append([]string(nil), config.AllowedTools...)
+	config = Normalize(config)
+	config.AllowedTools = allowedTools
+	return newGuard(config)
+}
+
+func newGuard(config Config) *Guard {
 	allowed := make(map[string]struct{}, len(config.AllowedTools))
 	for _, toolName := range config.AllowedTools {
 		toolName = strings.TrimSpace(toolName)

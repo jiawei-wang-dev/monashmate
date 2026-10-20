@@ -345,6 +345,7 @@ func pipelinePendingInput(
 func resetPublishingSchema(t *testing.T, ctx context.Context, db *sql.DB) {
 	t.Helper()
 	for _, statement := range []string{
+		"DROP TABLE IF EXISTS campus_memories",
 		"DROP TABLE IF EXISTS campus_user_department_scopes",
 		"DROP TABLE IF EXISTS campus_users",
 		"DROP TABLE IF EXISTS campus_document_relations",

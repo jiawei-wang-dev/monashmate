@@ -122,3 +122,10 @@ func TestWindowAllowsTwentyFourHours(t *testing.T) {
 		t.Fatalf("Validate() = %#v, want 24h allowed", result)
 	}
 }
+
+func TestScopedGuardEmptyAllowlistAllowsNoTools(t *testing.T) {
+	result := guard.NewScoped(guard.Config{}).Validate(context.Background(), logs.Name, logs.Input{})
+	if result.Allowed || result.Error == nil {
+		t.Fatalf("empty scoped allowlist must deny all tools: %#v", result)
+	}
+}

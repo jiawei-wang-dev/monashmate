@@ -178,6 +178,26 @@ func TestCitationValidationRejectsFakeAndDuplicateIDs(t *testing.T) {
 	}
 }
 
+func TestProcessorRejectsToolEvidenceWithoutDepartment(t *testing.T) {
+	now := time.Now().UTC()
+	item, err := FromTool(ToolEvidenceInput{ToolName: "calendar", ResourceID: "event-1",
+		Content: "deadline", ObservedAt: now, RequirementKeys: []string{"deadline"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	processor, _ := NewProcessor(nil, ScoringPolicy{})
+	report, err := processor.Process(context.Background(), ProcessRequest{Evidence: []RawEvidence{item},
+		AllowedDepartments: []fact.DepartmentID{fact.DepartmentZFXY}, AsOf: now,
+		Requirements: []CoverageRequirement{{Key: "deadline", Required: true, DepartmentID: fact.DepartmentZFXY}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.ValidEvidence) != 0 || len(report.RejectedEvidence) != 1 ||
+		report.RejectedEvidence[0].Reason != RejectMissingProvenance || report.Coverage.Complete {
+		t.Fatalf("department-less tool evidence was accepted: %#v", report)
+	}
+}
+
 func retrievalEvidence(now time.Time, chunk string, department fact.DepartmentID, content, requirement string) RawEvidence {
 	bm25 := 4.0
 	return RawEvidence{ID: RetrievalEvidenceID("version-1", chunk), SourceType: SourceRetrieval, SourceID: chunk,

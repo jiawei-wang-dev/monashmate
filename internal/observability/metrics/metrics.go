@@ -10,38 +10,47 @@ import (
 )
 
 type Collector struct {
-	registry                  *prometheus.Registry
-	httpRequests              *prometheus.CounterVec
-	httpDuration              *prometheus.HistogramVec
-	chatRequests              *prometheus.CounterVec
-	chatDuration              prometheus.Histogram
-	toolCalls                 *prometheus.CounterVec
-	toolDuration              *prometheus.HistogramVec
-	toolErrors                *prometheus.CounterVec
-	ragSearchDuration         *prometheus.HistogramVec
-	sessionMemoryUnavailable  prometheus.Counter
-	agentFallback             *prometheus.CounterVec
-	summaryFallback           *prometheus.CounterVec
-	evalRuns                  *prometheus.CounterVec
-	campusOutbox              *prometheus.GaugeVec
-	campusStreamPending       prometheus.Gauge
-	campusIndexTasks          *prometheus.CounterVec
-	campusIndexRetries        prometheus.Counter
-	campusESBulkDuration      *prometheus.HistogramVec
-	campusChunksIndexed       prometheus.Counter
-	campusActivations         *prometheus.CounterVec
-	campusRetrievalCandidates *prometheus.HistogramVec
-	campusRetrievalDuration   *prometheus.HistogramVec
-	campusEvidenceCandidates  *prometheus.HistogramVec
-	campusEvidenceCoverage    *prometheus.CounterVec
-	campusEvidenceDuration    prometheus.Histogram
-	campusSessionLoads        *prometheus.HistogramVec
-	campusSessionConflicts    prometheus.Counter
-	campusMemoryQueries       *prometheus.HistogramVec
-	campusMemoryCandidates    *prometheus.HistogramVec
-	campusContextSize         *prometheus.HistogramVec
-	campusContextTrimmed      *prometheus.CounterVec
-	campusContextDegraded     prometheus.Counter
+	registry                       *prometheus.Registry
+	httpRequests                   *prometheus.CounterVec
+	httpDuration                   *prometheus.HistogramVec
+	chatRequests                   *prometheus.CounterVec
+	chatDuration                   prometheus.Histogram
+	toolCalls                      *prometheus.CounterVec
+	toolDuration                   *prometheus.HistogramVec
+	toolErrors                     *prometheus.CounterVec
+	ragSearchDuration              *prometheus.HistogramVec
+	sessionMemoryUnavailable       prometheus.Counter
+	agentFallback                  *prometheus.CounterVec
+	summaryFallback                *prometheus.CounterVec
+	evalRuns                       *prometheus.CounterVec
+	campusOutbox                   *prometheus.GaugeVec
+	campusStreamPending            prometheus.Gauge
+	campusIndexTasks               *prometheus.CounterVec
+	campusIndexRetries             prometheus.Counter
+	campusESBulkDuration           *prometheus.HistogramVec
+	campusChunksIndexed            prometheus.Counter
+	campusActivations              *prometheus.CounterVec
+	campusRetrievalCandidates      *prometheus.HistogramVec
+	campusRetrievalDuration        *prometheus.HistogramVec
+	campusEvidenceCandidates       *prometheus.HistogramVec
+	campusEvidenceCoverage         *prometheus.CounterVec
+	campusEvidenceDuration         prometheus.Histogram
+	campusSessionLoads             *prometheus.HistogramVec
+	campusSessionConflicts         prometheus.Counter
+	campusMemoryQueries            *prometheus.HistogramVec
+	campusMemoryCandidates         *prometheus.HistogramVec
+	campusContextSize              *prometheus.HistogramVec
+	campusContextTrimmed           *prometheus.CounterVec
+	campusContextDegraded          prometheus.Counter
+	campusDepartmentRuns           *prometheus.CounterVec
+	campusDepartmentDuration       *prometheus.HistogramVec
+	campusDepartmentSteps          prometheus.Histogram
+	campusDepartmentTools          *prometheus.HistogramVec
+	campusDepartmentCoverage       *prometheus.CounterVec
+	campusDepartmentStops          *prometheus.CounterVec
+	campusDepartmentFanout         *prometheus.CounterVec
+	campusDepartmentFanoutDuration prometheus.Histogram
+	campusDepartmentPartial        prometheus.Histogram
 }
 
 var (
@@ -178,6 +187,38 @@ func New() *Collector {
 		campusContextDegraded: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "watchops_campus_context_degraded_total", Help: "Campus context builds degraded by optional memory failures.",
 		}),
+		campusDepartmentRuns: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_department_runs_total", Help: "Campus department runs by outcome.",
+		}, []string{"status"}),
+		campusDepartmentDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: "watchops_campus_department_duration_seconds", Help: "Campus department run latency.",
+			Buckets: prometheus.DefBuckets,
+		}, []string{"status"}),
+		campusDepartmentSteps: prometheus.NewHistogram(prometheus.HistogramOpts{
+			Name: "watchops_campus_department_steps", Help: "Eino ReAct model steps per Campus department run.",
+			Buckets: []float64{0, 1, 2, 3, 5, 8, 13},
+		}),
+		campusDepartmentTools: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: "watchops_campus_department_tool_calls", Help: "Campus department tool call counts.",
+			Buckets: []float64{0, 1, 2, 3, 5, 8, 13},
+		}, []string{"status"}),
+		campusDepartmentCoverage: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_department_coverage_total", Help: "Campus department coverage before and after ReAct.",
+		}, []string{"stage", "status"}),
+		campusDepartmentStops: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_department_stops_total", Help: "Campus department stop reasons.",
+		}, []string{"reason"}),
+		campusDepartmentFanout: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_department_fanout_total", Help: "Campus department fan-out outcomes.",
+		}, []string{"status"}),
+		campusDepartmentFanoutDuration: prometheus.NewHistogram(prometheus.HistogramOpts{
+			Name: "watchops_campus_department_fanout_duration_seconds", Help: "Campus department fan-out latency.",
+			Buckets: prometheus.DefBuckets,
+		}),
+		campusDepartmentPartial: prometheus.NewHistogram(prometheus.HistogramOpts{
+			Name: "watchops_campus_department_partial_results", Help: "Partial department results per fan-out.",
+			Buckets: []float64{0, 1, 2, 3, 5, 7},
+		}),
 	}
 	registry.MustRegister(
 		collector.httpRequests,
@@ -211,6 +252,15 @@ func New() *Collector {
 		collector.campusContextSize,
 		collector.campusContextTrimmed,
 		collector.campusContextDegraded,
+		collector.campusDepartmentRuns,
+		collector.campusDepartmentDuration,
+		collector.campusDepartmentSteps,
+		collector.campusDepartmentTools,
+		collector.campusDepartmentCoverage,
+		collector.campusDepartmentStops,
+		collector.campusDepartmentFanout,
+		collector.campusDepartmentFanoutDuration,
+		collector.campusDepartmentPartial,
 	)
 	return collector
 }
@@ -398,5 +448,37 @@ func ObserveCampusContext(input, output int, trimmed map[string]int, degraded bo
 		if degraded {
 			collector.campusContextDegraded.Inc()
 		}
+	}
+}
+
+func ObserveCampusDepartment(status, stopReason string, steps, toolCalls, toolFailures int,
+	coverageBefore, coverageAfter bool, duration time.Duration) {
+	if collector := current(); collector != nil {
+		collector.campusDepartmentRuns.WithLabelValues(status).Inc()
+		collector.campusDepartmentDuration.WithLabelValues(status).Observe(duration.Seconds())
+		collector.campusDepartmentSteps.Observe(float64(steps))
+		collector.campusDepartmentTools.WithLabelValues("all").Observe(float64(toolCalls))
+		collector.campusDepartmentTools.WithLabelValues("failed").Observe(float64(toolFailures))
+		before := "incomplete"
+		if coverageBefore {
+			before = "complete"
+		}
+		after := "incomplete"
+		if coverageAfter {
+			after = "complete"
+		}
+		collector.campusDepartmentCoverage.WithLabelValues("before", before).Inc()
+		collector.campusDepartmentCoverage.WithLabelValues("after", after).Inc()
+		if stopReason != "" {
+			collector.campusDepartmentStops.WithLabelValues(stopReason).Inc()
+		}
+	}
+}
+
+func ObserveCampusDepartmentFanout(status string, partialResults int, duration time.Duration) {
+	if collector := current(); collector != nil {
+		collector.campusDepartmentFanout.WithLabelValues(status).Inc()
+		collector.campusDepartmentFanoutDuration.Observe(duration.Seconds())
+		collector.campusDepartmentPartial.Observe(float64(partialResults))
 	}
 }

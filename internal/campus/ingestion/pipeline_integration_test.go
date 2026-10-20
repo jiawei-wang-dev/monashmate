@@ -15,8 +15,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cloudwego/eino/components/model"
+	"github.com/cloudwego/eino/schema"
 	mysqldriver "github.com/go-sql-driver/mysql"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
 	campuscontext "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/context"
+	campusdepartment "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/department"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/document/chunker"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/document/parser"
 	campusevidence "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/evidence"
@@ -232,6 +236,13 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 			t.Fatalf("outbox = %s, error = %v", outboxStatus, err)
 		}
 	}
+	totalChunks := 0
+	for _, result := range results {
+		totalChunks += result.ChunkCount
+	}
+	if len(results) != 7 || totalChunks != 34 {
+		t.Fatalf("controlled Campus corpus = %d documents / %d chunks, want 7 / 34", len(results), totalChunks)
+	}
 	if pending, err := stream.PendingCount(ctx); err != nil || pending != 0 {
 		t.Fatalf("stream pending = %d, error = %v", pending, err)
 	}
@@ -268,6 +279,10 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 				EmbeddingModel: "deterministic-integration-test-only", EmbeddingDimension: testEmbeddingDimension})
 		if err != nil {
 			t.Fatal(err)
+		}
+		var departmentRunner *campusdepartment.Runner
+		if experiment.mode == campusretrieval.ModeBM25 {
+			departmentRunner = newIntegrationDepartmentRunner(t, retrievalService, factService, nil, nil)
 		}
 		caseResults := make(map[string][]campusretrieval.Result, len(cases))
 		for _, item := range cases {
@@ -308,6 +323,28 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 					!strings.Contains(campuscontext.Render(bundle), string(bundle.Evidence[0].ID)) {
 					t.Fatalf("BM25 evidence-to-context case %s: bundle=%#v error=%v", item.ID, bundle, contextErr)
 				}
+				departmentResult, runErr := departmentRunner.Run(ctx, integrationDepartmentTask(item.ID,
+					item.Query, item.DepartmentID, asOf, false))
+				if runErr != nil || departmentResult.Status != campusdepartment.StatusSuccess ||
+					departmentResult.StopReason != campusdepartment.StopCoverageSatisfied ||
+					!departmentResult.RequirementCoverage.Complete || len(departmentResult.ToolRuns) != 0 {
+					t.Fatalf("BM25 DepartmentRunner fast path case %s: result=%#v error=%v", item.ID, departmentResult, runErr)
+				}
+			}
+		}
+		if experiment.mode == campusretrieval.ModeBM25 {
+			tool := &integrationDepartmentTool{}
+			chatModel := &integrationDepartmentModel{response: schema.AssistantMessage("", []schema.ToolCall{{
+				ID: "call-directory", Type: "function", Function: schema.FunctionCall{Name: tool.Name(),
+					Arguments: `{"query":"structured contact","department_id":"dept_zfxy","requirement_keys":["tool-only"],"limit":1}`},
+			}})}
+			toolRunner := newIntegrationDepartmentRunner(t, retrievalService, factService, []campusdepartment.Tool{tool}, chatModel)
+			departmentResult, runErr := toolRunner.Run(ctx, integrationDepartmentTask("tool-only",
+				cases[0].Query, fact.DepartmentZFXY, time.Now().UTC(), true))
+			if runErr != nil || departmentResult.Status != campusdepartment.StatusSuccess ||
+				departmentResult.StopReason != campusdepartment.StopCoverageSatisfied ||
+				len(departmentResult.Trace.EvidenceAdded) != 1 || !departmentResult.RequirementCoverage.Complete {
+				t.Fatalf("real retrieval plus deterministic tool DepartmentRunner: result=%#v error=%v", departmentResult, runErr)
 			}
 		}
 		metrics := campusevaluation.Calculate(cases, caseResults)
@@ -317,6 +354,94 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 			t.Fatal("BM25 failed to retrieve any relevant controlled source")
 		}
 	}
+}
+
+type integrationDepartmentModel struct{ response *schema.Message }
+
+func (m *integrationDepartmentModel) Generate(context.Context, []*schema.Message, ...model.Option) (*schema.Message, error) {
+	return m.response, nil
+}
+
+func (m *integrationDepartmentModel) Stream(context.Context, []*schema.Message, ...model.Option) (*schema.StreamReader[*schema.Message], error) {
+	return nil, errors.New("stream is not used by the integration fake model")
+}
+
+func (m *integrationDepartmentModel) WithTools([]*schema.ToolInfo) (model.ToolCallingChatModel, error) {
+	return m, nil
+}
+
+type integrationDepartmentTool struct{}
+
+func (*integrationDepartmentTool) Name() string { return "campus_directory_read" }
+func (*integrationDepartmentTool) Description() string {
+	return "read a deterministic department directory entry"
+}
+func (*integrationDepartmentTool) Timeout() time.Duration { return time.Second }
+func (*integrationDepartmentTool) Execute(ctx context.Context, toolContext campusdepartment.ToolContext,
+	_ campusdepartment.ToolArguments) (campusdepartment.ToolResult, error) {
+	select {
+	case <-ctx.Done():
+		return campusdepartment.ToolResult{}, ctx.Err()
+	default:
+	}
+	return campusdepartment.ToolResult{Summary: "department directory lookup",
+		Evidence: []campusevidence.ToolEvidenceInput{{ResourceID: "directory:dept_zfxy",
+			DepartmentID: toolContext.DepartmentID, Title: "Department directory",
+			Content: "The controlled department directory entry is available.", ObservedAt: time.Now().UTC(),
+			RequirementKeys: []string{"tool-only"}}}}, nil
+}
+
+func newIntegrationDepartmentRunner(t *testing.T, retriever campusdepartment.Retriever,
+	validator campusevidence.FactValidator, tools []campusdepartment.Tool,
+	chatModel model.ToolCallingChatModel) *campusdepartment.Runner {
+	t.Helper()
+	configs, err := campusdepartment.NewConfigRegistry([]campusdepartment.DepartmentConfig{
+		{DepartmentID: fact.DepartmentZFXY, Name: "中法学院", AllowedScope: []fact.DepartmentID{fact.DepartmentZFXY},
+			ToolAllowlist: integrationToolAllowlist(tools), RetrievalMode: campusretrieval.ModeBM25},
+		{DepartmentID: fact.DepartmentHQAQ, Name: "后勤与安全保卫部", AllowedScope: []fact.DepartmentID{fact.DepartmentHQAQ},
+			RetrievalMode: campusretrieval.ModeBM25},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	toolRegistry, err := campusdepartment.NewToolRegistry(tools)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidenceProcessor, err := campusevidence.NewProcessor(validator, campusevidence.ScoringPolicy{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	contextAssembler, err := campuscontext.NewAssembler(campuscontext.Config{MaxCharacters: 12000, SingleItemMaxRunes: 1200})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runner, err := campusdepartment.NewRunner(configs, toolRegistry, retriever, evidenceProcessor, contextAssembler, chatModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return runner
+}
+
+func integrationToolAllowlist(tools []campusdepartment.Tool) []string {
+	result := make([]string, 0, len(tools))
+	for _, tool := range tools {
+		result = append(result, tool.Name())
+	}
+	return result
+}
+
+func integrationDepartmentTask(taskID, query string, departmentID fact.DepartmentID, asOf time.Time,
+	toolOnly bool) campusdepartment.DepartmentTask {
+	task := campusdepartment.DepartmentTask{TaskID: taskID, DepartmentID: departmentID,
+		UserID: "integration-user", Principal: auth.Principal{UserID: "integration-user", Role: auth.RoleStudent,
+			DepartmentScope: auth.NewDepartmentScope(true, nil)}, Query: query, RequirementKeys: []string{taskID},
+		AllowedDepartments: []fact.DepartmentID{departmentID}, AsOf: asOf}
+	if toolOnly {
+		task.RequirementKeys = []string{"tool-only"}
+		task.ToolRequirementKeys = []string{"tool-only"}
+	}
+	return task
 }
 
 func ingestionRepositoryRoot(t *testing.T) string {

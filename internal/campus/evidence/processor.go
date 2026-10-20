@@ -239,6 +239,9 @@ func validateOne(item RawEvidence, departments map[fact.DepartmentID]struct{}, a
 				Validator: retrieval.FactValidatorMySQLBatch, Validated: true, ValidatedAt: asOf})
 		}
 	}
+	if item.SourceType == SourceTool && item.DepartmentID == "" {
+		return item, RejectMissingProvenance, "tool evidence requires a department identity"
+	}
 	if item.SourceType == SourceTool && !completeToolProvenance(item.Provenance) {
 		return item, RejectMissingProvenance, "tool evidence requires tool and stable resource or run/item identity"
 	}

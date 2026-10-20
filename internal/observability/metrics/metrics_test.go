@@ -32,6 +32,8 @@ func TestCollectorExposesRecordedMetrics(t *testing.T) {
 	ObserveCampusSessionConflict()
 	ObserveCampusMemoryQuery("success", 3, 1, 2*time.Millisecond)
 	ObserveCampusContext(100, 80, map[string]int{"organization": 2}, true, time.Millisecond)
+	ObserveCampusDepartment("partial", "no_progress", 2, 2, 1, false, false, time.Millisecond)
+	ObserveCampusDepartmentFanout("partial", 1, time.Millisecond)
 
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest("GET", "/metrics", nil)
@@ -61,6 +63,9 @@ func TestCollectorExposesRecordedMetrics(t *testing.T) {
 		`watchops_campus_memory_candidates_count{stage="filtered"} 1`,
 		`watchops_campus_context_trimmed_total{type="organization"} 2`,
 		`watchops_campus_context_degraded_total 1`,
+		`watchops_campus_department_runs_total{status="partial"} 1`,
+		`watchops_campus_department_stops_total{reason="no_progress"} 1`,
+		`watchops_campus_department_fanout_total{status="partial"} 1`,
 	} {
 		if !strings.Contains(recorder.Body.String(), expected) {
 			t.Errorf("metrics output does not contain %q", expected)

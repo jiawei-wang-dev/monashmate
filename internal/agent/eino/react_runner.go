@@ -15,7 +15,6 @@ import (
 
 	"github.com/cloudwego/eino/components/model"
 	einotool "github.com/cloudwego/eino/components/tool"
-	"github.com/cloudwego/eino/compose"
 	"github.com/cloudwego/eino/flow/agent"
 	"github.com/cloudwego/eino/flow/agent/react"
 	"github.com/cloudwego/eino/schema"
@@ -91,13 +90,7 @@ func NewReActRunner(
 		modelName:     config.ModelName,
 		promptVersion: config.PromptVersion,
 	}
-	reactAgent, err := react.NewAgent(ctx, &react.AgentConfig{
-		ToolCallingModel: tracedChatModel,
-		ToolsConfig: compose.ToolsNodeConfig{
-			Tools: baseTools,
-		},
-		MaxStep: config.MaxIterations*2 + 1,
-	})
+	reactAgent, err := NewReActAgent(ctx, tracedChatModel, baseTools, config.MaxIterations*2+1)
 	if err != nil {
 		return nil, fmt.Errorf("build Eino ReAct Agent: %w", err)
 	}
