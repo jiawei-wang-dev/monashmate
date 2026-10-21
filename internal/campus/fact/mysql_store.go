@@ -547,6 +547,45 @@ func buildValidateChunksQuery(chunkIDs []string, scope ValidationScope) (string,
 	return statement, arguments
 }
 
+func buildHistoricalValidateChunksQuery(chunkIDs []string, scope ValidationScope) (string, []any) {
+	chunkPlaceholders := strings.TrimSuffix(strings.Repeat("?,", len(chunkIDs)), ",")
+	departmentPlaceholders := strings.TrimSuffix(strings.Repeat("?,", len(scope.AllowedDepartments)), ",")
+	statement := `
+		SELECT
+			c.id, c.document_id, c.version_id, c.department_id, c.chunk_index,
+			c.title, c.content, c.section_path, c.page_start, c.page_end,
+			c.content_hash, c.char_count, c.metadata, c.created_at,
+			d.id, d.department_id, d.title, d.document_type, d.source_type,
+			d.created_at, d.updated_at,
+			v.id, v.document_id, v.version, v.status, v.source_filename,
+			v.source_sha256, v.effective_at, v.expires_at,
+			v.supersedes_version_id, v.created_at, v.updated_at,
+			v.activated_at, v.archived_at
+		FROM campus_chunks c
+		JOIN campus_document_versions v
+			ON v.id = c.version_id AND v.document_id = c.document_id
+		JOIN campus_documents d
+			ON d.id = c.document_id AND d.department_id = c.department_id
+		JOIN campus_departments dep ON dep.id = c.department_id
+		WHERE c.id IN (` + chunkPlaceholders + `)
+			AND c.department_id IN (` + departmentPlaceholders + `)
+			AND v.status IN (?, ?)
+			AND v.activated_at IS NOT NULL
+			AND v.activated_at <= ?
+			AND (v.archived_at IS NULL OR v.archived_at > ?)
+			AND (v.effective_at IS NULL OR v.effective_at <= ?)
+			AND (v.expires_at IS NULL OR v.expires_at > ?)`
+	arguments := make([]any, 0, len(chunkIDs)+len(scope.AllowedDepartments)+6)
+	for _, chunkID := range chunkIDs {
+		arguments = append(arguments, chunkID)
+	}
+	for _, departmentID := range scope.AllowedDepartments {
+		arguments = append(arguments, departmentID)
+	}
+	arguments = append(arguments, VersionActive, VersionArchived, scope.AsOf, scope.AsOf, scope.AsOf, scope.AsOf)
+	return statement, arguments
+}
+
 func mapReadError(operation string, err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound

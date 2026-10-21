@@ -57,6 +57,7 @@ type Config struct {
 	CampusIngestion  CampusIngestionConfig  `json:"campus_ingestion"`
 	CampusRetrieval  CampusRetrievalConfig  `json:"campus_retrieval"`
 	CampusMemory     CampusMemoryConfig     `json:"campus_memory"`
+	CampusRelease    CampusReleaseConfig    `json:"campus_release"`
 	Auth             AuthConfig             `json:"auth"`
 	LongTermMemory   LongTermMemoryConfig   `json:"long_term_memory"`
 	Agent            AgentConfig            `json:"agent"`
@@ -231,6 +232,12 @@ type CampusMemoryConfig struct {
 	MaxOrganizationCandidates int      `json:"max_organization_candidates"`
 	ContextMaxCharacters      int      `json:"context_max_characters"`
 	SingleMemoryItemMaxRunes  int      `json:"single_memory_item_max_runes"`
+}
+
+type CampusReleaseConfig struct {
+	Mode        string `json:"mode"`
+	GrayPercent int    `json:"gray_percent"`
+	KillSwitch  bool   `json:"kill_switch"`
 }
 
 type AuthConfig struct {
@@ -433,6 +440,7 @@ func Default() Config {
 		CampusMemory: CampusMemoryConfig{SessionFocusTTL: Duration(24 * time.Hour), MaxEpisodicCandidates: 5,
 			MaxUserMemoryCandidates: 5, MaxOrganizationCandidates: 5, ContextMaxCharacters: 12000,
 			SingleMemoryItemMaxRunes: 1200},
+		CampusRelease: CampusReleaseConfig{Mode: "legacy", KillSwitch: true},
 		Auth: AuthConfig{
 			Enabled:  false,
 			TokenTTL: Duration(24 * time.Hour),
@@ -569,6 +577,7 @@ func applyEnvironment(cfg *Config) error {
 	setString("CAMPUS_CONSUMER_NAME", &cfg.CampusPublishing.ConsumerName)
 	setString("CAMPUS_PARSER_PYTHON", &cfg.CampusIngestion.PythonExecutable)
 	setString("CAMPUS_PARSER_WORKER_PATH", &cfg.CampusIngestion.PythonWorkerPath)
+	setString("CAMPUS_RELEASE_MODE", &cfg.CampusRelease.Mode)
 	setString("AUTH_HMAC_SECRET", &cfg.Auth.HMACSecret)
 	setString("AGENT_MODE", &cfg.Agent.Mode)
 	setString("AGENT_PROMPT_VERSION", &cfg.Agent.PromptVersion)
@@ -672,6 +681,7 @@ func applyEnvironment(cfg *Config) error {
 		{"CAMPUS_MAX_ORGANIZATION_CANDIDATES", &cfg.CampusMemory.MaxOrganizationCandidates},
 		{"CAMPUS_CONTEXT_MAX_CHARACTERS", &cfg.CampusMemory.ContextMaxCharacters},
 		{"CAMPUS_SINGLE_MEMORY_ITEM_MAX_RUNES", &cfg.CampusMemory.SingleMemoryItemMaxRunes},
+		{"CAMPUS_GRAY_PERCENT", &cfg.CampusRelease.GrayPercent},
 		{"LONG_TERM_MEMORY_TOP_K", &cfg.LongTermMemory.TopK},
 		{"AGENT_MAX_ITERATIONS", &cfg.Agent.MaxIterations},
 		{"AGENT_MAX_TOOL_CALLS", &cfg.Agent.MaxToolCalls},
@@ -808,6 +818,13 @@ func applyEnvironment(cfg *Config) error {
 			return fmt.Errorf("%sAUTH_ENABLED must be a boolean: %w", envPrefix, err)
 		}
 		cfg.Auth.Enabled = parsed
+	}
+	if value, ok := lookup("CAMPUS_KILL_SWITCH"); ok {
+		parsed, err := strconv.ParseBool(value)
+		if err != nil {
+			return fmt.Errorf("%sCAMPUS_KILL_SWITCH must be a boolean: %w", envPrefix, err)
+		}
+		cfg.CampusRelease.KillSwitch = parsed
 	}
 	if value, ok := lookup("LLM_ENABLED"); ok {
 		parsed, err := strconv.ParseBool(value)
@@ -984,6 +1001,17 @@ func splitCommaSeparated(value string) []string {
 func (cfg Config) Validate() error {
 	if strings.TrimSpace(cfg.Server.Address) == "" {
 		return errors.New("server.address is required")
+	}
+	switch strings.ToLower(strings.TrimSpace(cfg.CampusRelease.Mode)) {
+	case "legacy", "shadow", "gray", "campus":
+	default:
+		return errors.New("campus_release.mode must be legacy, shadow, gray, or campus")
+	}
+	if cfg.CampusRelease.GrayPercent < 0 || cfg.CampusRelease.GrayPercent > 100 {
+		return errors.New("campus_release.gray_percent must be between 0 and 100")
+	}
+	if !strings.EqualFold(strings.TrimSpace(cfg.CampusRelease.Mode), "gray") && cfg.CampusRelease.GrayPercent != 0 {
+		return errors.New("campus_release.gray_percent is only valid in gray mode")
 	}
 
 	durations := []struct {

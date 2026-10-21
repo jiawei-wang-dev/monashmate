@@ -15,14 +15,19 @@ import (
 )
 
 type RouterDependencies struct {
-	Chat        handler.ChatExecutor
-	MultiAgent  handler.MultiAgentExecutor
-	Knowledge   handler.KnowledgeExecutor
-	Feedback    handler.FeedbackExecutor
-	Eval        handler.EvalExecutor
-	Metrics     http.Handler
-	CampusAuth  *campusauth.Service
-	Departments handler.DepartmentExecutor
+	Chat                  handler.ChatExecutor
+	MultiAgent            handler.MultiAgentExecutor
+	Knowledge             handler.KnowledgeExecutor
+	Feedback              handler.FeedbackExecutor
+	Eval                  handler.EvalExecutor
+	Metrics               http.Handler
+	CampusAuth            *campusauth.Service
+	Departments           handler.DepartmentExecutor
+	CampusDocuments       handler.CampusDocumentExecutor
+	CampusFeedback        handler.CampusFeedbackExecutor
+	CampusFeedbackCutover bool
+	CampusReview          handler.CampusReviewExecutor
+	CampusReadiness       handler.CampusReadinessExecutor
 }
 
 func NewRouter(logger *slog.Logger, serviceName string, dependencies RouterDependencies) *gin.Engine {
@@ -35,6 +40,7 @@ func NewRouter(logger *slog.Logger, serviceName string, dependencies RouterDepen
 
 	healthHandler := handler.NewHealth(serviceName)
 	router.GET("/healthz", healthHandler.Handle)
+	router.GET("/readyz", handler.NewCampusReadiness(dependencies.CampusReadiness).Handle)
 	router.GET("/", serveConsoleIndex)
 	router.GET("/web/*filepath", serveConsoleAsset)
 	if dependencies.Metrics != nil {
@@ -53,6 +59,14 @@ func NewRouter(logger *slog.Logger, serviceName string, dependencies RouterDepen
 		middleware.RequireRoles(campusauth.RoleSystemAdmin),
 		campusHandler.CreateDepartment,
 	)
+	documentHandler := handler.NewCampusDocument(dependencies.CampusDocuments)
+	documents := api.Group("/documents", campusAuthentication,
+		middleware.RequireRoles(campusauth.RoleDepartmentAdmin, campusauth.RoleSystemAdmin))
+	documents.GET("", documentHandler.List)
+	documents.GET("/:id", documentHandler.Get)
+	documents.POST("/upload", documentHandler.Upload)
+	documents.GET("/jobs/:job_id", documentHandler.Job)
+	documents.POST("/:id/status", documentHandler.UpdateStatus)
 
 	chatHandler := handler.NewChat(dependencies.Chat)
 	api.POST("/chat", chatHandler.Handle)
@@ -70,8 +84,20 @@ func NewRouter(logger *slog.Logger, serviceName string, dependencies RouterDepen
 	knowledgeAPI.GET("/documents/:id", knowledgeHandler.GetDocument)
 
 	feedbackHandler := handler.NewFeedback(dependencies.Feedback)
-	api.POST("/feedback", feedbackHandler.Create)
+	if dependencies.CampusFeedbackCutover {
+		api.POST("/feedback", campusAuthentication, handler.NewCampusFeedback(dependencies.CampusFeedback).Create)
+	} else {
+		api.POST("/feedback", feedbackHandler.Create)
+	}
 	api.GET("/feedback/:id", feedbackHandler.Get)
+	if dependencies.CampusReview != nil {
+		review := handler.NewCampusReview(dependencies.CampusReview)
+		adminReview := api.Group("/admin/candidates", campusAuthentication,
+			middleware.RequireRoles(campusauth.RoleSystemAdmin))
+		adminReview.GET("", review.List)
+		adminReview.POST("/:id/approve", review.Approve)
+		adminReview.POST("/:id/reject", review.Reject)
+	}
 
 	evalHandler := handler.NewEval(dependencies.Eval)
 	api.POST("/eval/cases", evalHandler.Create)

@@ -97,6 +97,23 @@ func TestCampusMemoryDefaults(t *testing.T) {
 	}
 }
 
+func TestCampusReleaseDefaultsAndEnvironmentOverride(t *testing.T) {
+	cfg := Default()
+	if cfg.CampusRelease.Mode != "legacy" || cfg.CampusRelease.GrayPercent != 0 || !cfg.CampusRelease.KillSwitch {
+		t.Fatalf("unexpected fail-safe campus release defaults: %#v", cfg.CampusRelease)
+	}
+
+	t.Setenv("WATCHOPS_CAMPUS_RELEASE_MODE", "shadow")
+	t.Setenv("WATCHOPS_CAMPUS_GRAY_PERCENT", "0")
+	t.Setenv("WATCHOPS_CAMPUS_KILL_SWITCH", "false")
+	if err := applyEnvironment(&cfg); err != nil {
+		t.Fatalf("apply environment: %v", err)
+	}
+	if cfg.CampusRelease.Mode != "shadow" || cfg.CampusRelease.GrayPercent != 0 || cfg.CampusRelease.KillSwitch {
+		t.Fatalf("unexpected campus release environment override: %#v", cfg.CampusRelease)
+	}
+}
+
 func TestLoadRejectsUnknownFields(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, []byte(`{"unknown": true}`), 0o600); err != nil {

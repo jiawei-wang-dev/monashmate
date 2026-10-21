@@ -152,6 +152,11 @@
     "context_max_characters": 12000,
     "single_memory_item_max_runes": 1200
   },
+  "campus_release": {
+    "mode": "legacy",
+    "gray_percent": 0,
+    "kill_switch": true
+  },
   "auth": {
     "enabled": false,
     "hmac_secret": "",

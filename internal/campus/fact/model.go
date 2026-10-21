@@ -12,13 +12,14 @@ import (
 )
 
 var (
-	ErrInvalidArgument     = errors.New("invalid campus fact argument")
-	ErrNotFound            = errors.New("campus fact not found")
-	ErrUnavailable         = errors.New("campus fact store unavailable")
-	ErrConflict            = errors.New("campus fact conflict")
-	ErrDuplicateSourceHash = errors.New("duplicate document version source hash")
-	ErrVersionNotEffective = errors.New("document version is not effective")
-	ErrVersionExpired      = errors.New("document version is expired")
+	ErrInvalidArgument           = errors.New("invalid campus fact argument")
+	ErrNotFound                  = errors.New("campus fact not found")
+	ErrUnavailable               = errors.New("campus fact store unavailable")
+	ErrConflict                  = errors.New("campus fact conflict")
+	ErrDuplicateSourceHash       = errors.New("duplicate document version source hash")
+	ErrVersionNotEffective       = errors.New("document version is not effective")
+	ErrVersionExpired            = errors.New("document version is expired")
+	ErrHistoricalDataUnavailable = errors.New("historical campus fact data is unavailable")
 )
 
 type DepartmentID string

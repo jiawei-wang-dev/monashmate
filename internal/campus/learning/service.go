@@ -150,6 +150,53 @@ func (s *Service) CreateFeedback(ctx context.Context, principal auth.Principal, 
 	return value, attributions, nil
 }
 
+type CompatibilityFeedbackInput struct {
+	SessionID string
+	Query     string
+	Signal    string
+	Answer    string
+}
+
+type CompatibilityTraceStore interface {
+	FindLatestTraceBySession(context.Context, string, string, string) (BusinessTrace, error)
+}
+
+func (s *Service) CreateCompatibilityFeedback(ctx context.Context, principal auth.Principal,
+	input CompatibilityFeedbackInput) (string, error) {
+	store, ok := s.store.(CompatibilityTraceStore)
+	if !ok {
+		return "", fmt.Errorf("%w: compatibility trace lookup unavailable", ErrUnavailable)
+	}
+	signal := strings.ToLower(strings.TrimSpace(input.Signal))
+	kind, reason, correction := FeedbackType(""), ReasonNone, ""
+	switch signal {
+	case "up":
+		kind = FeedbackHelpful
+	case "down":
+		kind, reason = FeedbackNotHelpful, ReasonOther
+	case "correction":
+		kind, reason, correction = FeedbackNotHelpful, ReasonIncorrect, strings.TrimSpace(input.Answer)
+	default:
+		return "", ErrInvalidArgument
+	}
+	trace, err := store.FindLatestTraceBySession(ctx, principal.UserID, strings.TrimSpace(input.SessionID), strings.TrimSpace(input.Query))
+	if err != nil {
+		return "", err
+	}
+	evidenceIDs := append([]evidence.EvidenceID(nil), trace.Snapshot.Finalize.EvidenceIDs...)
+	claimIDs := make([]string, 0, len(trace.Snapshot.Synthesis.Claims))
+	for _, claim := range trace.Snapshot.Synthesis.Claims {
+		claimIDs = append(claimIDs, claim.ClaimID)
+	}
+	_, _, err = s.CreateFeedback(ctx, principal, FeedbackInput{TraceID: trace.Start.TraceID,
+		ResponseID: trace.Start.ResponseID, Type: kind, Reason: reason, Correction: correction,
+		EvidenceIDs: evidenceIDs, ClaimIDs: claimIDs}, AttributionSignals{})
+	if err != nil {
+		return "", err
+	}
+	return signal, nil
+}
+
 func (s *Service) CreateCandidateFromFeedback(ctx context.Context, principal auth.Principal, feedbackID,
 	version, configurationRef, description string) (StrategyCandidate, error) {
 	feedback, attributions, err := s.store.GetFeedback(ctx, strings.TrimSpace(feedbackID))

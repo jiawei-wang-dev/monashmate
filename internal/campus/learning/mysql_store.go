@@ -152,6 +152,20 @@ func (s *MySQLStore) GetTrace(ctx context.Context, traceID string) (BusinessTrac
 	return result, nil
 }
 
+func (s *MySQLStore) FindLatestTraceBySession(ctx context.Context, userID, sessionID, query string) (BusinessTrace, error) {
+	var traceID string
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM campus_business_traces
+		WHERE user_id = ? AND session_id = ? AND query_text = ? AND status IN ('completed', 'hitl')
+		ORDER BY started_at DESC, id DESC LIMIT 1`, userID, sessionID, query).Scan(&traceID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return BusinessTrace{}, ErrNotFound
+	}
+	if err != nil {
+		return BusinessTrace{}, fmt.Errorf("%w: resolve feedback trace: %v", ErrUnavailable, err)
+	}
+	return s.GetTrace(ctx, traceID)
+}
+
 func (s *MySQLStore) ListTraceEvents(ctx context.Context, traceID string) ([]TraceEvent, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT trace_id, sequence, event_type, occurred_at,
 		COALESCE(department_id, ''), outcome, payload FROM campus_business_trace_events
@@ -263,6 +277,123 @@ func (s *MySQLStore) GetCandidate(ctx context.Context, id string) (StrategyCandi
 		return StrategyCandidate{}, fmt.Errorf("%w: get strategy candidate: %v", ErrUnavailable, err)
 	}
 	return value, nil
+}
+
+func (s *MySQLStore) ListCandidates(ctx context.Context, status CandidateStatus) ([]StrategyCandidate, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, COALESCE(source_feedback_id, ''), candidate_type, version,
+		configuration_ref, description, status, created_at, updated_at FROM campus_strategy_candidates
+		WHERE status = ? ORDER BY created_at, id`, status)
+	if err != nil {
+		return nil, fmt.Errorf("%w: list strategy candidates: %v", ErrUnavailable, err)
+	}
+	defer rows.Close()
+	values := []StrategyCandidate{}
+	for rows.Next() {
+		var value StrategyCandidate
+		if err := rows.Scan(&value.ID, &value.SourceFeedbackID, &value.Type, &value.Version,
+			&value.ConfigurationRef, &value.Description, &value.Status, &value.CreatedAt, &value.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("%w: scan strategy candidate: %v", ErrUnavailable, err)
+		}
+		values = append(values, value)
+	}
+	return values, rows.Err()
+}
+
+func (s *MySQLStore) ApproveCandidate(ctx context.Context, candidate StrategyCandidate, run RegressionRun, release ReleaseCandidate) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("%w: begin candidate approval: %v", ErrUnavailable, err)
+	}
+	defer tx.Rollback()
+	var currentStatus string
+	if err := tx.QueryRowContext(ctx, `SELECT status FROM campus_strategy_candidates WHERE id = ? FOR UPDATE`, candidate.ID).Scan(&currentStatus); err != nil {
+		return wrapReadError(err, "lock candidate")
+	}
+	var runCandidate, runStatus string
+	var passed bool
+	var regressions int
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(candidate_id, ''), status, passed, regressions
+		FROM campus_regression_runs WHERE id = ? FOR UPDATE`, run.ID).Scan(&runCandidate, &runStatus, &passed, &regressions); err != nil {
+		return wrapReadError(err, "lock regression run")
+	}
+	if CandidateStatus(currentStatus) != CandidateReviewReady || runCandidate != candidate.ID || runStatus != "completed" || !passed || regressions != 0 {
+		return ErrReviewConflict
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO campus_release_candidates
+		(id, candidate_id, candidate_type, candidate_version, configuration_ref, model_configuration,
+		 regression_run_id, approved_by, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		release.ID, release.CandidateID, release.CandidateType, release.CandidateVersion, release.ConfigurationRef,
+		jsonBytes(release.ModelConfiguration), release.RegressionRunID, release.ApprovedBy, release.ApprovedAt); err != nil {
+		return wrapStoreError(err, "create release candidate")
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE campus_strategy_candidates SET status = ?, updated_at = ?
+		WHERE id = ? AND status = ?`, CandidateApproved, release.ApprovedAt, candidate.ID, CandidateReviewReady)
+	if err != nil {
+		return wrapStoreError(err, "approve strategy candidate")
+	}
+	if affected, _ := result.RowsAffected(); affected != 1 {
+		return ErrReviewConflict
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("%w: commit candidate approval: %v", ErrUnavailable, err)
+	}
+	return nil
+}
+
+func (s *MySQLStore) RejectCandidate(ctx context.Context, id string, at time.Time) error {
+	result, err := s.db.ExecContext(ctx, `UPDATE campus_strategy_candidates SET status = ?, updated_at = ?
+		WHERE id = ? AND status = ?`, CandidateRejected, at, id, CandidateReviewReady)
+	if err != nil {
+		return wrapStoreError(err, "reject strategy candidate")
+	}
+	if affected, _ := result.RowsAffected(); affected != 1 {
+		return ErrReviewConflict
+	}
+	return nil
+}
+
+func (s *MySQLStore) GetReleaseCandidate(ctx context.Context, id string) (ReleaseCandidate, error) {
+	var value ReleaseCandidate
+	var model []byte
+	err := s.db.QueryRowContext(ctx, `SELECT id, candidate_id, candidate_type, candidate_version,
+		configuration_ref, model_configuration, regression_run_id, approved_by, approved_at
+		FROM campus_release_candidates WHERE id = ?`, id).Scan(&value.ID, &value.CandidateID, &value.CandidateType,
+		&value.CandidateVersion, &value.ConfigurationRef, &model, &value.RegressionRunID, &value.ApprovedBy, &value.ApprovedAt)
+	if err != nil {
+		return ReleaseCandidate{}, wrapReadError(err, "get release candidate")
+	}
+	if err := decodeJSON(model, &value.ModelConfiguration); err != nil {
+		return ReleaseCandidate{}, err
+	}
+	return value, nil
+}
+
+func (s *MySQLStore) CountExpiredTraces(ctx context.Context, cutoff time.Time) (int, error) {
+	var count int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM campus_business_traces
+		WHERE retention_until <= ? AND status IN ('completed', 'failed', 'aborted', 'hitl')`, cutoff).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("%w: count expired traces: %v", ErrUnavailable, err)
+	}
+	return count, nil
+}
+
+func (s *MySQLStore) DeleteExpiredTraces(ctx context.Context, cutoff time.Time, batchSize int) (int, error) {
+	result, err := s.db.ExecContext(ctx, `DELETE FROM campus_business_traces
+		WHERE retention_until <= ? AND status IN ('completed', 'failed', 'aborted', 'hitl')
+		ORDER BY retention_until, id LIMIT ?`, cutoff, batchSize)
+	if err != nil {
+		return 0, fmt.Errorf("%w: delete expired traces: %v", ErrUnavailable, err)
+	}
+	count, err := result.RowsAffected()
+	return int(count), err
+}
+
+func wrapReadError(err error, operation string) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	return fmt.Errorf("%w: %s: %v", ErrUnavailable, operation, err)
 }
 
 func (s *MySQLStore) CreateReplayCase(ctx context.Context, value ReplayCase) error {

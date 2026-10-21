@@ -3,6 +3,7 @@ package httptransport
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -10,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -132,7 +134,17 @@ func TestCampusAuthenticationRejectsMissingMalformedAndTamperedTokens(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	tampered := login.Token[:len(login.Token)-1] + "A"
+	parts := strings.Split(login.Token, ".")
+	if len(parts) != 3 {
+		t.Fatalf("token parts = %d, want 3", len(parts))
+	}
+	signature, err := base64.RawURLEncoding.DecodeString(parts[2])
+	if err != nil || len(signature) == 0 {
+		t.Fatalf("decode token signature: %v", err)
+	}
+	signature[0] ^= 0xff
+	parts[2] = base64.RawURLEncoding.EncodeToString(signature)
+	tampered := strings.Join(parts, ".")
 	tamperedRecorder := performJSONRequest(router, http.MethodGet, "/api/v1/auth/me", nil, tampered)
 	assertCompatibilityError(t, tamperedRecorder, http.StatusUnauthorized)
 }

@@ -63,6 +63,16 @@ func (s *memoryStore) GetTrace(_ context.Context, id string) (BusinessTrace, err
 	}
 	return v, nil
 }
+func (s *memoryStore) FindLatestTraceBySession(_ context.Context, userID, sessionID, query string) (BusinessTrace, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, value := range s.traces {
+		if value.Start.UserID == userID && value.Start.SessionID == sessionID && value.Start.Query == query {
+			return value, nil
+		}
+	}
+	return BusinessTrace{}, ErrNotFound
+}
 func (s *memoryStore) ListTraceEvents(_ context.Context, id string) ([]TraceEvent, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

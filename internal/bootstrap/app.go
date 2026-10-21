@@ -3,6 +3,8 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -10,8 +12,15 @@ import (
 
 	agenteino "github.com/jiawei-wang-dev/WatchOps-Lite/internal/agent/eino"
 	applicationchat "github.com/jiawei-wang-dev/WatchOps-Lite/internal/application/chat"
+	campusadmin "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/admin"
 	campusauth "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/document/chunker"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/document/parser"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
+	campusgraph "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/graph"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/ingestion"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/learning"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/readiness"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/config"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/eval"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/feedback"
@@ -274,6 +283,9 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	var profileLoader profile.Loader
 	var campusAuthService *campusauth.Service
 	var campusFactService *fact.Service
+	var campusDocumentService *campusadmin.Service
+	var campusLearningService *learning.Service
+	var campusReviewService *learning.ReviewService
 	// MySQL is optional for the demo path: unavailable stores preserve public API
 	// behavior while surfacing degraded feedback/eval/memory capability.
 	if cfg.MySQL.Enabled {
@@ -310,6 +322,18 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 			}
 			return nil, err
 		}
+		campusLearningStore, learningStoreErr := learning.NewMySQLStore(client.DB())
+		if learningStoreErr != nil {
+			return nil, learningStoreErr
+		}
+		campusLearningService, learningStoreErr = learning.NewService(campusLearningStore, nil)
+		if learningStoreErr != nil {
+			return nil, learningStoreErr
+		}
+		campusReviewService, learningStoreErr = learning.NewReviewService(campusLearningStore)
+		if learningStoreErr != nil {
+			return nil, learningStoreErr
+		}
 		if cfg.Auth.Enabled {
 			campusAuthStore, err := campusauth.NewMySQLStore(client.DB())
 			if err != nil {
@@ -328,6 +352,31 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 					_ = elasticsearchClient.Close(context.Background())
 				}
 				return nil, err
+			}
+		}
+		if campusAuthService != nil {
+			worker, parserErr := parser.NewPythonWorker(cfg.CampusIngestion.PythonExecutable, cfg.CampusIngestion.PythonWorkerPath)
+			if parserErr != nil {
+				return nil, parserErr
+			}
+			documentParser, parserErr := parser.NewRouter(parser.NewGoParser(), worker)
+			if parserErr != nil {
+				return nil, parserErr
+			}
+			documentChunker, parserErr := chunker.New(chunker.Config{TargetSize: cfg.CampusIngestion.ChunkTargetSize,
+				MinSize: cfg.CampusIngestion.ChunkMinSize, MaxSize: cfg.CampusIngestion.ChunkMaxSize})
+			if parserErr != nil {
+				return nil, parserErr
+			}
+			ingestionService, parserErr := ingestion.NewService(documentParser, documentChunker, campusFactService,
+				ingestion.Config{MaxDocumentBytes: cfg.CampusIngestion.MaxDocumentBytes,
+					ParserTimeout: cfg.CampusIngestion.ParserTimeout.Value()}, logger)
+			if parserErr != nil {
+				return nil, parserErr
+			}
+			campusDocumentService, parserErr = campusadmin.NewService(campusFactService, ingestionService)
+			if parserErr != nil {
+				return nil, parserErr
 			}
 		}
 		mysqlFeedbackStore, err := feedback.NewMySQLStore(client.DB())
@@ -493,18 +542,61 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+	readinessProbes := []readiness.Probe{
+		readiness.ProbeFunc{ProbeName: "mysql_ping", Run: func(ctx context.Context) error {
+			if mysqlClient == nil {
+				return errors.New("MySQL client unavailable")
+			}
+			return mysqlClient.Ping(ctx)
+		}},
+		readiness.ProbeFunc{ProbeName: "redis_ping", Run: func(ctx context.Context) error { return redisClient.Ping(ctx).Err() }},
+		readiness.ProbeFunc{ProbeName: "campus_index", Run: func(ctx context.Context) error {
+			if elasticsearchClient == nil {
+				return errors.New("Elasticsearch client unavailable")
+			}
+			response, probeErr := elasticsearchClient.Do(ctx, elasticsearchplatform.Request{Method: http.MethodHead,
+				Path: "/" + cfg.CampusPublishing.IndexName})
+			if probeErr != nil {
+				return probeErr
+			}
+			defer response.Body.Close()
+			_, _ = io.Copy(io.Discard, response.Body)
+			if response.StatusCode < 200 || response.StatusCode >= 300 {
+				return fmt.Errorf("campus index returned HTTP %d", response.StatusCode)
+			}
+			return nil
+		}},
+		readiness.ProbeFunc{ProbeName: "stream_group", Run: func(ctx context.Context) error {
+			groups, probeErr := redisClient.XInfoGroups(ctx, cfg.CampusPublishing.StreamKey).Result()
+			if probeErr != nil {
+				return probeErr
+			}
+			for _, group := range groups {
+				if group.Name == cfg.CampusPublishing.ConsumerGroup {
+					return nil
+				}
+			}
+			return errors.New("campus stream group unavailable")
+		}},
+	}
+	campusReadiness := readiness.New(cfg, campusgraph.DefaultStrategyVersions(), readinessProbes...)
 	router := httptransport.NewRouter(
 		logger,
 		cfg.Telemetry.ServiceName,
 		httptransport.RouterDependencies{
-			Chat:        chatService,
-			MultiAgent:  multiAgentService,
-			Knowledge:   knowledgeService,
-			Feedback:    feedbackService,
-			Eval:        evalService,
-			Metrics:     metricsHandler,
-			CampusAuth:  campusAuthService,
-			Departments: campusFactService,
+			Chat:                  chatService,
+			MultiAgent:            multiAgentService,
+			Knowledge:             knowledgeService,
+			Feedback:              feedbackService,
+			Eval:                  evalService,
+			Metrics:               metricsHandler,
+			CampusAuth:            campusAuthService,
+			Departments:           campusFactService,
+			CampusDocuments:       campusDocumentService,
+			CampusFeedback:        campusLearningService,
+			CampusFeedbackCutover: false,
+			CampusReview:          campusReviewService,
+			CampusReadiness:       campusReadiness,
 		},
 	)
 

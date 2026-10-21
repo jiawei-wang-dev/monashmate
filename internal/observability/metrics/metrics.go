@@ -63,6 +63,7 @@ type Collector struct {
 	campusRegressionCases          *prometheus.CounterVec
 	campusRegressionDuration       *prometheus.HistogramVec
 	campusCandidateRegressions     prometheus.Counter
+	campusRetentionRuns            *prometheus.CounterVec
 }
 
 var (
@@ -271,6 +272,9 @@ func New() *Collector {
 		campusCandidateRegressions: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "watchops_campus_candidate_regressions_total", Help: "Candidate validation runs that detected regressions.",
 		}),
+		campusRetentionRuns: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_retention_runs_total", Help: "Campus trace retention runs by bounded mode and outcome.",
+		}, []string{"mode", "outcome"}),
 	}
 	registry.MustRegister(
 		collector.httpRequests,
@@ -325,6 +329,7 @@ func New() *Collector {
 		collector.campusRegressionCases,
 		collector.campusRegressionDuration,
 		collector.campusCandidateRegressions,
+		collector.campusRetentionRuns,
 	)
 	return collector
 }
@@ -607,5 +612,18 @@ func ObserveCampusRegressionCase(outcome string) {
 func ObserveCampusRegressionRun(outcome string, duration time.Duration) {
 	if collector := current(); collector != nil {
 		collector.campusRegressionDuration.WithLabelValues(outcome).Observe(duration.Seconds())
+	}
+}
+
+func ObserveCampusRetention(dryRun, success bool) {
+	if collector := current(); collector != nil {
+		mode, outcome := "delete", "success"
+		if dryRun {
+			mode = "dry_run"
+		}
+		if !success {
+			outcome = "failure"
+		}
+		collector.campusRetentionRuns.WithLabelValues(mode, outcome).Inc()
 	}
 }

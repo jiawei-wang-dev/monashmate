@@ -121,6 +121,30 @@ func TestKnowledgeGapCreatesMaintenanceCandidateOnlyOnExplicitRequest(t *testing
 	}
 }
 
+func TestCompatibilityFeedbackResolvesOwnedTraceServerSide(t *testing.T) {
+	store := newMemoryStore()
+	trace := sampleTrace()
+	trace.Start.TraceID, trace.Start.UserID, trace.Start.SessionID, trace.Start.Query = "trace-owned", "owner", "session", "question"
+	trace.Start.ResponseID = "response-owned"
+	trace.Status = "completed"
+	store.traces[trace.Start.TraceID] = trace
+	service, err := NewService(store, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal := auth.Principal{UserID: "owner", Role: auth.RoleStudent, DepartmentScope: auth.NewDepartmentScope(true, nil)}
+	received, err := service.CreateCompatibilityFeedback(context.Background(), principal, CompatibilityFeedbackInput{
+		SessionID: "session", Query: "question", Signal: "down"})
+	if err != nil || received != "down" || len(store.feedback) != 1 {
+		t.Fatalf("received=%q feedback=%d err=%v", received, len(store.feedback), err)
+	}
+	other := principal
+	other.UserID = "other"
+	if _, err := service.CreateCompatibilityFeedback(context.Background(), other, CompatibilityFeedbackInput{SessionID: "session", Query: "question", Signal: "up"}); err != ErrNotFound {
+		t.Fatalf("cross-owner feedback error=%v", err)
+	}
+}
+
 func newTestService(t *testing.T) (*Service, *memoryStore) {
 	t.Helper()
 	store := newMemoryStore()
