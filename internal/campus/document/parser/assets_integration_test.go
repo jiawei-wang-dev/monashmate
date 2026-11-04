@@ -64,6 +64,7 @@ func TestControlledCampusAssetsParseChunkAndCoverQASources(t *testing.T) {
 	contentByFile := make(map[string]string, len(manifest.Documents))
 	tableBlocks := 0
 	listBlocks := 0
+	totalChunks := 0
 	for _, asset := range manifest.Documents {
 		asset := asset
 		t.Run(asset.Filename, func(t *testing.T) {
@@ -88,6 +89,26 @@ func TestControlledCampusAssetsParseChunkAndCoverQASources(t *testing.T) {
 			if document.Title == "" || len(document.Blocks) == 0 {
 				t.Fatalf("empty parsed document: %#v", document)
 			}
+			secondDocument, err := router.Parse(ctx, parser.ParseInput{Filename: asset.Filename, Content: content})
+			if err != nil {
+				t.Fatal(err)
+			}
+			secondDocument, err = parser.Normalize(secondDocument)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(document, secondDocument) {
+				t.Fatal("repeated parsing and normalization changed output")
+			}
+			wantParserVersion := parser.DOCXParserStrategyVersion
+			if asset.FileType == "pdf" {
+				wantParserVersion = parser.PDFParserStrategyVersion
+			}
+			if parser.ParserStrategyVersion(document) != wantParserVersion ||
+				parser.ParserWorkerVersion(document) != parser.PythonWorkerStrategyVersion ||
+				parser.DocumentNormalizationStrategyVersion(document) != parser.NormalizationStrategyVersion {
+				t.Fatalf("parser versions = %#v", document.Metadata)
+			}
 			for _, block := range document.Blocks {
 				if block.Type == parser.BlockTable {
 					tableBlocks++
@@ -107,6 +128,7 @@ func TestControlledCampusAssetsParseChunkAndCoverQASources(t *testing.T) {
 			if !reflect.DeepEqual(chunks, repeated) {
 				t.Fatal("repeated chunking changed output")
 			}
+			totalChunks += len(chunks)
 			for index, chunk := range chunks {
 				if chunk.ChunkIndex != index || chunk.Content == "" || len(chunk.ContentHash) != 64 || len(chunk.SectionPath) == 0 {
 					t.Fatalf("invalid chunk %d: %#v", index, chunk)
@@ -115,6 +137,12 @@ func TestControlledCampusAssetsParseChunkAndCoverQASources(t *testing.T) {
 				secondID := chunker.StableChunkID("ver_asset", index, repeated[index].ContentHash)
 				if firstID != secondID {
 					t.Fatal("stable chunk ID changed")
+				}
+				if chunk.Metadata[parser.MetadataParserStrategyVersion] != wantParserVersion ||
+					chunk.Metadata[parser.MetadataParserWorkerVersion] != parser.PythonWorkerStrategyVersion ||
+					chunk.Metadata[parser.MetadataNormalizationStrategyVersion] != parser.NormalizationStrategyVersion ||
+					chunk.Metadata["chunk_strategy_version"] != chunker.StrategyVersion {
+					t.Fatalf("chunk version metadata = %#v", chunk.Metadata)
 				}
 			}
 			if asset.FileType == "pdf" {
@@ -128,14 +156,22 @@ func TestControlledCampusAssetsParseChunkAndCoverQASources(t *testing.T) {
 			}
 			t.Logf("format=%s blocks=%d chunks=%d", asset.FileType, len(document.Blocks), len(chunks))
 			texts := make([]string, 0, len(chunks))
+			targetPhraseFound := false
 			for _, chunk := range chunks {
 				texts = append(texts, chunk.Content)
+				targetPhraseFound = targetPhraseFound || strings.Contains(chunk.Content, "涉水拍照")
+			}
+			if asset.Filename == "关于防御第9号超强台风“巴威”的安全提示(1)(1).pdf" && !targetPhraseFound {
+				t.Fatal("final chunks do not preserve the contiguous phrase 涉水拍照")
 			}
 			contentByFile[asset.Filename] = compact(strings.Join(texts, "\n"))
 		})
 	}
 	if tableBlocks == 0 || listBlocks == 0 {
 		t.Fatalf("real assets did not preserve table/list blocks: tables=%d lists=%d", tableBlocks, listBlocks)
+	}
+	if totalChunks != 25 {
+		t.Fatalf("controlled corpus chunks = %d, want 25", totalChunks)
 	}
 
 	for _, item := range qa {

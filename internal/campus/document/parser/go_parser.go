@@ -57,7 +57,7 @@ func parseText(input ParseInput) (ParsedDocument, error) {
 		}
 		blocks = append(blocks, block)
 	}
-	return ParsedDocument{Title: stem(input.Filename), Blocks: blocks, Metadata: map[string]any{"format": "txt"}}, nil
+	return ParsedDocument{Title: stem(input.Filename), Blocks: blocks, Metadata: parserMetadata("txt", TextParserStrategyVersion)}, nil
 }
 
 func parseMarkdown(input ParseInput) (ParsedDocument, error) {
@@ -104,7 +104,7 @@ func parseMarkdown(input ParseInput) (ParsedDocument, error) {
 		blocks = append(blocks, Block{Type: blockType, Content: line})
 		index++
 	}
-	return ParsedDocument{Title: title, Blocks: blocks, Metadata: map[string]any{"format": "markdown"}}, nil
+	return ParsedDocument{Title: title, Blocks: blocks, Metadata: parserMetadata("markdown", MarkdownParserStrategyVersion)}, nil
 }
 
 func parseHTML(input ParseInput) (ParsedDocument, error) {
@@ -162,7 +162,15 @@ func parseHTML(input ParseInput) (ParsedDocument, error) {
 	if len(blocks) == 0 {
 		return ParsedDocument{}, ErrEmptyDocument
 	}
-	return ParsedDocument{Title: title, Blocks: blocks, Metadata: map[string]any{"format": "html"}}, nil
+	return ParsedDocument{Title: title, Blocks: blocks, Metadata: parserMetadata("html", HTMLParserStrategyVersion)}, nil
+}
+
+func parserMetadata(format, strategy string) map[string]any {
+	return map[string]any{
+		"format":                      format,
+		MetadataParserStrategyVersion: strategy,
+		MetadataParserWorkerVersion:   GoWorkerStrategyVersion,
+	}
 }
 
 func nodeText(node *html.Node) string {

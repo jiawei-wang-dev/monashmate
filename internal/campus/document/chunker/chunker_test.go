@@ -27,7 +27,11 @@ func TestChunkerPreservesSectionsPagesTablesAndDeterminism(t *testing.T) {
 		t.Fatal(err)
 	}
 	page1, page2 := 1, 2
-	document := parser.ParsedDocument{Title: "退课办法", Blocks: []parser.Block{
+	document := parser.ParsedDocument{Title: "退课办法", Metadata: map[string]any{
+		parser.MetadataParserStrategyVersion:        parser.PDFParserStrategyVersion,
+		parser.MetadataParserWorkerVersion:          parser.PythonWorkerStrategyVersion,
+		parser.MetadataNormalizationStrategyVersion: parser.NormalizationStrategyVersion,
+	}, Blocks: []parser.Block{
 		{Type: parser.BlockHeading, Content: "第一章 总则", HeadingLevel: 1, SectionPath: []string{"退课办法", "第一章 总则"}},
 		{Type: parser.BlockParagraph, Content: "第一条 这是完整申请条款。第二条 这是完整审核条款。", Page: &page1, SectionPath: []string{"退课办法", "第一章 总则"}},
 		{Type: parser.BlockHeading, Content: "第二章 时间", HeadingLevel: 1, SectionPath: []string{"退课办法", "第二章 时间"}},
@@ -64,6 +68,12 @@ func TestChunkerPreservesSectionsPagesTablesAndDeterminism(t *testing.T) {
 		if !metadataBool(chunk.Metadata, "has_table") && chunk.CharCount > 80 {
 			t.Fatalf("non-table chunk exceeds configured max: %d", chunk.CharCount)
 		}
+		if chunk.Metadata[parser.MetadataParserStrategyVersion] != parser.PDFParserStrategyVersion ||
+			chunk.Metadata[parser.MetadataParserWorkerVersion] != parser.PythonWorkerStrategyVersion ||
+			chunk.Metadata[parser.MetadataNormalizationStrategyVersion] != parser.NormalizationStrategyVersion ||
+			chunk.Metadata["chunk_strategy_version"] != StrategyVersion {
+			t.Fatalf("version metadata = %#v", chunk.Metadata)
+		}
 	}
 }
 
@@ -82,5 +92,32 @@ func TestChunkerKeepsOversizedTableWholeAndSplitsLongParagraph(t *testing.T) {
 	}
 	if !metadataBool(chunks[len(chunks)-1].Metadata, "has_table") {
 		t.Fatal("oversized table was not preserved as a table chunk")
+	}
+}
+
+func TestChunkerPreservesUnicodeAcrossBlocksAndChunks(t *testing.T) {
+	page := 3
+	documentChunker, err := New(Config{MinSize: 10, TargetSize: 20, MaxSize: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	document := parser.ParsedDocument{Title: "安全提示", Blocks: []parser.Block{
+		{Type: parser.BlockParagraph, Content: "第一段中文连续文本完整结束。", Page: &page, SectionPath: []string{"安全提示"}},
+		{Type: parser.BlockList, Content: "第二段要求杜绝围观风雨、涉水拍照。", Page: &page, SectionPath: []string{"安全提示"}},
+	}}
+
+	chunks, err := documentChunker.Chunk(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	combined := ""
+	for _, chunk := range chunks {
+		combined += chunk.Content
+		if chunk.PageStart == nil || chunk.PageEnd == nil || *chunk.PageStart != page || *chunk.PageEnd != page {
+			t.Fatalf("page information changed: %#v", chunk)
+		}
+	}
+	if !strings.Contains(combined, "中文连续文本完整结束") || !strings.Contains(combined, "涉水拍照") {
+		t.Fatalf("chunked content lost Unicode text: %q", combined)
 	}
 }

@@ -60,14 +60,18 @@ type Command struct {
 }
 
 type Result struct {
-	DocumentID      string
-	VersionID       string
-	Status          fact.VersionStatus
-	ChunkCount      int
-	OutboxEventID   string
-	SourceSHA256    string
-	SourceFilename  string
-	StrategyVersion string
+	DocumentID                   string
+	VersionID                    string
+	Status                       fact.VersionStatus
+	ChunkCount                   int
+	OutboxEventID                string
+	SourceSHA256                 string
+	SourceFilename               string
+	StrategyVersion              string
+	ParserStrategyVersion        string
+	ParserWorkerVersion          string
+	NormalizationStrategyVersion string
+	ChunkerStrategyVersion       string
 }
 
 type Service struct {
@@ -218,7 +222,10 @@ func (s *Service) IngestDocument(ctx context.Context, command Command) (result R
 	}
 	result = Result{DocumentID: documentID, VersionID: versionID, Status: fact.VersionPending,
 		ChunkCount: len(chunks), OutboxEventID: eventID, SourceSHA256: sourceHash,
-		SourceFilename: filename, StrategyVersion: chunker.StrategyVersion}
+		SourceFilename: filename, StrategyVersion: chunker.StrategyVersion,
+		ParserStrategyVersion: parser.ParserStrategyVersion(parsed), ParserWorkerVersion: parser.ParserWorkerVersion(parsed),
+		NormalizationStrategyVersion: parser.DocumentNormalizationStrategyVersion(parsed),
+		ChunkerStrategyVersion:       chunker.StrategyVersion}
 	s.logger.Info("campus document ingestion committed", "document_id", documentID, "version_id", versionID,
 		"department_id", command.DepartmentID, "chunk_count", len(chunks), "status", fact.VersionPending)
 	return result, nil

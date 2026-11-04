@@ -9,6 +9,16 @@ import (
 // Normalize preserves policy wording while removing invisible controls and
 // unstable whitespace. It also derives a format-independent section path.
 func Normalize(document ParsedDocument) (ParsedDocument, error) {
+	if document.Metadata == nil {
+		document.Metadata = map[string]any{}
+	}
+	if ParserStrategyVersion(document) == LegacyUnknownStrategyVersion {
+		document.Metadata[MetadataParserStrategyVersion] = LegacyUnknownStrategyVersion
+	}
+	if ParserWorkerVersion(document) == LegacyUnknownStrategyVersion {
+		document.Metadata[MetadataParserWorkerVersion] = LegacyUnknownStrategyVersion
+	}
+	document.Metadata[MetadataNormalizationStrategyVersion] = NormalizationStrategyVersion
 	document.Title = normalizeLine(document.Title)
 	if document.Title == "" {
 		return ParsedDocument{}, fmt.Errorf("%w: title is empty", ErrEmptyDocument)
@@ -52,9 +62,6 @@ func Normalize(document ParsedDocument) (ParsedDocument, error) {
 		return ParsedDocument{}, fmt.Errorf("%w: no extractable blocks", ErrEmptyDocument)
 	}
 	document.Blocks = blocks
-	if document.Metadata == nil {
-		document.Metadata = map[string]any{}
-	}
 	return document, nil
 }
 

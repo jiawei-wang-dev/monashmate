@@ -74,6 +74,9 @@ func (c *Chunker) Chunk(document parser.ParsedDocument) ([]Draft, error) {
 		result[index].ContentHash = contentHash(result[index].Content)
 		result[index].CharCount = utf8.RuneCountInString(result[index].Content)
 		result[index].Metadata["chunk_strategy_version"] = StrategyVersion
+		result[index].Metadata[parser.MetadataParserStrategyVersion] = parser.ParserStrategyVersion(document)
+		result[index].Metadata[parser.MetadataParserWorkerVersion] = parser.ParserWorkerVersion(document)
+		result[index].Metadata[parser.MetadataNormalizationStrategyVersion] = parser.DocumentNormalizationStrategyVersion(document)
 	}
 	if len(result) == 0 {
 		return nil, parser.ErrEmptyDocument

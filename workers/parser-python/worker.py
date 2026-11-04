@@ -20,6 +20,11 @@ HEADING_RE = re.compile(
     r"^(?:第[一-龥\d]+张[章节部分篇编]|[一二三四五六七八九十百]+、|\d+[.、．]\s*\D)"
 )
 LIST_RE = re.compile(r"^\s*(?:[-*+•·]|\d+[.、．]|[（(][一-龥\d]+[)）])")
+TERMINAL_PUNCTUATION = frozenset("。！？!?；;：:")
+MIN_WRAPPED_PARAGRAPH_LENGTH = 20
+PARSER_WORKER_VERSION = "campus-python-worker-v2"
+PDF_PARSER_STRATEGY_VERSION = "pdf-layout-reflow-v2"
+DOCX_PARSER_STRATEGY_VERSION = "docx-structure-v1"
 
 
 def block(
@@ -44,6 +49,46 @@ def block(
     return value
 
 
+def join_wrapped_text(left: str, right: str) -> str:
+    """Join a PDF visual line wrap without inventing or dropping text."""
+    left = left.rstrip()
+    right = right.lstrip()
+    if not left or not right:
+        return left + right
+    if left[-1].isascii() and left[-1].isalnum() and right[0].isascii() and right[0].isalnum():
+        return f"{left} {right}"
+    return left + right
+
+
+def should_join_pdf_line(previous: dict[str, Any], current: str) -> bool:
+    if previous["type"] not in {"paragraph", "list"}:
+        return False
+    if previous["content"][-1] in TERMINAL_PUNCTUATION:
+        return False
+    if current[-1] in {"：", ":"} and len(current) < MIN_WRAPPED_PARAGRAPH_LENGTH:
+        return False
+    return previous["type"] == "list" or len(previous["content"]) >= MIN_WRAPPED_PARAGRAPH_LENGTH
+
+
+def pdf_page_blocks(lines: Iterable[str], page_number: int) -> list[dict[str, Any]]:
+    """Convert extracted PDF visual lines into logical, page-scoped blocks."""
+    blocks: list[dict[str, Any]] = []
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line:
+            continue
+        if LIST_RE.match(line):
+            blocks.append(block("list", line, page=page_number))
+        elif HEADING_RE.match(line) and len(line) <= 80:
+            level = 1 if any(marker in line for marker in ("章", "篇", "编")) else 2
+            blocks.append(block("heading", line, heading_level=level, page=page_number))
+        elif blocks and should_join_pdf_line(blocks[-1], line):
+            blocks[-1]["content"] = join_wrapped_text(blocks[-1]["content"], line)
+        else:
+            blocks.append(block("paragraph", line, page=page_number))
+    return blocks
+
+
 def parse_pdf(path: Path, logical_name: str) -> dict[str, Any]:
     try:
         from pypdf import PdfReader
@@ -60,17 +105,7 @@ def parse_pdf(path: Path, logical_name: str) -> dict[str, Any]:
             text = page.extract_text() or ""
             if text.strip():
                 extracted_pages += 1
-            for raw_line in text.splitlines():
-                line = raw_line.strip()
-                if not line:
-                    continue
-                if HEADING_RE.match(line) and len(line) <= 80:
-                    level = 1 if any(marker in line for marker in ("章", "篇", "编")) else 2
-                    blocks.append(block("heading", line, heading_level=level, page=page_number))
-                elif LIST_RE.match(line):
-                    blocks.append(block("list", line, page=page_number))
-                else:
-                    blocks.append(block("paragraph", line, page=page_number))
+            blocks.extend(pdf_page_blocks(text.splitlines(), page_number))
         if not blocks:
             fail("EMPTY_DOCUMENT", "PDF has no extractable text; OCR is not enabled")
         return {
@@ -81,6 +116,8 @@ def parse_pdf(path: Path, logical_name: str) -> dict[str, Any]:
                 "page_count": len(reader.pages),
                 "text_pages": extracted_pages,
                 "ocr": False,
+                "parser_strategy_version": PDF_PARSER_STRATEGY_VERSION,
+                "parser_worker_version": PARSER_WORKER_VERSION,
             },
         }
     except SystemExit:
@@ -148,7 +185,11 @@ def parse_docx(path: Path, logical_name: str) -> dict[str, Any]:
         return {
             "title": title,
             "blocks": blocks,
-            "metadata": {"format": "docx"},
+            "metadata": {
+                "format": "docx",
+                "parser_strategy_version": DOCX_PARSER_STRATEGY_VERSION,
+                "parser_worker_version": PARSER_WORKER_VERSION,
+            },
         }
     except SystemExit:
         raise

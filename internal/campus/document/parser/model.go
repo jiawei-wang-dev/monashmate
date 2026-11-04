@@ -26,6 +26,22 @@ const (
 	BlockTable     BlockType = "table"
 )
 
+const (
+	MetadataParserStrategyVersion        = "parser_strategy_version"
+	MetadataParserWorkerVersion          = "parser_worker_version"
+	MetadataNormalizationStrategyVersion = "normalization_strategy_version"
+
+	LegacyUnknownStrategyVersion  = "legacy-unknown"
+	PDFParserStrategyVersion      = "pdf-layout-reflow-v2"
+	DOCXParserStrategyVersion     = "docx-structure-v1"
+	TextParserStrategyVersion     = "text-parser-v1"
+	MarkdownParserStrategyVersion = "markdown-parser-v1"
+	HTMLParserStrategyVersion     = "html-parser-v1"
+	PythonWorkerStrategyVersion   = "campus-python-worker-v2"
+	GoWorkerStrategyVersion       = "campus-go-parser-v1"
+	NormalizationStrategyVersion  = "campus-normalization-v1"
+)
+
 type Block struct {
 	Type         BlockType      `json:"type"`
 	Content      string         `json:"content"`
@@ -40,6 +56,26 @@ type ParsedDocument struct {
 	Title    string         `json:"title"`
 	Blocks   []Block        `json:"blocks"`
 	Metadata map[string]any `json:"metadata,omitempty"`
+}
+
+func ParserStrategyVersion(document ParsedDocument) string {
+	return metadataVersion(document.Metadata, MetadataParserStrategyVersion)
+}
+
+func ParserWorkerVersion(document ParsedDocument) string {
+	return metadataVersion(document.Metadata, MetadataParserWorkerVersion)
+}
+
+func DocumentNormalizationStrategyVersion(document ParsedDocument) string {
+	return metadataVersion(document.Metadata, MetadataNormalizationStrategyVersion)
+}
+
+func metadataVersion(metadata map[string]any, key string) string {
+	value, ok := metadata[key].(string)
+	if !ok || strings.TrimSpace(value) == "" {
+		return LegacyUnknownStrategyVersion
+	}
+	return strings.TrimSpace(value)
 }
 
 type ParseInput struct {

@@ -18,7 +18,10 @@ import (
 )
 
 func TestIngestDocumentBuildsPendingFactAndOutbox(t *testing.T) {
-	parserFake := &parserStub{document: parser.ParsedDocument{Title: "Policy", Blocks: []parser.Block{
+	parserFake := &parserStub{document: parser.ParsedDocument{Title: "Policy", Metadata: map[string]any{
+		parser.MetadataParserStrategyVersion: parser.DOCXParserStrategyVersion,
+		parser.MetadataParserWorkerVersion:   parser.PythonWorkerStrategyVersion,
+	}, Blocks: []parser.Block{
 		{Type: parser.BlockHeading, HeadingLevel: 1, Content: "第一章 总则"},
 		{Type: parser.BlockParagraph, Content: "第一条 这是完整的校园制度内容。"},
 	}}}
@@ -35,7 +38,11 @@ func TestIngestDocumentBuildsPendingFactAndOutbox(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Status != fact.VersionPending || result.SourceFilename != "policy.docx" || result.ChunkCount == 0 {
+	if result.Status != fact.VersionPending || result.SourceFilename != "policy.docx" || result.ChunkCount == 0 ||
+		result.ParserStrategyVersion != parser.DOCXParserStrategyVersion ||
+		result.ParserWorkerVersion != parser.PythonWorkerStrategyVersion ||
+		result.NormalizationStrategyVersion != parser.NormalizationStrategyVersion ||
+		result.ChunkerStrategyVersion != chunker.StrategyVersion {
 		t.Fatalf("result = %#v", result)
 	}
 	digest := sha256.Sum256(content)
@@ -50,7 +57,11 @@ func TestIngestDocumentBuildsPendingFactAndOutbox(t *testing.T) {
 		t.Fatalf("chunks/outbox = %d/%#v", len(input.Chunks), input.Outbox)
 	}
 	for index, chunk := range input.Chunks {
-		if chunk.ID != chunker.StableChunkID("ver_policy", index, chunk.ContentHash) || chunk.Metadata["chunk_strategy_version"] != chunker.StrategyVersion {
+		if chunk.ID != chunker.StableChunkID("ver_policy", index, chunk.ContentHash) ||
+			chunk.Metadata["chunk_strategy_version"] != chunker.StrategyVersion ||
+			chunk.Metadata[parser.MetadataParserStrategyVersion] != parser.DOCXParserStrategyVersion ||
+			chunk.Metadata[parser.MetadataParserWorkerVersion] != parser.PythonWorkerStrategyVersion ||
+			chunk.Metadata[parser.MetadataNormalizationStrategyVersion] != parser.NormalizationStrategyVersion {
 			t.Fatalf("chunk %d = %#v", index, chunk)
 		}
 	}

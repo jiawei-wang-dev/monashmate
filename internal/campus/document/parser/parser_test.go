@@ -48,6 +48,11 @@ func TestGoParserFormatsAndNormalization(t *testing.T) {
 			if !found {
 				t.Fatalf("did not find %s block containing %q: %#v", test.wantType, test.wantText, document.Blocks)
 			}
+			if ParserStrategyVersion(document) == LegacyUnknownStrategyVersion ||
+				ParserWorkerVersion(document) != GoWorkerStrategyVersion ||
+				DocumentNormalizationStrategyVersion(document) != NormalizationStrategyVersion {
+				t.Fatalf("parser versions = %#v", document.Metadata)
+			}
 		})
 	}
 }
@@ -68,6 +73,30 @@ func TestNormalizePreservesPolicyPunctuationAndHeadingHierarchy(t *testing.T) {
 	}
 	if last.Content != "学生 应在 2026年7月10日前，提交申请。" {
 		t.Fatalf("content = %q", last.Content)
+	}
+}
+
+func TestNormalizePreservesCompleteChineseText(t *testing.T) {
+	document, err := Normalize(ParsedDocument{Title: "安全提示", Blocks: []Block{
+		{Type: BlockList, Content: "台风期间杜绝围观风雨、涉水拍照，注意安全。"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := document.Blocks[0].Content; got != "台风期间杜绝围观风雨、涉水拍照，注意安全。" {
+		t.Fatalf("normalized content = %q", got)
+	}
+}
+
+func TestNormalizeMarksUnversionedParserInputAsLegacyUnknown(t *testing.T) {
+	document, err := Normalize(ParsedDocument{Title: "Legacy", Blocks: []Block{{Type: BlockParagraph, Content: "content"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ParserStrategyVersion(document) != LegacyUnknownStrategyVersion ||
+		ParserWorkerVersion(document) != LegacyUnknownStrategyVersion ||
+		DocumentNormalizationStrategyVersion(document) != NormalizationStrategyVersion {
+		t.Fatalf("legacy versions = %#v", document.Metadata)
 	}
 }
 

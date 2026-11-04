@@ -1,0 +1,132 @@
+{
+  "schema_version": "campus-retrieval-baseline-v1",
+  "baseline_id": "campus-retrieval-bge-m3-gate-11a67-25c",
+  "dataset": {
+    "document_count": 7,
+    "chunk_count": 25,
+    "qa_count": 10,
+    "qa_sha256": "0888a0fcf37d0086164c9a4f56ed502e3120e3f5abc4ac457ef863f3c21baeb5",
+    "expected_terms_data_version": "sha256:0888a0fcf37d0086164c9a4f56ed502e3120e3f5abc4ac457ef863f3c21baeb5",
+    "documents": [
+      {
+        "relative_path": "department_files/中法学院/中法宿舍行李寄存承诺书.docx",
+        "filename": "中法宿舍行李寄存承诺书.docx",
+        "file_type": "docx",
+        "sha256": "2bd005d4dd17c6592535dc7b3598061df2c4fb36db33820c68ff8cf8788d4acb",
+        "controlled_version_id": "ver_33cb978e6fef94ec8f8be1fc177016ad",
+        "chunks": [
+          {"index": 0, "id": "chk_3dffe98b92d3bda6f6fba98fe3b35d1b03360d973e51de4533471c62282c", "content_hash": "f53523ab939dbe695ac7679ef3149ab240d9ab94573d2bd8eeb0be8f07babe34", "section_path": ["中法宿舍行李寄存承诺书"]}
+        ]
+      },
+      {
+        "relative_path": "department_files/中法学院/开题答辩分组安排.docx",
+        "filename": "开题答辩分组安排.docx",
+        "file_type": "docx",
+        "sha256": "90415a7e7912e3b1b9d98bdfe8d11569a44d9afad894d60f3c7d697a2a7f04e3",
+        "controlled_version_id": "ver_b9c75c496c591af0b7bbc10052a0a3de",
+        "chunks": [
+          {"index": 0, "id": "chk_e293011f6266c2fbdbdab6181f0204d86d0b860cb2d199b529c6c938829c", "content_hash": "5dbe236260699946d97d6e8709c31fb71745c6722b8d6ea2322174883cbff47e", "section_path": ["开题答辩分组安排"]},
+          {"index": 1, "id": "chk_38b140f60c5bbb531f5e66333ec1211dfc10ada334fae5d2d076cd060e81", "content_hash": "1e98151e5de56dbcb1500b893a16ee45d836ad56e300be9f65e09b8a1863a0f4", "section_path": ["开题答辩分组安排"]},
+          {"index": 2, "id": "chk_28b59f0ef7829858b8904976d50c4f201161ddf1051d877c26fd49bb7770", "content_hash": "9d808f29b4464eb3983fa784ba7fc4553746c512e1537c75936236e02d663c0c", "section_path": ["开题答辩分组安排"]},
+          {"index": 3, "id": "chk_f74aaf0540ff9c6ef991ca14cccae24e0c744afc4c800b048ca146217425", "content_hash": "749e917e386f41646fef8320c3faf0e10cdd4a4f33cffdcaf6ade4f341af6baf", "section_path": ["开题答辩分组安排"]}
+        ]
+      },
+      {
+        "relative_path": "department_files/中法学院/心理测评操作说明.pdf",
+        "filename": "心理测评操作说明.pdf",
+        "file_type": "pdf",
+        "sha256": "b0277e601f74ca5dad313f782ef61ccc131e85afc49759546664125fa3e15ee9",
+        "controlled_version_id": "ver_d657068b2c2f7bb057def0dc1c5bb279",
+        "chunks": [
+          {"index": 0, "id": "chk_54c51f037b0840086d07bb245fec30ab3698a96b49ef29280dc09ede46d8", "content_hash": "e9fc81159e89db3881914b83fde82fbc6606847a44c03f71bdf2c11462e5888a", "page_start": 1, "page_end": 3, "section_path": ["心理测评操作说明"]}
+        ]
+      },
+      {
+        "relative_path": "department_files/中法学院/研究生开题报告通知-中法未来.docx",
+        "filename": "研究生开题报告通知-中法未来.docx",
+        "file_type": "docx",
+        "sha256": "02d65847b017394ba0c4a63b2691568a8b501557bf718ea8cbf7be75c8c5a1a6",
+        "controlled_version_id": "ver_56dfc0fabce69556f89971a1d05be654",
+        "chunks": [
+          {"index": 0, "id": "chk_28e6cd7b7946c716d379e1d7b3bacd5858a1a8dd02acc2a3556c8328bb51", "content_hash": "bdefc421cb5dc2da46e70e698926a76162afde24cc3265b48206e1ba1d60dbd0", "section_path": ["研究生开题报告通知-中法未来", "2025级双学位硕士研究生文献综述与开题报告及专业实践开展的通知"]},
+          {"index": 1, "id": "chk_3838a11a225ca9cd7a78a0939b2098aa18d32fa6ece6fa3c8296db9d8a3b", "content_hash": "dc28b9de4362d8388001c788ae3f79f9a44aa5d611b25d890b786609fd51dede", "section_path": ["研究生开题报告通知-中法未来", "二、开题具体要求"]},
+          {"index": 2, "id": "chk_64e23ca969584773ed75f3768afc0df09f14f2565c320730b962d65b0647", "content_hash": "6b4d719deabc93c1a3bd8a1fa129dd61a99cbdfa7a55ed2ddc903f82c839c59f", "section_path": ["研究生开题报告通知-中法未来", "三、开题流程时间表"]},
+          {"index": 3, "id": "chk_4de65bac18bc8eb3672700e928bb6e7a3bcbc1addf6f5d84cb79e0fbc4d5", "content_hash": "f3dfd760189516327b47b3152c4fa79133155b0e1868459aa7850882c8d8450b", "section_path": ["研究生开题报告通知-中法未来", "四、专业实践"]}
+        ]
+      },
+      {
+        "relative_path": "department_files/后勤与安全保卫部/关于校园防汛应急响应措施的通知.docx",
+        "filename": "关于校园防汛应急响应措施的通知.docx",
+        "file_type": "docx",
+        "sha256": "d777eca26183cc9fcbd208f1e433a58fc9c5a0212c951878efd9e12f0d671a8f",
+        "controlled_version_id": "ver_6328f9f6bfb93db036ab4298d38c87eb",
+        "chunks": [
+          {"index": 0, "id": "chk_9ae2262ab5fff9466665ab130a97ea1dc93577c9abbcbaefe89f6fa8f8b5", "content_hash": "e6ec8d3b3c89c7f3624a3376f5521c39322becce9c74f4ccac647e0bb8581239", "section_path": ["关于校园防汛应急响应措施的通知"]},
+          {"index": 1, "id": "chk_935d831589ad27435dfff25f5173e2c9478ec9a687f504cca287087567c2", "content_hash": "796896a5750e4cbad144a3ac19eb41bebff38211f0089d1d9e0b2b9d772393fc", "section_path": ["关于校园防汛应急响应措施的通知"]},
+          {"index": 2, "id": "chk_d17d7bdfa46feeca32fe5191ada13a3c101d2a0bb3979e0ddda9b5f12c53", "content_hash": "7db8af66a0f05af9db3afca99fd0cbccec6a38e1cbb73f8d3dffe360c0c2d355", "section_path": ["关于校园防汛应急响应措施的通知"]},
+          {"index": 3, "id": "chk_b0d34ea281c7f9a2e7ef4c421ec545ec5385db9e3704559f85f1b44b0637", "content_hash": "0a47147e89ca305a78fdfc3c6a435080f61bef0bd228fc4f1beb3134b7581701", "section_path": ["关于校园防汛应急响应措施的通知"]},
+          {"index": 4, "id": "chk_daff5d76ab71b85e18f995b9518174fef2bab5b3ee305af67df8be954925", "content_hash": "73969547882d8f405b7c055e1b8c26258f5dd69fe2a155fe496a945de6002124", "section_path": ["关于校园防汛应急响应措施的通知"]},
+          {"index": 5, "id": "chk_0dc6b2f4061fe62439be1f4ef3e28a97ea7b3cd7aa38deb3d93c45cb35fb", "content_hash": "01ead6e9a79185970a0d835a71c2dd8e2107a6e6a1375af2b28beb6de0f443cb", "section_path": ["关于校园防汛应急响应措施的通知"]},
+          {"index": 6, "id": "chk_24d8481c8176db92ce4c192e70c1d0930740fdf1c7030671dbc79b1c6894", "content_hash": "8e7dd6c8e8cb068de262f6a83097cd706d73625ca67542d31ca88278d2d86cc8", "section_path": ["关于校园防汛应急响应措施的通知"]},
+          {"index": 7, "id": "chk_6e66960a31d2f1cb797eb6319f32412fbede91661305721d379ae3d4eec6", "content_hash": "58352d6291fcc79bab6cff7ff897c13690f2aa9d045eaf923a9b60a4bd797747", "section_path": ["关于校园防汛应急响应措施的通知"]},
+          {"index": 8, "id": "chk_b37c3fcc61268fdfc1e4d64e6cdc2b573b6fdd324dbda89d19dd371cc3ea", "content_hash": "633d5ece18dfa0d329ad8e1890db96b098203cb1bd8486e7c3ee1f0dcea407d3", "section_path": ["关于校园防汛应急响应措施的通知"]},
+          {"index": 9, "id": "chk_9d7262ec9a9f39d1e53a5ee9a1d1290193eb344ce8f18010305a2b42afd4", "content_hash": "dbb06546ffe0954c639ef7a1ae694b897123c0be19f212dc633a368ad0b9e9f3", "section_path": ["关于校园防汛应急响应措施的通知"]},
+          {"index": 10, "id": "chk_e40206dd26ac1b2577d1b3a5a95d38b3f6ccf501770c3be9eed2ebbca1f3", "content_hash": "a1cbad460d6982ac6d4a04f5b29e2dc95be5b4da98cd6992f7f7785a08fa4d54", "section_path": ["关于校园防汛应急响应措施的通知"]}
+        ]
+      },
+      {
+        "relative_path": "department_files/后勤与安全保卫部/关于防御第9号超强台风“巴威”的安全提示(1)(1).pdf",
+        "filename": "关于防御第9号超强台风“巴威”的安全提示(1)(1).pdf",
+        "file_type": "pdf",
+        "sha256": "4413a0f147242c5e4509e56e6d810fc31a2fb2d06cec4833ef8fa98371d72f66",
+        "controlled_version_id": "ver_7a05d5aa4255d254b0ed215e92b45477",
+        "chunks": [
+          {"index": 0, "id": "chk_3ee6b69022429617a4dc09e851a93ecde7d74f759921c6764ea94a1c024b", "content_hash": "0d170e3b1cb6cb1c68e79632703acb1ed6efa35c057ead839fa8fe43d72074e2", "page_start": 1, "page_end": 1, "section_path": ["关于防御第9号超强台风“巴威”的安全提示(1)(1)"]},
+          {"index": 1, "id": "chk_d3463e2f3c94614c5e4fa53b0ccc63e2688198090240e1ec688a8223b3eb", "content_hash": "fc86c7be4929b2d120892a9d7cc45253a258b658727064159e1f2ce49db208df", "page_start": 1, "page_end": 1, "section_path": ["关于防御第9号超强台风“巴威”的安全提示(1)(1)", "一、 防范要求"]},
+          {"index": 2, "id": "chk_84673426b1e3b2f2c9bb3b19d178fb6ceb65adf6c2b6851bd489878aefa3", "content_hash": "3f0c8b67236ba343a5644ac03de2646620e11493948130191c8d62d54194ac72", "page_start": 2, "page_end": 2, "section_path": ["关于防御第9号超强台风“巴威”的安全提示(1)(1)", "二、 实习实践特别提醒"]}
+        ]
+      },
+      {
+        "relative_path": "department_files/后勤与安全保卫部/暴雨天气致全体师生的温馨提醒.docx",
+        "filename": "暴雨天气致全体师生的温馨提醒.docx",
+        "file_type": "docx",
+        "sha256": "df21aa7cb9d1784dbe03cb304dab5abc91dd625f1664c16084102bd0c5de8d05",
+        "controlled_version_id": "ver_3cc1486040acade375ce858fa2de6abf",
+        "chunks": [
+          {"index": 0, "id": "chk_55de33d35696727b9ba82e17b5122f93e1ee655b97796a0ddd62383f8441", "content_hash": "d59dcc01b4ee2bf56111f648175d91ade024bef4423a18921dc9b0bf2f605f2f", "section_path": ["暴雨天气致全体师生的温馨提醒"]}
+        ]
+      }
+    ]
+  },
+  "parser": {
+    "pdf_strategy": "pdf-layout-reflow-v2",
+    "docx_strategy": "docx-structure-v1",
+    "normalization_strategy": "campus-normalization-v1",
+    "worker_version": "campus-python-worker-v2"
+  },
+  "chunker": {
+    "strategy_version": "campus-v1",
+    "minimum_size": 300,
+    "target_size": 450,
+    "maximum_size": 600,
+    "overlap": 0,
+    "chunk_id_rule": "sha256(version_id NUL strategy_version NUL chunk_index NUL content_hash); chk_ + first 60 hex",
+    "content_hash_rule": "sha256(UTF-8 chunk content)"
+  },
+  "embedding": {"provider": "SiliconFlow", "model": "BAAI/bge-m3", "dimension": 1024, "input_version": "campus-title-section-content-v1"},
+  "retrieval": {"default_mode": "hybrid", "bm25_top_k": 20, "dense_top_k": 20, "fusion_top_k": 30, "rerank_top_k": 20, "final_top_n": 5, "rrf_k": 60, "analyzer": "cjk", "similarity": "cosine"},
+  "evaluation": {
+    "post_parser_report": {"path": "docs/migration/gate-11a6-post-parser-retrieval-evaluation.md", "sha256": "1fbd8ed7ca79de46150695c1fdf9f9a88b559d8ab01b3c04b7732cced629c332"},
+    "quality_review": {"path": "docs/migration/gate-11a6-embedding-quality-review.md", "sha256": "11989ebd63f577b9483af63bb491dd48602fb73824f8641a4fad7eb393ca0c29"},
+    "metrics": {
+      "bm25": {"recall_at_5": 1, "mrr": 1, "ndcg_at_5": 1, "average_latency_ms": 5.7191126, "p95_latency_ms": 8.967917, "failure_rate": 0, "department_scope_leakage": 0},
+      "dense": {"recall_at_5": 1, "mrr": 1, "ndcg_at_5": 0.9850344905534755, "average_latency_ms": 7.5155042, "p95_latency_ms": 8.446875, "failure_rate": 0, "department_scope_leakage": 0},
+      "hybrid": {"recall_at_5": 1, "mrr": 1, "ndcg_at_5": 1, "average_latency_ms": 11.8000625, "p95_latency_ms": 13.628833, "failure_rate": 0, "department_scope_leakage": 0}
+    }
+  },
+  "git": {
+    "revision_at_creation": "f62b44ec9608788c07e23e4a0e7d4363522c5f28",
+    "parser_implementation_state": "working-tree-uncommitted-at-manifest-creation",
+    "final_commit": "omitted-to-avoid-manifest-self-reference"
+  }
+}
