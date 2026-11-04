@@ -103,15 +103,6 @@ func (s *Service) Retrieve(ctx context.Context, request Request) (response Respo
 	span.SetAttributes(attribute.StringSlice("bm25_candidates", traceSearchCandidates(bm25)),
 		attribute.StringSlice("dense_candidates", traceSearchCandidates(dense)),
 		attribute.StringSlice("rrf_candidates", traceRankedCandidates(ranked)))
-	if s.reranker != nil && len(ranked) > 0 {
-		ranked, err = rerankCandidates(ctx, s.reranker, query, ranked, min(s.config.RerankTopK, len(ranked)))
-		if err != nil {
-			return Response{}, err
-		}
-	} else if len(ranked) > s.config.RerankTopK {
-		ranked = ranked[:s.config.RerankTopK]
-	}
-	response.Stats.RerankCount = len(ranked)
 	response.Stats.PreValidationCount = len(ranked)
 	ids := make([]string, 0, len(ranked))
 	for _, candidate := range ranked {
@@ -126,12 +117,26 @@ func (s *Service) Retrieve(ctx context.Context, request Request) (response Respo
 	if err != nil {
 		return Response{}, err
 	}
-	acceptedIDs := make([]string, 0, len(validated))
 	rejectedIDs := make([]string, 0, len(ids)-len(validated))
+	for _, candidate := range ranked {
+		if _, ok := validated[candidate.ChunkID]; !ok {
+			rejectedIDs = append(rejectedIDs, candidate.ChunkID)
+		}
+	}
+	ranked = trustedCandidates(ranked, validated)
+	if s.reranker != nil && len(ranked) > 0 {
+		ranked, err = rerankCandidates(ctx, s.reranker, query, ranked, min(s.config.RerankTopK, len(ranked)))
+		if err != nil {
+			return Response{}, err
+		}
+	} else if len(ranked) > s.config.RerankTopK {
+		ranked = ranked[:s.config.RerankTopK]
+	}
+	response.Stats.RerankCount = len(ranked)
+	acceptedIDs := make([]string, 0, len(validated))
 	for _, candidate := range ranked {
 		value, ok := validated[candidate.ChunkID]
 		if !ok {
-			rejectedIDs = append(rejectedIDs, candidate.ChunkID)
 			continue
 		}
 		acceptedIDs = append(acceptedIDs, candidate.ChunkID)
@@ -145,6 +150,25 @@ func (s *Service) Retrieve(ctx context.Context, request Request) (response Respo
 		attribute.StringSlice("accepted_chunk_ids", acceptedIDs),
 		attribute.StringSlice("rejected_chunk_ids", rejectedIDs))
 	return response, nil
+}
+
+func trustedCandidates(values []RankedCandidate, validated map[string]fact.ValidatedChunk) []RankedCandidate {
+	trusted := make([]RankedCandidate, 0, len(values))
+	for _, candidate := range values {
+		value, ok := validated[candidate.ChunkID]
+		if !ok {
+			continue
+		}
+		candidate.DocumentID = value.Document.ID
+		candidate.VersionID = value.Version.ID
+		candidate.DepartmentID = value.Chunk.DepartmentID
+		candidate.Title = value.Chunk.Title
+		candidate.Content = value.Chunk.Content
+		candidate.SectionPath = append([]string(nil), value.Chunk.SectionPath...)
+		candidate.Metadata = cloneMetadata(value.Chunk.Metadata)
+		trusted = append(trusted, candidate)
+	}
+	return trusted
 }
 
 func validMode(mode Mode) bool {

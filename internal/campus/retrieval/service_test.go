@@ -76,7 +76,11 @@ func TestRerankerFallbackMetadataAndOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service := newTestService(t, store, &validatorFake{values: validatedFacts("one", "two")}, nil, composite, ModeBM25)
+	facts := validatedFacts("one", "two")
+	two := facts["two"]
+	two.Chunk.Title = "deadline policy"
+	facts["two"] = two
+	service := newTestService(t, store, &validatorFake{values: facts}, nil, composite, ModeBM25)
 	request := validRequest(ModeBM25)
 	request.Query = "deadline policy"
 	response, err := service.Retrieve(context.Background(), request)
@@ -97,6 +101,35 @@ func TestRerankerSuccessControlsCandidateOrder(t *testing.T) {
 	}
 	if response.Results[0].ChunkID != "two" || response.Results[0].RerankProvider != "test" || response.Results[0].RerankScore == nil {
 		t.Fatalf("results = %#v", response.Results)
+	}
+}
+
+func TestRerankerOnlyReceivesMySQLValidatedAuthoritativeCandidates(t *testing.T) {
+	store := &candidateStoreFake{bm25: []SearchCandidate{
+		{ChunkID: "authorized", DepartmentID: fact.DepartmentJWC, Title: "stale ES title", Content: "stale ES content", Score: 2},
+		{ChunkID: "archived", DepartmentID: fact.DepartmentJWC, Content: "must not leave process", Score: 1},
+		{ChunkID: "wrong_department", DepartmentID: fact.DepartmentHQAQ, Content: "must not leave process", Score: .5},
+	}}
+	facts := validatedFacts("authorized")
+	authorized := facts["authorized"]
+	authorized.Chunk.Title = "authoritative title"
+	authorized.Chunk.Content = "authoritative content"
+	facts["authorized"] = authorized
+	capture := &capturingReranker{}
+	service := newTestService(t, store, &validatorFake{values: facts}, nil, capture, ModeBM25)
+	response, err := service.Retrieve(context.Background(), validRequest(ModeBM25))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(capture.candidates) != 1 || capture.candidates[0].ChunkID != "authorized" ||
+		capture.candidates[0].Title != "authoritative title" || capture.candidates[0].Content != "authoritative content" {
+		t.Fatalf("reranker candidates = %#v", capture.candidates)
+	}
+	if len(response.Results) != 1 || response.Results[0].ChunkID != "authorized" {
+		t.Fatalf("results = %#v", response.Results)
+	}
+	if response.Stats.PreValidationCount != 3 || response.Stats.RerankCount != 1 {
+		t.Fatalf("stats = %#v", response.Stats)
 	}
 }
 
@@ -202,6 +235,19 @@ func (reverseReranker) Rerank(_ context.Context, _ string, candidates []rerank.C
 	results := make([]rerank.Result, 0, min(topK, len(candidates)))
 	for index := len(candidates) - 1; index >= 0 && len(results) < topK; index-- {
 		results = append(results, rerank.Result{Candidate: candidates[index], Score: float64(len(candidates) - index), Provider: "test"})
+	}
+	return results, nil
+}
+
+type capturingReranker struct {
+	candidates []rerank.Candidate
+}
+
+func (r *capturingReranker) Rerank(_ context.Context, _ string, candidates []rerank.Candidate, _ int) ([]rerank.Result, error) {
+	r.candidates = append([]rerank.Candidate(nil), candidates...)
+	results := make([]rerank.Result, 0, len(candidates))
+	for index, candidate := range candidates {
+		results = append(results, rerank.Result{Candidate: candidate, Score: float64(len(candidates) - index), Provider: "capture"})
 	}
 	return results, nil
 }
