@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
@@ -19,9 +20,10 @@ type Case struct {
 }
 
 type Metrics struct {
-	Cases     int     `json:"cases"`
-	RecallAt5 float64 `json:"recall_at_5"`
-	MRR       float64 `json:"mrr"`
+	Cases     int      `json:"cases"`
+	RecallAt5 float64  `json:"recall_at_5"`
+	MRR       float64  `json:"mrr"`
+	NDCGAt5   *float64 `json:"ndcg_at_5,omitempty"`
 }
 
 func Load(reader io.Reader) ([]Case, error) {
@@ -43,7 +45,12 @@ func Calculate(cases []Case, results map[string][]retrieval.Result) Metrics {
 	}
 	hits := 0
 	reciprocalRank := 0.0
+	ndcgTotal := 0.0
+	ndcgAvailable := true
 	for _, item := range cases {
+		if len(item.RelevantFiles) == 0 {
+			ndcgAvailable = false
+		}
 		rank := 0
 		for index, result := range results[item.ID] {
 			if slices.Contains(item.RelevantFiles, result.SourceFilename) {
@@ -57,8 +64,44 @@ func Calculate(cases []Case, results map[string][]retrieval.Result) Metrics {
 		if rank > 0 {
 			reciprocalRank += 1 / float64(rank)
 		}
+		if len(item.RelevantFiles) > 0 {
+			ndcgTotal += ndcgAt5(item.RelevantFiles, results[item.ID])
+		}
 	}
 	metrics.RecallAt5 = float64(hits) / float64(len(cases))
 	metrics.MRR = reciprocalRank / float64(len(cases))
+	if ndcgAvailable {
+		value := ndcgTotal / float64(len(cases))
+		metrics.NDCGAt5 = &value
+	}
 	return metrics
+}
+
+// ndcgAt5 uses the dataset's explicit relevant_files entries as binary
+// relevance judgments. Repeated chunks from one file only receive relevance
+// credit once, so a single long document cannot inflate the score.
+func ndcgAt5(relevantFiles []string, results []retrieval.Result) float64 {
+	seen := make(map[string]struct{}, 5)
+	dcg := 0.0
+	for index, result := range results {
+		if index == 5 {
+			break
+		}
+		if !slices.Contains(relevantFiles, result.SourceFilename) {
+			continue
+		}
+		if _, exists := seen[result.SourceFilename]; exists {
+			continue
+		}
+		seen[result.SourceFilename] = struct{}{}
+		dcg += 1 / math.Log2(float64(index)+2)
+	}
+	ideal := 0.0
+	for index := 0; index < min(len(relevantFiles), 5); index++ {
+		ideal += 1 / math.Log2(float64(index)+2)
+	}
+	if ideal == 0 {
+		return 0
+	}
+	return dcg / ideal
 }

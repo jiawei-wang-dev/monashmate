@@ -311,7 +311,7 @@ func TestLoadAppliesRedisAndSessionEnvironment(t *testing.T) {
 func TestCampusPublishingDefaultsAndEnvironment(t *testing.T) {
 	cfg := Default()
 	if cfg.CampusPublishing.OutboxRelayEnabled || cfg.CampusPublishing.IndexWorkerEnabled ||
-		cfg.CampusPublishing.IndexName != "monashmate-campus-chunks-v2" ||
+		cfg.CampusPublishing.IndexName != "monashmate-campus-chunks-v3" ||
 		cfg.CampusPublishing.StreamKey != "campus:index:stream" ||
 		cfg.CampusPublishing.ConsumerGroup != "campus-index-workers" {
 		t.Fatalf("CampusPublishing config = %#v", cfg.CampusPublishing)
@@ -471,7 +471,10 @@ func TestDefaultKnowledgeRetrievalUsesBM25WithoutEmbeddings(t *testing.T) {
 		cfg.Knowledge.RRFK != 60 ||
 		!cfg.Knowledge.FallbackToBM25 ||
 		cfg.Embedding.Enabled ||
-		cfg.Embedding.Dimension != 1536 ||
+		cfg.Embedding.Dimension != 1024 ||
+		cfg.Embedding.BaseURL != "https://api.siliconflow.cn/v1" ||
+		cfg.Embedding.Model != "BAAI/bge-m3" ||
+		cfg.Embedding.APIKeyEnv != "SILICONFLOW_API_KEY" ||
 		!cfg.Rerank.Enabled ||
 		cfg.Rerank.Provider != "rule" ||
 		cfg.Rerank.CandidateK != 20 ||

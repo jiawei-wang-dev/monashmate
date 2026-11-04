@@ -250,7 +250,10 @@ func TestRebuilderAcceptsActiveAndPendingWithoutActivation(t *testing.T) {
 		if err := rebuilder.RebuildVersion(context.Background(), "ver_1"); err != nil {
 			t.Fatalf("RebuildVersion(%s) error = %v", status, err)
 		}
-		if index.bulkCalls != 1 || index.checkCalls != 1 {
+		if err := rebuilder.RebuildVersion(context.Background(), "ver_1"); err != nil {
+			t.Fatalf("idempotent RebuildVersion(%s) error = %v", status, err)
+		}
+		if index.bulkCalls != 2 || index.checkCalls != 2 {
 			t.Fatalf("index = %#v", index)
 		}
 	}

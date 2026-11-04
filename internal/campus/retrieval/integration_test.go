@@ -51,7 +51,7 @@ func TestRealMySQLAndElasticsearchHybridRetrievalValidatesStaleFacts(t *testing.
 	}
 	t.Cleanup(func() { _ = esClient.Close(context.Background()) })
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
-	indexName := "monashmate-campus-retrieval-test-" + suffix
+	indexName := "monashmate-campus-chunks-v3-retrieval-test-" + suffix
 	t.Cleanup(func() {
 		response, deleteErr := esClient.Do(context.Background(), elasticsearchplatform.Request{Method: http.MethodDelete, Path: "/" + indexName})
 		if deleteErr == nil {
@@ -116,6 +116,16 @@ func TestRealMySQLAndElasticsearchHybridRetrievalValidatesStaleFacts(t *testing.
 		"expired.docx", "registration deadline expired policy", "", nil, &pastTime)
 	if err := rebuilder.RebuildVersion(ctx, expired); err != nil {
 		t.Fatal(err)
+	}
+	// A second pass must replace the same stable chunk IDs rather than append
+	// duplicates or mutate any Fact Plane version state.
+	for _, versionID := range []string{pending, future, expired} {
+		if err := rebuilder.RebuildVersion(ctx, versionID); err != nil {
+			t.Fatalf("idempotent rebuild %s: %v", versionID, err)
+		}
+		if count, countErr := indexStore.CountByVersion(ctx, versionID); countErr != nil || count != 1 {
+			t.Fatalf("idempotent rebuild count %s = %d, error = %v", versionID, count, countErr)
+		}
 	}
 
 	candidateStore, _ := NewElasticsearchStore(esClient, indexName, "deterministic-integration-test-only", dimension)

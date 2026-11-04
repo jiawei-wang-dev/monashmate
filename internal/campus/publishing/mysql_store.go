@@ -282,6 +282,43 @@ func (s *MySQLStore) LoadVersion(ctx context.Context, versionID string) (Version
 	return snapshot, nil
 }
 
+// ListCurrentRebuildTargets returns only active versions that are effective at
+// asOf and have not expired. The caller can then rebuild them through Rebuilder
+// without changing Fact Plane state.
+func (s *MySQLStore) ListCurrentRebuildTargets(ctx context.Context, asOf time.Time) ([]RebuildTarget, error) {
+	if asOf.IsZero() {
+		return nil, fmt.Errorf("%w: rebuild as-of time is required", ErrInvalidArgument)
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT v.id, v.document_id, COUNT(c.id)
+		FROM campus_document_versions v
+		JOIN campus_chunks c ON c.version_id = v.id AND c.document_id = v.document_id
+		WHERE v.status = ?
+			AND (v.effective_at IS NULL OR v.effective_at <= ?)
+			AND (v.expires_at IS NULL OR v.expires_at > ?)
+		GROUP BY v.id, v.document_id
+		ORDER BY v.id`, fact.VersionActive, asOf, asOf)
+	if err != nil {
+		return nil, unavailable("list current rebuild targets", err)
+	}
+	defer rows.Close()
+	targets := make([]RebuildTarget, 0)
+	for rows.Next() {
+		var target RebuildTarget
+		if err := rows.Scan(&target.VersionID, &target.DocumentID, &target.ChunkCount); err != nil {
+			return nil, unavailable("scan current rebuild target", err)
+		}
+		if target.VersionID == "" || target.DocumentID == "" || target.ChunkCount <= 0 {
+			return nil, fmt.Errorf("%w: invalid current rebuild target", ErrIndexValidation)
+		}
+		targets = append(targets, target)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, unavailable("iterate current rebuild targets", err)
+	}
+	return targets, nil
+}
+
 type rowScanner interface {
 	Scan(...any) error
 }

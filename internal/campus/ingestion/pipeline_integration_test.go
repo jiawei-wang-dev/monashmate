@@ -259,6 +259,13 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if apiKey := os.Getenv("SILICONFLOW_API_KEY"); apiKey != "" {
+		t.Run("siliconflow_bge_m3_real_gate", func(t *testing.T) {
+			runSiliconFlowEmbeddingGate(t, esClient, publishingStore, factService, results, cases, suffix, apiKey)
+		})
+	} else {
+		t.Log("SILICONFLOW_API_KEY is not set; real BGE-M3 rebuild and retrieval evaluation not run")
+	}
 	candidateStore, err := campusretrieval.NewElasticsearchStore(esClient, indexName,
 		"deterministic-integration-test-only", testEmbeddingDimension)
 	if err != nil {

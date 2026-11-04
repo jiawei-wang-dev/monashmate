@@ -354,8 +354,10 @@ func Default() Config {
 		Embedding: EmbeddingConfig{
 			Enabled:        false,
 			Provider:       "openai_compatible",
-			APIKeyEnv:      "WATCHOPS_EMBEDDING_API_KEY",
-			Dimension:      1536,
+			BaseURL:        "https://api.siliconflow.cn/v1",
+			APIKeyEnv:      "SILICONFLOW_API_KEY",
+			Model:          "BAAI/bge-m3",
+			Dimension:      1024,
 			RequestTimeout: Duration(10 * time.Second),
 		},
 		Rerank: RerankConfig{
@@ -407,7 +409,7 @@ func Default() Config {
 			RequestTimeout:  Duration(3 * time.Second),
 		},
 		CampusPublishing: CampusPublishingConfig{
-			IndexName:          "monashmate-campus-chunks-v2",
+			IndexName:          "monashmate-campus-chunks-v3",
 			StreamKey:          "campus:index:stream",
 			DeadLetterKey:      "campus:index:dead-letter",
 			ConsumerGroup:      "campus-index-workers",

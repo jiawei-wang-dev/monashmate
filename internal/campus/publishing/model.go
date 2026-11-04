@@ -92,6 +92,14 @@ type VersionSnapshot struct {
 	Chunks   []fact.Chunk
 }
 
+// RebuildTarget identifies one currently effective authoritative version and
+// its expected MySQL corpus size. It contains no document content.
+type RebuildTarget struct {
+	VersionID  string
+	DocumentID string
+	ChunkCount int
+}
+
 type IndexChunk struct {
 	ChunkID               string             `json:"chunk_id"`
 	DocumentID            string             `json:"document_id"`

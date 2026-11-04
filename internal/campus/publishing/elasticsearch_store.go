@@ -230,6 +230,47 @@ func (s *ElasticsearchStore) CountByVersion(ctx context.Context, versionID strin
 	return result.Count, nil
 }
 
+func (s *ElasticsearchStore) CountAll(ctx context.Context) (int64, error) {
+	return s.count(ctx, map[string]any{"match_all": map[string]any{}})
+}
+
+func (s *ElasticsearchStore) CountByEmbeddingMetadata(ctx context.Context, model string, dimension int, inputVersion string) (int64, error) {
+	if strings.TrimSpace(model) == "" || dimension <= 0 || strings.TrimSpace(inputVersion) == "" {
+		return 0, fmt.Errorf("%w: embedding model, dimension, and input version are required", ErrInvalidArgument)
+	}
+	return s.count(ctx, map[string]any{"bool": map[string]any{"filter": []any{
+		map[string]any{"term": map[string]string{"embedding_model": model}},
+		map[string]any{"term": map[string]int{"embedding_dimension": dimension}},
+		map[string]any{"term": map[string]string{"embedding_input_version": inputVersion}},
+		map[string]any{"exists": map[string]string{"field": "embedding"}},
+	}}})
+}
+
+func (s *ElasticsearchStore) count(ctx context.Context, query map[string]any) (int64, error) {
+	body, err := json.Marshal(map[string]any{"query": query})
+	if err != nil {
+		return 0, fmt.Errorf("encode campus count query: %w", err)
+	}
+	response, err := s.client.Do(ctx, elasticsearchplatform.Request{
+		Method: http.MethodPost, Path: "/" + url.PathEscape(s.index) + "/_count",
+		Body: bytes.NewReader(body), ContentType: "application/json",
+	})
+	if err != nil {
+		return 0, unavailable("count indexed campus chunks", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return 0, elasticsearchResponseError(response, "count indexed campus chunks")
+	}
+	var result struct {
+		Count int64 `json:"count"`
+	}
+	if err := decodeElasticsearchJSON(response.Body, &result); err != nil {
+		return 0, fmt.Errorf("decode campus count response: %w", err)
+	}
+	return result.Count, nil
+}
+
 func (s *ElasticsearchStore) CheckChunkIDs(ctx context.Context, versionID string, chunkIDs []string) error {
 	body, err := json.Marshal(map[string]any{"ids": chunkIDs})
 	if err != nil {

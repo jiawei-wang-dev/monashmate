@@ -113,14 +113,21 @@ func (v *Validator) staticChecks() []CheckResult {
 }
 
 func AssessRealModelGates(cfg config.Config, getenv func(string) string) []GateResult {
+	return AssessRealModelGatesWithEvidence(cfg, getenv, nil)
+}
+
+func AssessRealModelGatesWithEvidence(cfg config.Config, getenv func(string) string, embeddingEvidence *EmbeddingGateEvidence) []GateResult {
 	if getenv == nil {
 		getenv = os.Getenv
 	}
 	embedding := GateResult{Name: "embedding", Provider: cfg.Embedding.Provider, Model: cfg.Embedding.Model, Dimension: cfg.Embedding.Dimension}
 	if reason := validateEmbedding(cfg.Embedding, getenv); reason != "" {
 		embedding.State, embedding.Reason = GateBlocked, reason
+	} else if reason := validateEmbeddingEvidence(cfg, embeddingEvidence); reason != "" {
+		embedding.State, embedding.Reason = GateBlocked, reason
 	} else {
-		embedding.State, embedding.Reason = GateBlocked, "provider configured but real controlled evaluation has not been executed"
+		embedding.State = GatePass
+		embedding.Reason = "real provider, index rebuild, and controlled retrieval evaluation passed"
 	}
 	reranker := GateResult{Name: "external_reranker", Provider: cfg.Rerank.Provider, Model: cfg.Rerank.Model}
 	if reason := validateReranker(cfg.Rerank, getenv); reason != "" {
