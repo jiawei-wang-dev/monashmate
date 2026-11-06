@@ -286,6 +286,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	var campusDocumentService *campusadmin.Service
 	var campusLearningService *learning.Service
 	var campusReviewService *learning.ReviewService
+	var campusHITLService *learning.HITLService
 	// MySQL is optional for the demo path: unavailable stores preserve public API
 	// behavior while surfacing degraded feedback/eval/memory capability.
 	if cfg.MySQL.Enabled {
@@ -294,6 +295,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 			MaxOpenConns:    cfg.MySQL.MaxOpenConns,
 			MaxIdleConns:    cfg.MySQL.MaxIdleConns,
 			ConnMaxLifetime: cfg.MySQL.ConnMaxLifetime.Value(),
+			ConnMaxIdleTime: cfg.MySQL.ConnMaxIdleTime.Value(),
 			RequestTimeout:  cfg.MySQL.RequestTimeout.Value(),
 		})
 		if err != nil {
@@ -331,6 +333,10 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 			return nil, learningStoreErr
 		}
 		campusReviewService, learningStoreErr = learning.NewReviewService(campusLearningStore)
+		if learningStoreErr != nil {
+			return nil, learningStoreErr
+		}
+		campusHITLService, learningStoreErr = learning.NewHITLService(campusLearningStore)
 		if learningStoreErr != nil {
 			return nil, learningStoreErr
 		}
@@ -584,19 +590,21 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		logger,
 		cfg.Telemetry.ServiceName,
 		httptransport.RouterDependencies{
-			Chat:                  chatService,
-			MultiAgent:            multiAgentService,
-			Knowledge:             knowledgeService,
-			Feedback:              feedbackService,
-			Eval:                  evalService,
-			Metrics:               metricsHandler,
-			CampusAuth:            campusAuthService,
-			Departments:           campusFactService,
-			CampusDocuments:       campusDocumentService,
-			CampusFeedback:        campusLearningService,
-			CampusFeedbackCutover: false,
-			CampusReview:          campusReviewService,
-			CampusReadiness:       campusReadiness,
+			Chat:                   chatService,
+			MultiAgent:             multiAgentService,
+			Knowledge:              knowledgeService,
+			Feedback:               feedbackService,
+			Eval:                   evalService,
+			Metrics:                metricsHandler,
+			CampusAuth:             campusAuthService,
+			Departments:            campusFactService,
+			CampusDocuments:        campusDocumentService,
+			CampusMaxDocumentBytes: cfg.CampusIngestion.MaxDocumentBytes,
+			CampusFeedback:         campusLearningService,
+			CampusFeedbackCutover:  false,
+			CampusReview:           campusReviewService,
+			CampusHITL:             campusHITLService,
+			CampusReadiness:        campusReadiness,
 		},
 	)
 
@@ -608,6 +616,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 			ReadTimeout:       cfg.Server.ReadTimeout.Value(),
 			WriteTimeout:      cfg.Server.WriteTimeout.Value(),
 			IdleTimeout:       cfg.Server.IdleTimeout.Value(),
+			MaxHeaderBytes:    cfg.Server.MaxHeaderBytes,
 		},
 		logger:              logger,
 		redisClient:         redisClient,

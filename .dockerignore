@@ -4,3 +4,7 @@
 configs/config.local.json
 tmp
 vendor
+docs
+testdata
+**/*_test.go
+**/.DS_Store

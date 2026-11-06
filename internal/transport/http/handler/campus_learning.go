@@ -26,6 +26,11 @@ func (h *CampusFeedback) Create(c *gin.Context) {
 	if !ok {
 		return
 	}
+	if h.executor == nil {
+		compat.Error(c, http.StatusServiceUnavailable, "campus feedback unavailable")
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
 	var request compat.CampusFeedbackRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		compat.Error(c, http.StatusBadRequest, "invalid request")
@@ -93,6 +98,71 @@ func (h *CampusReview) Reject(c *gin.Context) {
 	compat.Success(c, http.StatusOK, gin.H{"candidate_id": c.Param("id"), "status": learning.CandidateRejected})
 }
 
+type CampusHITLExecutor interface {
+	List(context.Context, auth.Principal, learning.HITLStatus, int) ([]learning.HITLCase, error)
+	Get(context.Context, auth.Principal, string) (learning.HITLCase, error)
+	Review(context.Context, auth.Principal, string, learning.HITLStatus) error
+	Resolve(context.Context, auth.Principal, string) error
+}
+
+type CampusHITL struct{ executor CampusHITLExecutor }
+
+func NewCampusHITL(executor CampusHITLExecutor) *CampusHITL { return &CampusHITL{executor: executor} }
+
+func (h *CampusHITL) List(c *gin.Context) {
+	principal, ok := campusPrincipal(c)
+	if !ok {
+		return
+	}
+	values, err := h.executor.List(c.Request.Context(), principal, learning.HITLStatus(c.Query("status")), 100)
+	if err != nil {
+		campusLearningError(c, err)
+		return
+	}
+	compat.Success(c, http.StatusOK, values)
+}
+func (h *CampusHITL) Get(c *gin.Context) {
+	principal, ok := campusPrincipal(c)
+	if !ok {
+		return
+	}
+	value, err := h.executor.Get(c.Request.Context(), principal, c.Param("id"))
+	if err != nil {
+		campusLearningError(c, err)
+		return
+	}
+	compat.Success(c, http.StatusOK, value)
+}
+func (h *CampusHITL) Review(c *gin.Context) {
+	principal, ok := campusPrincipal(c)
+	if !ok {
+		return
+	}
+	var request struct {
+		Status learning.HITLStatus `json:"status" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&request); err != nil {
+		compat.Error(c, http.StatusBadRequest, "invalid request")
+		return
+	}
+	if err := h.executor.Review(c.Request.Context(), principal, c.Param("id"), request.Status); err != nil {
+		campusLearningError(c, err)
+		return
+	}
+	compat.Success(c, http.StatusOK, gin.H{"case_id": c.Param("id"), "status": request.Status})
+}
+func (h *CampusHITL) Resolve(c *gin.Context) {
+	principal, ok := campusPrincipal(c)
+	if !ok {
+		return
+	}
+	if err := h.executor.Resolve(c.Request.Context(), principal, c.Param("id")); err != nil {
+		campusLearningError(c, err)
+		return
+	}
+	compat.Success(c, http.StatusOK, gin.H{"case_id": c.Param("id"), "status": learning.HITLResolved})
+}
+
 type CampusReadinessExecutor interface {
 	Check(context.Context) readiness.Report
 }
@@ -123,6 +193,8 @@ func campusLearningError(c *gin.Context, err error) {
 	case errors.Is(err, learning.ErrNotFound):
 		compat.Error(c, http.StatusNotFound, "not found")
 	case errors.Is(err, learning.ErrReviewConflict):
+		compat.Error(c, http.StatusConflict, "conflict")
+	case errors.Is(err, learning.ErrHITLConflict):
 		compat.Error(c, http.StatusConflict, "conflict")
 	default:
 		compat.Error(c, http.StatusInternalServerError, "internal error")

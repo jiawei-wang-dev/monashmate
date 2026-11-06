@@ -15,19 +15,21 @@ import (
 )
 
 type RouterDependencies struct {
-	Chat                  handler.ChatExecutor
-	MultiAgent            handler.MultiAgentExecutor
-	Knowledge             handler.KnowledgeExecutor
-	Feedback              handler.FeedbackExecutor
-	Eval                  handler.EvalExecutor
-	Metrics               http.Handler
-	CampusAuth            *campusauth.Service
-	Departments           handler.DepartmentExecutor
-	CampusDocuments       handler.CampusDocumentExecutor
-	CampusFeedback        handler.CampusFeedbackExecutor
-	CampusFeedbackCutover bool
-	CampusReview          handler.CampusReviewExecutor
-	CampusReadiness       handler.CampusReadinessExecutor
+	Chat                   handler.ChatExecutor
+	MultiAgent             handler.MultiAgentExecutor
+	Knowledge              handler.KnowledgeExecutor
+	Feedback               handler.FeedbackExecutor
+	Eval                   handler.EvalExecutor
+	Metrics                http.Handler
+	CampusAuth             *campusauth.Service
+	Departments            handler.DepartmentExecutor
+	CampusDocuments        handler.CampusDocumentExecutor
+	CampusMaxDocumentBytes int64
+	CampusFeedback         handler.CampusFeedbackExecutor
+	CampusFeedbackCutover  bool
+	CampusReview           handler.CampusReviewExecutor
+	CampusHITL             handler.CampusHITLExecutor
+	CampusReadiness        handler.CampusReadinessExecutor
 }
 
 func NewRouter(logger *slog.Logger, serviceName string, dependencies RouterDependencies) *gin.Engine {
@@ -59,7 +61,7 @@ func NewRouter(logger *slog.Logger, serviceName string, dependencies RouterDepen
 		middleware.RequireRoles(campusauth.RoleSystemAdmin),
 		campusHandler.CreateDepartment,
 	)
-	documentHandler := handler.NewCampusDocument(dependencies.CampusDocuments)
+	documentHandler := handler.NewCampusDocument(dependencies.CampusDocuments, dependencies.CampusMaxDocumentBytes)
 	documents := api.Group("/documents", campusAuthentication,
 		middleware.RequireRoles(campusauth.RoleDepartmentAdmin, campusauth.RoleSystemAdmin))
 	documents.GET("", documentHandler.List)
@@ -97,6 +99,15 @@ func NewRouter(logger *slog.Logger, serviceName string, dependencies RouterDepen
 		adminReview.GET("", review.List)
 		adminReview.POST("/:id/approve", review.Approve)
 		adminReview.POST("/:id/reject", review.Reject)
+	}
+	if dependencies.CampusHITL != nil {
+		hitl := handler.NewCampusHITL(dependencies.CampusHITL)
+		adminHITL := api.Group("/admin/hitl", campusAuthentication,
+			middleware.RequireRoles(campusauth.RoleSystemAdmin))
+		adminHITL.GET("", hitl.List)
+		adminHITL.GET("/:id", hitl.Get)
+		adminHITL.POST("/:id/review", hitl.Review)
+		adminHITL.POST("/:id/resolve", hitl.Resolve)
 	}
 
 	evalHandler := handler.NewEval(dependencies.Eval)

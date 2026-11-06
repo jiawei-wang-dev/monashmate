@@ -35,10 +35,10 @@ services:
   mysql:
     image: mysql:8.4.10
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: watchops_lite
-      MYSQL_USER: watchops
-      MYSQL_PASSWORD: watchops
+      MYSQL_ROOT_PASSWORD: ${WATCHOPS_MYSQL_ROOT_PASSWORD:?set WATCHOPS_MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${WATCHOPS_MYSQL_DATABASE:-watchops_lite}
+      MYSQL_USER: ${WATCHOPS_MYSQL_USER:-watchops}
+      MYSQL_PASSWORD: ${WATCHOPS_MYSQL_PASSWORD:?set WATCHOPS_MYSQL_PASSWORD}
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
@@ -52,6 +52,83 @@ services:
       timeout: 5s
       retries: 30
     restart: unless-stopped
+
+  api:
+    profiles: ["campus"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      WATCHOPS_SERVER_ADDRESS: :8080
+      WATCHOPS_MYSQL_ENABLED: "true"
+      WATCHOPS_MYSQL_DSN: ${WATCHOPS_MYSQL_USER:-watchops}:${WATCHOPS_MYSQL_PASSWORD:?set WATCHOPS_MYSQL_PASSWORD}@tcp(mysql:3306)/${WATCHOPS_MYSQL_DATABASE:-watchops_lite}?parseTime=true
+      WATCHOPS_REDIS_ADDRESS: redis:6379
+      WATCHOPS_REDIS_PASSWORD: ${WATCHOPS_REDIS_PASSWORD:-}
+      WATCHOPS_ELASTICSEARCH_ENABLED: "true"
+      WATCHOPS_ELASTICSEARCH_ADDRESSES: http://elasticsearch:9200
+      WATCHOPS_AUTH_ENABLED: "true"
+      WATCHOPS_AUTH_HMAC_SECRET: ${WATCHOPS_AUTH_HMAC_SECRET:?set WATCHOPS_AUTH_HMAC_SECRET}
+      WATCHOPS_CAMPUS_RELEASE_MODE: legacy
+      WATCHOPS_CAMPUS_KILL_SWITCH: "true"
+      WATCHOPS_CAMPUS_PARSER_PYTHON: python3
+      WATCHOPS_CAMPUS_PARSER_WORKER_PATH: workers/parser-python/worker.py
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  index-worker:
+    profiles: ["campus-worker"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    entrypoint: ["/usr/local/bin/index-worker"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      WATCHOPS_MYSQL_ENABLED: "true"
+      WATCHOPS_MYSQL_DSN: ${WATCHOPS_MYSQL_USER:-watchops}:${WATCHOPS_MYSQL_PASSWORD:?set WATCHOPS_MYSQL_PASSWORD}@tcp(mysql:3306)/${WATCHOPS_MYSQL_DATABASE:-watchops_lite}?parseTime=true
+      WATCHOPS_REDIS_ADDRESS: redis:6379
+      WATCHOPS_REDIS_PASSWORD: ${WATCHOPS_REDIS_PASSWORD:-}
+      WATCHOPS_ELASTICSEARCH_ENABLED: "true"
+      WATCHOPS_ELASTICSEARCH_ADDRESSES: http://elasticsearch:9200
+      WATCHOPS_EMBEDDING_ENABLED: "true"
+      WATCHOPS_EMBEDDING_BASE_URL: ${WATCHOPS_EMBEDDING_BASE_URL:-https://api.siliconflow.cn/v1}
+      WATCHOPS_EMBEDDING_MODEL: ${WATCHOPS_EMBEDDING_MODEL:-BAAI/bge-m3}
+      WATCHOPS_EMBEDDING_API_KEY_ENV: SILICONFLOW_API_KEY
+      SILICONFLOW_API_KEY: ${SILICONFLOW_API_KEY:?set SILICONFLOW_API_KEY}
+    restart: unless-stopped
+
+  retention:
+    profiles: ["campus-jobs"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    entrypoint: ["/usr/local/bin/campus-retention"]
+    command: ["-dry-run=false", "-batch-size=100"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      WATCHOPS_MYSQL_ENABLED: "true"
+      WATCHOPS_MYSQL_DSN: ${WATCHOPS_MYSQL_USER:-watchops}:${WATCHOPS_MYSQL_PASSWORD:?set WATCHOPS_MYSQL_PASSWORD}@tcp(mysql:3306)/${WATCHOPS_MYSQL_DATABASE:-watchops_lite}?parseTime=true
+    restart: "no"
 
   jaeger:
     image: jaegertracing/all-in-one:1.76.0

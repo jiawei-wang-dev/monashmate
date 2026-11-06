@@ -24,17 +24,25 @@ func TestListReturnsOrderedCampusMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
-	if len(migrations) != 6 {
-		t.Fatalf("migration count = %d, want 6", len(migrations))
+	if len(migrations) != 7 {
+		t.Fatalf("migration count = %d, want 7", len(migrations))
 	}
 	if migrations[0].Version != "0001_campus_fact_plane.up.sql" ||
 		migrations[1].Version != "0002_seed_campus_departments.up.sql" ||
 		migrations[2].Version != "0003_campus_auth.up.sql" ||
 		migrations[3].Version != "0004_campus_memory.up.sql" ||
 		migrations[4].Version != "0005_campus_learning.up.sql" ||
-		migrations[5].Version != "0006_campus_release_readiness.up.sql" {
-		t.Fatalf("migration order = %q, %q, %q, %q, %q, %q", migrations[0].Version, migrations[1].Version,
-			migrations[2].Version, migrations[3].Version, migrations[4].Version, migrations[5].Version)
+		migrations[5].Version != "0006_campus_release_readiness.up.sql" ||
+		migrations[6].Version != "0007_campus_hardening.up.sql" {
+		t.Fatalf("migration order = %q, %q, %q, %q, %q, %q, %q", migrations[0].Version, migrations[1].Version,
+			migrations[2].Version, migrations[3].Version, migrations[4].Version, migrations[5].Version, migrations[6].Version)
+	}
+	hardeningSchema := strings.Join(migrations[6].Statements, "\n")
+	for _, invariant := range []string{"CREATE TABLE IF NOT EXISTS campus_hitl_cases", "uk_campus_hitl_trace",
+		"fk_campus_hitl_trace", "fk_campus_hitl_owner", "fk_campus_hitl_reviewer", "chk_campus_hitl_status"} {
+		if !strings.Contains(hardeningSchema, invariant) {
+			t.Errorf("hardening migration is missing invariant %s", invariant)
+		}
 	}
 	releaseSchema := strings.Join(migrations[5].Statements, "\n")
 	for _, invariant := range []string{"CREATE TABLE IF NOT EXISTS campus_release_candidates",
@@ -175,7 +183,7 @@ func TestApplyFromCleanDatabaseAndRepeat(t *testing.T) {
 		WHERE table_schema = DATABASE() AND table_name = 'phase1_legacy_sentinel'`).Scan(&sentinelCount); err != nil {
 		t.Fatalf("count legacy sentinel: %v", err)
 	}
-	if migrationCount != 6 || departmentCount != len(fact.FrozenDepartments()) || sentinelCount != 1 {
+	if migrationCount != 7 || departmentCount != len(fact.FrozenDepartments()) || sentinelCount != 1 {
 		t.Fatalf("migrations=%d departments=%d sentinel=%d", migrationCount, departmentCount, sentinelCount)
 	}
 	testCampusForeignKeys(t, ctx, db)
@@ -498,6 +506,7 @@ func integrationPendingInput(documentID, versionID, label, supersedes string, in
 func resetCampusSchema(t *testing.T, ctx context.Context, db *sql.DB) {
 	t.Helper()
 	statements := []string{
+		"DROP TABLE IF EXISTS campus_hitl_cases",
 		"DROP TABLE IF EXISTS campus_release_candidates",
 		"DROP TABLE IF EXISTS campus_regression_results",
 		"DROP TABLE IF EXISTS campus_regression_runs",

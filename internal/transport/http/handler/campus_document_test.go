@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -21,6 +22,40 @@ type documentExecutorStub struct{ value fact.DocumentSummary }
 
 func (s documentExecutorStub) ListDocuments(context.Context, auth.Principal, fact.DepartmentID, fact.VersionStatus) ([]fact.DocumentSummary, error) {
 	return []fact.DocumentSummary{s.value}, nil
+}
+
+func TestCampusDocumentUploadRejectsOversizedMultipartBeforeExecutor(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	handler := NewCampusDocument(documentExecutorStub{}, 8)
+	router := gin.New()
+	router.POST("/api/v1/documents/upload", func(c *gin.Context) {
+		principal := auth.Principal{UserID: "admin", Role: auth.RoleSystemAdmin, IsSystemAdmin: true,
+			DepartmentScope: auth.NewDepartmentScope(true, nil)}
+		c.Request = c.Request.WithContext(auth.ContextWithPrincipal(c.Request.Context(), principal))
+		handler.Upload(c)
+	})
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	if err := writer.WriteField("dept_id", string(fact.DepartmentJWC)); err != nil {
+		t.Fatal(err)
+	}
+	file, err := writer.CreateFormFile("file", "../../policy.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.Write([]byte("more than eight bytes")); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/documents/upload", &body)
+	request.Header.Set("Content-Type", writer.FormDataContentType())
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
 }
 func (s documentExecutorStub) GetDocument(context.Context, auth.Principal, string) (fact.DocumentSummary, error) {
 	return s.value, nil

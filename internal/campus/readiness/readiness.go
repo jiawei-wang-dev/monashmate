@@ -33,9 +33,13 @@ type GateResult struct {
 }
 
 type Report struct {
-	Ready  bool          `json:"ready"`
-	Checks []CheckResult `json:"checks"`
-	Gates  []GateResult  `json:"real_model_gates"`
+	Ready       bool          `json:"ready"`
+	LegacyReady bool          `json:"legacy_ready"`
+	CampusReady bool          `json:"campus_ready"`
+	ServingMode string        `json:"serving_mode"`
+	KillSwitch  bool          `json:"kill_switch"`
+	Checks      []CheckResult `json:"checks"`
+	Gates       []GateResult  `json:"real_model_gates"`
 }
 
 type CheckResult struct {
@@ -90,7 +94,19 @@ func (v *Validator) Check(ctx context.Context) Report {
 	for _, item := range checks {
 		ready = ready && item.Ready
 	}
-	return Report{Ready: ready, Checks: checks, Gates: AssessRealModelGates(v.config, v.getenv)}
+	legacyReady := checkReady(checks, "redis") && checkReady(checks, "redis_ping")
+	return Report{Ready: ready, CampusReady: ready, LegacyReady: legacyReady,
+		ServingMode: strings.ToLower(strings.TrimSpace(v.config.CampusRelease.Mode)),
+		KillSwitch:  v.config.CampusRelease.KillSwitch, Checks: checks, Gates: AssessRealModelGates(v.config, v.getenv)}
+}
+
+func checkReady(checks []CheckResult, name string) bool {
+	for _, check := range checks {
+		if check.Name == name {
+			return check.Ready
+		}
+	}
+	return false
 }
 
 func (v *Validator) staticChecks() []CheckResult {

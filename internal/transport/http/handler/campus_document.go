@@ -23,10 +23,19 @@ type CampusDocumentExecutor interface {
 	UpdateStatus(context.Context, auth.Principal, string, fact.VersionStatus) error
 }
 
-type CampusDocument struct{ executor CampusDocumentExecutor }
+const defaultCampusDocumentBytes = int64(20 << 20)
 
-func NewCampusDocument(executor CampusDocumentExecutor) *CampusDocument {
-	return &CampusDocument{executor: executor}
+type CampusDocument struct {
+	executor         CampusDocumentExecutor
+	maxDocumentBytes int64
+}
+
+func NewCampusDocument(executor CampusDocumentExecutor, maximum ...int64) *CampusDocument {
+	limit := defaultCampusDocumentBytes
+	if len(maximum) > 0 && maximum[0] > 0 {
+		limit = maximum[0]
+	}
+	return &CampusDocument{executor: executor, maxDocumentBytes: limit}
 }
 
 type documentResponse struct {
@@ -92,9 +101,21 @@ func (h *CampusDocument) Upload(c *gin.Context) {
 	if !ok {
 		return
 	}
+	// The multipart envelope is bounded before parsing; the ingestion service
+	// independently enforces the actual file-content limit.
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, h.maxDocumentBytes+(1<<20))
 	file, err := c.FormFile("file")
 	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			compat.Error(c, http.StatusRequestEntityTooLarge, "document too large")
+			return
+		}
 		compat.Error(c, http.StatusBadRequest, "invalid request")
+		return
+	}
+	if file.Size > h.maxDocumentBytes {
+		compat.Error(c, http.StatusRequestEntityTooLarge, "document too large")
 		return
 	}
 	stream, err := file.Open()
@@ -196,6 +217,10 @@ func campusPrincipal(c *gin.Context) (auth.Principal, bool) {
 func campusDocumentError(c *gin.Context, err error) {
 	if errors.Is(err, campusadmin.ErrInvalidArgument) || errors.Is(err, ingestion.ErrInvalidArgument) {
 		compat.Error(c, http.StatusBadRequest, "invalid request")
+		return
+	}
+	if errors.Is(err, ingestion.ErrDocumentTooLarge) {
+		compat.Error(c, http.StatusRequestEntityTooLarge, "document too large")
 		return
 	}
 	compat.DomainError(c, err)

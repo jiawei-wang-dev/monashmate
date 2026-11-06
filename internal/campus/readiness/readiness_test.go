@@ -81,3 +81,14 @@ func TestReadinessSeparatesDependencyFailures(t *testing.T) {
 		t.Fatalf("report=%#v", report)
 	}
 }
+
+func TestReadinessDistinguishesLegacyFromCampusCapability(t *testing.T) {
+	cfg := config.Default()
+	validator := New(cfg, graph.DefaultStrategyVersions(),
+		testProbe{name: "redis_ping"}, testProbe{name: "mysql_ping", err: errors.New("unavailable")})
+	validator.getenv = func(string) string { return "" }
+	report := validator.Check(context.Background())
+	if !report.LegacyReady || report.CampusReady || report.Ready || report.ServingMode != "legacy" || !report.KillSwitch {
+		t.Fatalf("report=%#v", report)
+	}
+}

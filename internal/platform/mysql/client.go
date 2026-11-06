@@ -15,6 +15,7 @@ type Config struct {
 	MaxOpenConns    int
 	MaxIdleConns    int
 	ConnMaxLifetime time.Duration
+	ConnMaxIdleTime time.Duration
 	RequestTimeout  time.Duration
 }
 
@@ -34,6 +35,9 @@ func New(config Config) (*Client, error) {
 	}
 	if config.ConnMaxLifetime <= 0 {
 		return nil, errors.New("MySQL connection max lifetime must be positive")
+	}
+	if config.ConnMaxIdleTime <= 0 {
+		return nil, errors.New("MySQL connection max idle time must be positive")
 	}
 	if config.RequestTimeout <= 0 {
 		return nil, errors.New("MySQL request timeout must be positive")
@@ -61,6 +65,7 @@ func New(config Config) (*Client, error) {
 	db.SetMaxOpenConns(config.MaxOpenConns)
 	db.SetMaxIdleConns(config.MaxIdleConns)
 	db.SetConnMaxLifetime(config.ConnMaxLifetime)
+	db.SetConnMaxIdleTime(config.ConnMaxIdleTime)
 	return &Client{db: db}, nil
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -17,6 +18,14 @@ import (
 )
 
 const DefaultTraceRetention = 30 * 24 * time.Hour
+
+const (
+	MaxTraceQueryBytes      = 16 << 10
+	MaxTraceEventPayload    = 256 << 10
+	MaxTraceSnapshotBytes   = 2 << 20
+	MaxFeedbackTextBytes    = 8 << 10
+	MaxCompatibilityIDBytes = 128
+)
 
 type Service struct {
 	store Store
@@ -39,6 +48,9 @@ func (s *Service) Start(ctx context.Context, value graph.BusinessTraceStart) (st
 		strings.TrimSpace(value.SessionID) == "" || strings.TrimSpace(value.UserID) == "" ||
 		strings.TrimSpace(value.Query) == "" || value.AsOf.IsZero() {
 		return "", fmt.Errorf("%w: trace identity, owner, query, and as-of are required", ErrInvalidArgument)
+	}
+	if len(value.Query) > MaxTraceQueryBytes {
+		return "", fmt.Errorf("%w: trace query exceeds size limit", ErrInvalidArgument)
 	}
 	if value.TraceID == "" {
 		id, err := s.newID("ctr_")
@@ -70,6 +82,10 @@ func (s *Service) Append(ctx context.Context, traceID string, event graph.Busine
 	if event.Timestamp.IsZero() {
 		event.Timestamp = s.now()
 	}
+	payload, err := json.Marshal(event.Payload)
+	if err != nil || len(payload) > MaxTraceEventPayload {
+		return fmt.Errorf("%w: trace event payload exceeds size limit", ErrInvalidArgument)
+	}
 	return s.store.AppendTraceEvent(ctx, traceID, event)
 }
 
@@ -79,6 +95,10 @@ func (s *Service) Complete(ctx context.Context, traceID string, value graph.Busi
 	}
 	if value.CompletedAt.IsZero() {
 		value.CompletedAt = s.now()
+	}
+	snapshot, err := json.Marshal(value.Snapshot)
+	if err != nil || len(snapshot) > MaxTraceSnapshotBytes {
+		return fmt.Errorf("%w: trace snapshot exceeds size limit", ErrInvalidArgument)
 	}
 	return s.store.CompleteTrace(ctx, traceID, value)
 }
@@ -115,6 +135,9 @@ func (s *Service) CreateFeedback(ctx context.Context, principal auth.Principal, 
 		return Feedback{}, nil, fmt.Errorf("%w: response does not belong to trace", ErrForbidden)
 	}
 	input.Comment, input.Correction = strings.TrimSpace(input.Comment), strings.TrimSpace(input.Correction)
+	if len(input.Comment) > MaxFeedbackTextBytes || len(input.Correction) > MaxFeedbackTextBytes {
+		return Feedback{}, nil, fmt.Errorf("%w: feedback text exceeds size limit", ErrInvalidArgument)
+	}
 	if !validFeedbackType(input.Type) || !validFeedbackReason(input.Reason) {
 		return Feedback{}, nil, fmt.Errorf("%w: feedback type or reason is invalid", ErrInvalidArgument)
 	}
@@ -167,6 +190,11 @@ func (s *Service) CreateCompatibilityFeedback(ctx context.Context, principal aut
 	if !ok {
 		return "", fmt.Errorf("%w: compatibility trace lookup unavailable", ErrUnavailable)
 	}
+	input.SessionID, input.Query, input.Answer = strings.TrimSpace(input.SessionID), strings.TrimSpace(input.Query), strings.TrimSpace(input.Answer)
+	if input.SessionID == "" || input.Query == "" || len(input.SessionID) > MaxCompatibilityIDBytes ||
+		len(input.Query) > MaxTraceQueryBytes || len(input.Answer) > MaxFeedbackTextBytes {
+		return "", ErrInvalidArgument
+	}
 	signal := strings.ToLower(strings.TrimSpace(input.Signal))
 	kind, reason, correction := FeedbackType(""), ReasonNone, ""
 	switch signal {
@@ -175,11 +203,11 @@ func (s *Service) CreateCompatibilityFeedback(ctx context.Context, principal aut
 	case "down":
 		kind, reason = FeedbackNotHelpful, ReasonOther
 	case "correction":
-		kind, reason, correction = FeedbackNotHelpful, ReasonIncorrect, strings.TrimSpace(input.Answer)
+		kind, reason, correction = FeedbackNotHelpful, ReasonIncorrect, input.Answer
 	default:
 		return "", ErrInvalidArgument
 	}
-	trace, err := store.FindLatestTraceBySession(ctx, principal.UserID, strings.TrimSpace(input.SessionID), strings.TrimSpace(input.Query))
+	trace, err := store.FindLatestTraceBySession(ctx, principal.UserID, input.SessionID, input.Query)
 	if err != nil {
 		return "", err
 	}

@@ -3,6 +3,7 @@ package learning
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,6 +26,27 @@ func TestBusinessTraceRedactionAndOwnership(t *testing.T) {
 	}
 	if _, err := service.GetTrace(context.Background(), testPrincipal("other"), traceID); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("other user error = %v", err)
+	}
+}
+
+func TestBusinessTraceAndFeedbackSizeBoundaries(t *testing.T) {
+	service, store := newTestService(t)
+	now := time.Date(2026, 10, 22, 0, 0, 0, 0, time.UTC)
+	_, err := service.Start(context.Background(), graph.BusinessTraceStart{RequestID: "r", ResponseID: "response-size",
+		SessionID: "s", UserID: "u", Query: strings.Repeat("q", MaxTraceQueryBytes+1), AsOf: now})
+	if !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("oversized query error=%v", err)
+	}
+	traceID := createTestTrace(t, service, store)
+	err = service.Append(context.Background(), traceID, graph.BusinessTraceEvent{Type: graph.EventIntentCompleted,
+		Payload: map[string]string{"value": strings.Repeat("x", MaxTraceEventPayload)}})
+	if !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("oversized event error=%v", err)
+	}
+	input := FeedbackInput{TraceID: traceID, ResponseID: "response-1", Type: FeedbackHelpful,
+		Comment: strings.Repeat("x", MaxFeedbackTextBytes+1)}
+	if _, _, err := service.CreateFeedback(context.Background(), testPrincipal("user-1"), input, AttributionSignals{}); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("oversized feedback error=%v", err)
 	}
 }
 

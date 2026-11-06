@@ -71,7 +71,8 @@ func runWorker(ctx context.Context, cfg config.Config, logger *slog.Logger) erro
 	mysqlClient, err := mysqlplatform.New(mysqlplatform.Config{
 		DSN: cfg.MySQL.DSN, MaxOpenConns: cfg.MySQL.MaxOpenConns,
 		MaxIdleConns: cfg.MySQL.MaxIdleConns, ConnMaxLifetime: cfg.MySQL.ConnMaxLifetime.Value(),
-		RequestTimeout: cfg.MySQL.RequestTimeout.Value(),
+		ConnMaxIdleTime: cfg.MySQL.ConnMaxIdleTime.Value(),
+		RequestTimeout:  cfg.MySQL.RequestTimeout.Value(),
 	})
 	if err != nil {
 		return err

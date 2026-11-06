@@ -22,7 +22,33 @@ var (
 	ErrEvidenceNotInTrace          = errors.New("feedback evidence is not part of the trace")
 	ErrClaimNotInTrace             = errors.New("feedback claim is not part of the trace")
 	ErrHistoricalReplayUnavailable = errors.New("historical replay fact path is unavailable")
+	ErrHITLConflict                = errors.New("campus HITL state conflict")
 )
+
+type HITLStatus string
+
+const (
+	HITLPendingReview HITLStatus = "pending_review"
+	HITLApproved      HITLStatus = "approved"
+	HITLRejected      HITLStatus = "rejected"
+	HITLResolved      HITLStatus = "resolved"
+)
+
+type HITLCase struct {
+	ID                  string                `json:"case_id"`
+	TraceID             string                `json:"trace_id"`
+	SessionID           string                `json:"session_id"`
+	UserID              string                `json:"user_id"`
+	Reason              string                `json:"reason"`
+	DepartmentIDs       []fact.DepartmentID   `json:"department_ids"`
+	EvidenceIDs         []evidence.EvidenceID `json:"evidence_ids"`
+	MissingRequirements []string              `json:"missing_requirements"`
+	ConflictSummary     string                `json:"conflict_summary,omitempty"`
+	Status              HITLStatus            `json:"status"`
+	ReviewerID          string                `json:"reviewer,omitempty"`
+	CreatedAt           time.Time             `json:"created_at"`
+	ReviewedAt          *time.Time            `json:"reviewed_at,omitempty"`
+}
 
 type BusinessTrace struct {
 	Start       graph.BusinessTraceStart    `json:"start"`

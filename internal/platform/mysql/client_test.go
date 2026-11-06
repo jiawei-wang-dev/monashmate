@@ -11,6 +11,7 @@ func TestNewConfiguresDatabasePoolWithoutConnecting(t *testing.T) {
 		MaxOpenConns:    10,
 		MaxIdleConns:    5,
 		ConnMaxLifetime: 30 * time.Minute,
+		ConnMaxIdleTime: 5 * time.Minute,
 		RequestTimeout:  3 * time.Second,
 	})
 	if err != nil {
