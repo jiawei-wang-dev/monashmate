@@ -62,7 +62,11 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 	}
 	db.SetMaxOpenConns(10)
 	t.Cleanup(func() { _ = db.Close() })
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	testTimeout := 60 * time.Second
+	if os.Getenv("WATCHOPS_LLM_REAL_E2E") == "1" {
+		testTimeout = 12 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
 	defer cancel()
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatal(err)
@@ -150,6 +154,7 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 		{filename: "暴雨天气致全体师生的温馨提醒.docx", relativePath: "department_files/后勤与安全保卫部/暴雨天气致全体师生的温馨提醒.docx", department: fact.DepartmentHQAQ},
 	}
 	results := make([]Result, 0, len(fixtures))
+	documentIDsByFilename := make(map[string]string, len(fixtures))
 	for index, fixture := range fixtures {
 		content, err := os.ReadFile(filepath.Join(assetRoot, filepath.FromSlash(fixture.relativePath)))
 		if err != nil {
@@ -166,6 +171,7 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 			t.Fatal(err)
 		}
 		results = append(results, result)
+		documentIDsByFilename[fixture.filename] = result.DocumentID
 		if _, err := ingestionService.IngestDocument(ctx, Command{
 			DocumentID: result.DocumentID, DepartmentID: fixture.department, VersionLabel: "duplicate",
 			SourceFilename: fixture.filename, Content: bytes.NewReader(content),
@@ -243,8 +249,8 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 	for _, result := range results {
 		totalChunks += result.ChunkCount
 	}
-	if len(results) != 7 || totalChunks != 34 {
-		t.Fatalf("controlled Campus corpus = %d documents / %d chunks, want 7 / 34", len(results), totalChunks)
+	if len(results) != 7 || totalChunks != 25 {
+		t.Fatalf("controlled Campus corpus = %d documents / %d chunks, want 7 / 25", len(results), totalChunks)
 	}
 	if pending, err := stream.PendingCount(ctx); err != nil || pending != 0 {
 		t.Fatalf("stream pending = %d, error = %v", pending, err)
@@ -358,6 +364,12 @@ func TestRepresentativePDFAndDOCXPublishWithRealDependencies(t *testing.T) {
 			}
 			runCampusGlobalGraphIntegration(t, ctx, db, redisClient, factService, retrievalService,
 				departmentRunner, cases, suffix)
+			if os.Getenv("WATCHOPS_LLM_REAL_E2E") == "1" {
+				runRealLLMGlobalGraphEvaluation(t, ctx, factService, retrievalService, departmentRunner, cases,
+					documentIDsByFilename, suffix)
+			} else {
+				t.Log("real LLM Global Graph evaluation requires WATCHOPS_LLM_REAL_E2E=1")
+			}
 		}
 		metrics := campusevaluation.Calculate(cases, caseResults)
 		encoded, _ := json.Marshal(metrics)

@@ -11,6 +11,8 @@ import (
 
 	internalmysql "github.com/go-sql-driver/mysql"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/evidence"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
 	graph "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/graph"
 	mysqlmigrations "github.com/jiawei-wang-dev/WatchOps-Lite/migrations/mysql"
 )
@@ -42,6 +44,7 @@ func TestReviewAndRetentionWithRealMySQL(t *testing.T) {
 	service, _ := NewService(store, nil)
 	review, _ := NewReviewService(store)
 	retention, _ := NewRetentionService(store)
+	hitl, _ := NewHITLService(store)
 	suffix := fmt.Sprint(time.Now().UnixNano())
 	userID := "review_admin_" + suffix
 	candidateID := "cand_review_" + suffix
@@ -86,6 +89,22 @@ func TestReviewAndRetentionWithRealMySQL(t *testing.T) {
 	}
 	if err := service.Complete(ctx, traceID, graph.BusinessTraceCompletion{CompletedAt: now.Add(-47 * time.Hour), Status: "completed", Outcome: graph.OutcomeAnswered, Snapshot: graph.BusinessTraceSnapshot{StrategyVersions: graph.DefaultStrategyVersions()}}); err != nil {
 		t.Fatal(err)
+	}
+	hitlCase, err := hitl.CreateFromResult(ctx, admin, graph.CampusFinalResult{TraceID: traceID,
+		SessionID: "session_" + suffix, Outcome: graph.OutcomeHITL, DepartmentIDs: []fact.DepartmentID{fact.DepartmentJWC},
+		HITL: &graph.HITLResult{Reason: "evidence_conflict", RelevantEvidenceIDs: []evidence.EvidenceID{"EV-real"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := hitl.Review(ctx, admin, hitlCase.ID, HITLApproved); err != nil {
+		t.Fatal(err)
+	}
+	if err := hitl.Resolve(ctx, admin, hitlCase.ID); err != nil {
+		t.Fatal(err)
+	}
+	persistedHITL, err := hitl.Get(ctx, admin, hitlCase.ID)
+	if err != nil || persistedHITL.Status != HITLResolved || persistedHITL.TraceID != traceID {
+		t.Fatalf("HITL=%#v err=%v", persistedHITL, err)
 	}
 	if err := store.CreateReplayCase(ctx, ReplayCase{ID: replayID, SuiteName: "retained-approved", SourceTraceID: traceID, Status: ReplayApproved, Policy: ReplayCurrentPolicy, Query: "safe", Principal: admin, AsOf: now, Expectations: ReplayExpectations{}, CreatedAt: now, UpdatedAt: now}); err != nil {
 		t.Fatal(err)
