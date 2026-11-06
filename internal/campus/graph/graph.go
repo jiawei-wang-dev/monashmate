@@ -78,6 +78,7 @@ func NewRuntime(
 	if config.TraceRetention <= 0 {
 		config.TraceRetention = 30 * 24 * time.Hour
 	}
+	config.IntentConfidence = normalizeIntentConfidencePolicy(config.IntentConfidence)
 	if config.StrategyVersions == (StrategyVersions{}) {
 		config.StrategyVersions = DefaultStrategyVersions()
 	}
@@ -151,6 +152,23 @@ func (r *Runtime) Run(ctx context.Context, request Request) (result CampusFinalR
 		span.End()
 	}()
 	result, resultErr = r.runner.Invoke(runContext, request)
+	if resultErr != nil && result.Outcome == "" {
+		errorCode := traceErrorCode(resultErr)
+		metadata := cloneStrings(request.TraceMetadata)
+		metadata["error_code"] = errorCode
+		result = CampusFinalResult{
+			TraceID:    request.BusinessTraceID,
+			ResponseID: request.ResponseID,
+			Outcome:    OutcomeFailed,
+			SessionID:  request.SessionID,
+			Trace: GlobalTraceData{
+				FinalOutcome: OutcomeFailed,
+				Metadata:     metadata,
+				Events: []TraceEvent{{Node: "runtime", Outcome: "error", Duration: r.now().Sub(started),
+					Attributes: map[string]string{"error_code": errorCode}}},
+			},
+		}
+	}
 	if resultErr != nil && request.BusinessTraceID != "" && r.config.BusinessTrace != nil {
 		completionContext, completionCancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer completionCancel()
@@ -314,7 +332,9 @@ func (r *Runtime) intentNode(ctx context.Context, request Request) (nodeSignal, 
 	if err != nil || !validIntentType(proposal.Type) {
 		proposal = IntentProposal{Type: IntentFallback, Confidence: 0, ReasonCode: "invalid_intent_model_output"}
 	}
-	intent := mergeIntent(proposal, request.StructuredInput, focus, focusAvailable)
+	proposal = recoverInvalidIntentWithExplicitRoute(request.RawQuery, request.StructuredInput, proposal)
+	proposal = enrichIntentProposal(request.RawQuery, proposal)
+	intent := mergeIntent(proposal, request.StructuredInput, focus, focusAvailable, r.config.IntentConfidence)
 	clarification := buildClarification(intent)
 	if clarification != nil {
 		intent.Decision = DecisionClarify

@@ -75,6 +75,7 @@ type ServerConfig struct {
 	WriteTimeout      Duration `json:"write_timeout"`
 	IdleTimeout       Duration `json:"idle_timeout"`
 	ShutdownTimeout   Duration `json:"shutdown_timeout"`
+	MaxHeaderBytes    int      `json:"max_header_bytes"`
 }
 
 type LogConfig struct {
@@ -181,6 +182,7 @@ type MySQLConfig struct {
 	MaxOpenConns    int      `json:"max_open_conns"`
 	MaxIdleConns    int      `json:"max_idle_conns"`
 	ConnMaxLifetime Duration `json:"conn_max_lifetime"`
+	ConnMaxIdleTime Duration `json:"conn_max_idle_time"`
 	RequestTimeout  Duration `json:"request_timeout"`
 }
 
@@ -282,13 +284,15 @@ type IntentConfig struct {
 }
 
 type LLMConfig struct {
-	Enabled        bool     `json:"enabled"`
-	Provider       string   `json:"provider"`
-	BaseURL        string   `json:"base_url"`
-	APIKeyEnv      string   `json:"api_key_env"`
-	Model          string   `json:"model"`
-	Temperature    float64  `json:"temperature"`
-	RequestTimeout Duration `json:"request_timeout"`
+	Enabled         bool     `json:"enabled"`
+	Provider        string   `json:"provider"`
+	BaseURL         string   `json:"base_url"`
+	APIKeyEnv       string   `json:"api_key_env"`
+	Model           string   `json:"model"`
+	Temperature     float64  `json:"temperature"`
+	MaxTokens       int      `json:"max_tokens"`
+	RequestTimeout  Duration `json:"request_timeout"`
+	DisableThinking bool     `json:"disable_thinking"`
 }
 
 type TelemetryConfig struct {
@@ -314,6 +318,7 @@ func Default() Config {
 			WriteTimeout:      Duration(90 * time.Second),
 			IdleTimeout:       Duration(60 * time.Second),
 			ShutdownTimeout:   Duration(10 * time.Second),
+			MaxHeaderBytes:    1 << 20,
 		},
 		Log: LogConfig{
 			Level: "info",
@@ -363,7 +368,7 @@ func Default() Config {
 		Rerank: RerankConfig{
 			Enabled:    true,
 			Provider:   "rule",
-			APIKeyEnv:  "WATCHOPS_RERANK_API_KEY",
+			APIKeyEnv:  "SILICONFLOW_API_KEY",
 			Timeout:    Duration(5 * time.Second),
 			CandidateK: 20,
 			TopK:       5,
@@ -406,6 +411,7 @@ func Default() Config {
 			MaxOpenConns:    10,
 			MaxIdleConns:    5,
 			ConnMaxLifetime: Duration(30 * time.Minute),
+			ConnMaxIdleTime: Duration(5 * time.Minute),
 			RequestTimeout:  Duration(3 * time.Second),
 		},
 		CampusPublishing: CampusPublishingConfig{
@@ -479,11 +485,15 @@ func Default() Config {
 			EmitStreamEvents:  true,
 		},
 		LLM: LLMConfig{
-			Enabled:        false,
-			Provider:       "openai_compatible",
-			APIKeyEnv:      "WATCHOPS_LLM_API_KEY",
-			Temperature:    0.2,
-			RequestTimeout: Duration(30 * time.Second),
+			Enabled:         false,
+			Provider:        "openai_compatible",
+			BaseURL:         "https://api.siliconflow.cn/v1",
+			APIKeyEnv:       "SILICONFLOW_API_KEY",
+			Model:           "Qwen/Qwen3.8-27B",
+			Temperature:     0.2,
+			MaxTokens:       1024,
+			RequestTimeout:  Duration(60 * time.Second),
+			DisableThinking: true,
 		},
 		Telemetry: TelemetryConfig{
 			Enabled:       false,
@@ -614,6 +624,7 @@ func applyEnvironment(cfg *Config) error {
 		{"MCP_TIMEOUT", &cfg.MCP.Timeout},
 		{"TRACES_REQUEST_TIMEOUT", &cfg.Traces.RequestTimeout},
 		{"MYSQL_CONN_MAX_LIFETIME", &cfg.MySQL.ConnMaxLifetime},
+		{"MYSQL_CONN_MAX_IDLE_TIME", &cfg.MySQL.ConnMaxIdleTime},
 		{"MYSQL_REQUEST_TIMEOUT", &cfg.MySQL.RequestTimeout},
 		{"CAMPUS_RELAY_POLL_INTERVAL", &cfg.CampusPublishing.RelayPollInterval},
 		{"CAMPUS_WORKER_BLOCK_TIMEOUT", &cfg.CampusPublishing.WorkerBlockTimeout},
@@ -664,6 +675,7 @@ func applyEnvironment(cfg *Config) error {
 		{"TRACES_DEFAULT_LIMIT", &cfg.Traces.DefaultLimit},
 		{"MYSQL_MAX_OPEN_CONNS", &cfg.MySQL.MaxOpenConns},
 		{"MYSQL_MAX_IDLE_CONNS", &cfg.MySQL.MaxIdleConns},
+		{"SERVER_MAX_HEADER_BYTES", &cfg.Server.MaxHeaderBytes},
 		{"CAMPUS_RELAY_BATCH_SIZE", &cfg.CampusPublishing.RelayBatchSize},
 		{"CAMPUS_WORKER_BATCH_SIZE", &cfg.CampusPublishing.WorkerBatchSize},
 		{"CAMPUS_BULK_SIZE", &cfg.CampusPublishing.BulkSize},
@@ -688,6 +700,7 @@ func applyEnvironment(cfg *Config) error {
 		{"AGENT_MAX_ITERATIONS", &cfg.Agent.MaxIterations},
 		{"AGENT_MAX_TOOL_CALLS", &cfg.Agent.MaxToolCalls},
 		{"AGENT_MAX_CONSECUTIVE_TOOL_FAILURES", &cfg.Agent.MaxConsecutiveToolFailures},
+		{"LLM_MAX_TOKENS", &cfg.LLM.MaxTokens},
 	}
 	for _, item := range integerValues {
 		if err := setInteger(item.name, item.target); err != nil {
@@ -834,6 +847,13 @@ func applyEnvironment(cfg *Config) error {
 			return fmt.Errorf("%sLLM_ENABLED must be a boolean: %w", envPrefix, err)
 		}
 		cfg.LLM.Enabled = parsed
+	}
+	if value, ok := lookup("LLM_DISABLE_THINKING"); ok {
+		parsed, err := strconv.ParseBool(value)
+		if err != nil {
+			return fmt.Errorf("%sLLM_DISABLE_THINKING must be a boolean: %w", envPrefix, err)
+		}
+		cfg.LLM.DisableThinking = parsed
 	}
 	if value, ok := lookup("INTENT_ENABLED"); ok {
 		parsed, err := strconv.ParseBool(value)
@@ -1015,6 +1035,20 @@ func (cfg Config) Validate() error {
 	if !strings.EqualFold(strings.TrimSpace(cfg.CampusRelease.Mode), "gray") && cfg.CampusRelease.GrayPercent != 0 {
 		return errors.New("campus_release.gray_percent is only valid in gray mode")
 	}
+	releaseMode := strings.ToLower(strings.TrimSpace(cfg.CampusRelease.Mode))
+	if !cfg.CampusRelease.KillSwitch && (releaseMode == "gray" || releaseMode == "campus") {
+		if !cfg.MySQL.Enabled || !cfg.Elasticsearch.Enabled || !cfg.Auth.Enabled || !cfg.Embedding.Enabled || !cfg.LLM.Enabled {
+			return errors.New("campus_release gray/campus mode requires MySQL, Elasticsearch, auth, embedding, and LLM")
+		}
+		for name, envName := range map[string]string{"embedding": cfg.Embedding.APIKeyEnv, "llm": cfg.LLM.APIKeyEnv} {
+			if strings.TrimSpace(envName) == "" || strings.TrimSpace(os.Getenv(envName)) == "" {
+				return fmt.Errorf("campus_release gray/campus mode requires %s credentials", name)
+			}
+		}
+		if cfg.Rerank.Enabled && (strings.TrimSpace(cfg.Rerank.APIKeyEnv) == "" || strings.TrimSpace(os.Getenv(cfg.Rerank.APIKeyEnv)) == "") {
+			return errors.New("campus_release gray/campus mode requires reranker credentials when enabled")
+		}
+	}
 
 	durations := []struct {
 		name  string
@@ -1030,6 +1064,9 @@ func (cfg Config) Validate() error {
 		if item.value <= 0 {
 			return fmt.Errorf("%s must be greater than zero", item.name)
 		}
+	}
+	if cfg.Server.MaxHeaderBytes < 8<<10 || cfg.Server.MaxHeaderBytes > 8<<20 {
+		return errors.New("server.max_header_bytes must be between 8192 and 8388608")
 	}
 
 	if strings.TrimSpace(cfg.Redis.Address) == "" {
@@ -1228,6 +1265,9 @@ func (cfg Config) Validate() error {
 	if cfg.MySQL.ConnMaxLifetime <= 0 {
 		return errors.New("mysql.conn_max_lifetime must be greater than zero")
 	}
+	if cfg.MySQL.ConnMaxIdleTime <= 0 {
+		return errors.New("mysql.conn_max_idle_time must be greater than zero")
+	}
 	if cfg.MySQL.RequestTimeout <= 0 {
 		return errors.New("mysql.request_timeout must be greater than zero")
 	}
@@ -1408,8 +1448,14 @@ func (cfg Config) Validate() error {
 	if strings.TrimSpace(cfg.LLM.APIKeyEnv) == "" {
 		return errors.New("llm.api_key_env is required")
 	}
+	if cfg.LLM.Enabled && (strings.TrimSpace(cfg.LLM.BaseURL) == "" || strings.TrimSpace(cfg.LLM.Model) == "") {
+		return errors.New("llm.base_url and llm.model are required when LLM is enabled")
+	}
 	if cfg.LLM.Temperature < 0 || cfg.LLM.Temperature > 2 {
 		return errors.New("llm.temperature must be between 0 and 2")
+	}
+	if cfg.LLM.MaxTokens <= 0 {
+		return errors.New("llm.max_tokens must be greater than zero")
 	}
 	if cfg.LLM.RequestTimeout <= 0 {
 		return errors.New("llm.request_timeout must be greater than zero")

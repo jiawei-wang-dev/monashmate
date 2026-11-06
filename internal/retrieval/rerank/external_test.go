@@ -185,6 +185,38 @@ func TestExternalRerankerHandlesConnectionAndTimeout(t *testing.T) {
 	}
 }
 
+func TestExternalRerankerHonorsContextCancellation(t *testing.T) {
+	ranker := newTestExternal(t, roundTripperFunc(func(request *http.Request) (*http.Response, error) {
+		<-request.Context().Done()
+		return nil, request.Context().Err()
+	}))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := ranker.Rerank(ctx, "query", []Candidate{{ID: "one", Content: "document"}}, 1)
+	if !errors.Is(err, context.Canceled) || !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("error = %v, want context.Canceled and ErrUnavailable", err)
+	}
+	if stats := ranker.Snapshot(); stats.Calls != 1 || stats.Failures != 1 {
+		t.Fatalf("stats = %#v", stats)
+	}
+}
+
+func TestExternalRerankerSkipsProviderForEmptyCandidates(t *testing.T) {
+	ranker := newTestExternal(t, roundTripperFunc(func(*http.Request) (*http.Response, error) {
+		t.Fatal("provider request must not be sent for an empty candidate list")
+		return nil, nil
+	}))
+
+	results, err := ranker.Rerank(context.Background(), "query", nil, 1)
+	if err != nil || len(results) != 0 {
+		t.Fatalf("results=%#v error=%v", results, err)
+	}
+	if stats := ranker.Snapshot(); stats.Calls != 0 {
+		t.Fatalf("stats = %#v", stats)
+	}
+}
+
 func newTestExternal(t *testing.T, transport http.RoundTripper) *ExternalReranker {
 	t.Helper()
 	ranker, err := NewExternal(ExternalConfig{BaseURL: "https://api.siliconflow.cn/v1", APIKey: "test-key",

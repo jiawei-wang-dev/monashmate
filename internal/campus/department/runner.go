@@ -324,7 +324,7 @@ func terminalMessage(reason StopReason) *schema.Message {
 }
 
 func parseModelSummary(message *schema.Message, allowlist campusevidence.CitationAllowlist) string {
-	if message == nil {
+	if message == nil || len(message.Content) > 1<<20 {
 		return ""
 	}
 	var output struct {

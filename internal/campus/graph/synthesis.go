@@ -65,7 +65,7 @@ func synthesisEventPayload(draft AnswerDraft, failed bool) SynthesisEventPayload
 func synthesisInput(ctx context.Context) (SynthesisInput, error) {
 	var input SynthesisInput
 	err := compose.ProcessState[*CampusGraphState](ctx, func(_ context.Context, state *CampusGraphState) error {
-		input = SynthesisInput{Context: state.ContextBundle,
+		input = SynthesisInput{Question: state.RawQuery, Intent: state.Intent, Context: state.ContextBundle,
 			Requirements: append([]evidence.CoverageRequirement(nil), state.CoverageRequirements...)}
 		for id := range state.AggregatedEvidence.CitationAllowlist {
 			input.AllowedEvidenceIDs = append(input.AllowedEvidenceIDs, id)

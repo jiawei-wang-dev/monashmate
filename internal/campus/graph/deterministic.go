@@ -18,7 +18,7 @@ func (DeterministicModels) Recognize(_ context.Context, input IntentModelInput) 
 		return IntentProposal{Type: IntentFallback, ReasonCode: "empty_query"}, nil
 	}
 	proposal := IntentProposal{Type: IntentKnowledgeQuery, Slots: explicitKeyValueSlots(query), Confidence: .8,
-		ReasonCode: "deterministic_fallback"}
+		ReasonCode: "deterministic_campus_rule"}
 	if input.PendingQuestion != "" {
 		proposal.Type = IntentClarificationResponse
 	}
@@ -31,11 +31,12 @@ func (DeterministicModels) Recognize(_ context.Context, input IntentModelInput) 
 	if strings.Contains(lower, " and ") || strings.Contains(query, "以及") || strings.Contains(query, "同时") {
 		proposal.Type = IntentMultiDepartmentQuery
 	}
-	return proposal, nil
+	return enrichIntentProposal(query, proposal), nil
 }
 
 func (DeterministicModels) Plan(_ context.Context, input RouteModelInput) (RouteProposal, error) {
 	departments := append([]fact.DepartmentID(nil), input.Structured.RequestedDepartments...)
+	departments = append(departments, input.Intent.Entities.Departments...)
 	query := strings.ToLower(input.Query)
 	rules := []struct {
 		id       fact.DepartmentID

@@ -36,6 +36,21 @@ func TestLoadAppliesFileThenEnvironment(t *testing.T) {
 	}
 }
 
+func TestProductionBoundaryDefaultsAndEnvironmentOverride(t *testing.T) {
+	cfg := Default()
+	if cfg.Server.MaxHeaderBytes != 1<<20 || cfg.MySQL.ConnMaxIdleTime.Value() != 5*time.Minute {
+		t.Fatalf("unexpected hardening defaults: server=%#v mysql=%#v", cfg.Server, cfg.MySQL)
+	}
+	t.Setenv("WATCHOPS_SERVER_MAX_HEADER_BYTES", "524288")
+	t.Setenv("WATCHOPS_MYSQL_CONN_MAX_IDLE_TIME", "2m")
+	if err := applyEnvironment(&cfg); err != nil {
+		t.Fatalf("apply environment: %v", err)
+	}
+	if cfg.Server.MaxHeaderBytes != 524288 || cfg.MySQL.ConnMaxIdleTime.Value() != 2*time.Minute {
+		t.Fatalf("hardening environment overrides not applied: server=%#v mysql=%#v", cfg.Server, cfg.MySQL)
+	}
+}
+
 func TestRuntimeMetricsDefaultsAndEnvironmentOverride(t *testing.T) {
 	cfg := Default()
 	if !cfg.RuntimeMetrics.Enabled {
@@ -111,6 +126,15 @@ func TestCampusReleaseDefaultsAndEnvironmentOverride(t *testing.T) {
 	}
 	if cfg.CampusRelease.Mode != "shadow" || cfg.CampusRelease.GrayPercent != 0 || cfg.CampusRelease.KillSwitch {
 		t.Fatalf("unexpected campus release environment override: %#v", cfg.CampusRelease)
+	}
+}
+
+func TestCampusReleaseFailsClosedWithoutCoreDependencies(t *testing.T) {
+	cfg := Default()
+	cfg.CampusRelease.Mode = "campus"
+	cfg.CampusRelease.KillSwitch = false
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("campus release without core dependencies unexpectedly validated")
 	}
 }
 
@@ -477,6 +501,7 @@ func TestDefaultKnowledgeRetrievalUsesBM25WithoutEmbeddings(t *testing.T) {
 		cfg.Embedding.APIKeyEnv != "SILICONFLOW_API_KEY" ||
 		!cfg.Rerank.Enabled ||
 		cfg.Rerank.Provider != "rule" ||
+		cfg.Rerank.APIKeyEnv != "SILICONFLOW_API_KEY" ||
 		cfg.Rerank.CandidateK != 20 ||
 		cfg.Rerank.TopK != 5 {
 		t.Fatalf("Knowledge=%#v Embedding=%#v Rerank=%#v", cfg.Knowledge, cfg.Embedding, cfg.Rerank)
@@ -638,6 +663,7 @@ func TestLoadAppliesAgentAndLLMEnvironment(t *testing.T) {
 	t.Setenv("WATCHOPS_LLM_BASE_URL", "http://model.local/v1")
 	t.Setenv("WATCHOPS_LLM_MODEL", "test-model")
 	t.Setenv("WATCHOPS_LLM_TEMPERATURE", "0.4")
+	t.Setenv("WATCHOPS_LLM_MAX_TOKENS", "512")
 	t.Setenv("WATCHOPS_LLM_REQUEST_TIMEOUT", "8s")
 
 	cfg, err := Load(path)
@@ -655,6 +681,7 @@ func TestLoadAppliesAgentAndLLMEnvironment(t *testing.T) {
 		!cfg.LLM.Enabled ||
 		cfg.LLM.Model != "test-model" ||
 		cfg.LLM.Temperature != 0.4 ||
+		cfg.LLM.MaxTokens != 512 ||
 		cfg.LLM.RequestTimeout.Value() != 8*time.Second {
 		t.Fatalf("Agent=%#v LLM=%#v", cfg.Agent, cfg.LLM)
 	}

@@ -6,13 +6,13 @@ import (
 	"os"
 	"strings"
 
-	openai "github.com/cloudwego/eino-ext/components/model/openai"
 	"github.com/cloudwego/eino/components/model"
 	einotool "github.com/cloudwego/eino/components/tool"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/agent/control"
 	agenteino "github.com/jiawei-wang-dev/WatchOps-Lite/internal/agent/eino"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/config"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/intent"
+	llmprovider "github.com/jiawei-wang-dev/WatchOps-Lite/internal/llm"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/multiagent"
 )
 
@@ -190,12 +190,14 @@ func newOpenAICompatibleModel(
 	cfg config.LLMConfig,
 	apiKey string,
 ) (model.ToolCallingChatModel, error) {
-	temperature := float32(cfg.Temperature)
-	return openai.NewChatModel(ctx, &openai.ChatModelConfig{
-		APIKey:      apiKey,
-		BaseURL:     cfg.BaseURL,
-		Model:       cfg.Model,
-		Temperature: &temperature,
-		Timeout:     cfg.RequestTimeout.Value(),
+	return llmprovider.NewOpenAICompatible(ctx, llmprovider.Config{
+		Provider:        cfg.Provider,
+		BaseURL:         cfg.BaseURL,
+		APIKey:          apiKey,
+		Model:           cfg.Model,
+		Temperature:     cfg.Temperature,
+		MaxTokens:       cfg.MaxTokens,
+		Timeout:         cfg.RequestTimeout.Value(),
+		DisableThinking: cfg.DisableThinking,
 	})
 }

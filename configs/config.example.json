@@ -57,11 +57,11 @@
     "request_timeout": "10s"
   },
   "rerank": {
-    "enabled": true,
-    "provider": "rule",
-    "base_url": "",
-    "api_key_env": "WATCHOPS_RERANK_API_KEY",
-    "model": "",
+    "enabled": false,
+    "provider": "external",
+    "base_url": "https://api.siliconflow.cn/v1",
+    "api_key_env": "SILICONFLOW_API_KEY",
+    "model": "BAAI/bge-reranker-v2-m3",
     "timeout": "5s",
     "candidate_k": 20,
     "top_k": 5
@@ -161,11 +161,13 @@
   "llm": {
     "enabled": false,
     "provider": "openai_compatible",
-    "base_url": "",
-    "api_key_env": "WATCHOPS_LLM_API_KEY",
-    "model": "",
+    "base_url": "https://api.siliconflow.cn/v1",
+    "api_key_env": "SILICONFLOW_API_KEY",
+    "model": "Qwen/Qwen3.8-27B",
     "temperature": 0.2,
-    "request_timeout": "30s"
+    "max_tokens": 1024,
+    "request_timeout": "60s",
+    "disable_thinking": true
   },
   "telemetry": {
     "enabled": true,

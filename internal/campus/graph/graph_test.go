@@ -298,15 +298,48 @@ func TestRuntimeParentCancellationAndGlobalTimeout(t *testing.T) {
 }
 
 func TestIntentMergePriorityAndInvalidModelOutput(t *testing.T) {
+	policy := normalizeIntentConfidencePolicy(IntentConfidencePolicy{})
 	focus := session.Focus{CurrentIntent: string(IntentKnowledgeQuery), Slots: map[string]string{"semester": "S1", "program": "old"}}
 	structured := StructuredInput{IntentType: IntentMultiDepartmentQuery, Slots: map[string]string{"semester": "S2"}}
-	merged := mergeIntent(IntentProposal{Type: IntentClarificationResponse, Slots: map[string]string{"semester": "S3"}}, structured, focus, true)
+	merged := mergeIntent(IntentProposal{Type: IntentClarificationResponse, Slots: map[string]string{"semester": "S3"},
+		Confidence: .9}, structured, focus, true, policy)
 	if merged.Slots["semester"] != "S3" || merged.Slots["program"] != "old" || merged.Type != IntentClarificationResponse {
 		t.Fatalf("merged intent = %#v", merged)
 	}
-	merged = mergeIntent(IntentProposal{Type: "invalid"}, structured, focus, true)
+	merged = mergeIntent(IntentProposal{Type: "invalid", Confidence: .9}, structured, focus, true, policy)
 	if merged.Type != IntentMultiDepartmentQuery || merged.Slots["semester"] != "S2" {
 		t.Fatalf("structured/session precedence = %#v", merged)
+	}
+}
+
+func TestIntentConfidencePolicyDecisions(t *testing.T) {
+	defaultPolicy := normalizeIntentConfidencePolicy(IntentConfidencePolicy{})
+	if defaultPolicy.High != .75 || defaultPolicy.Medium != .50 {
+		t.Fatalf("default policy = %#v", defaultPolicy)
+	}
+	tests := []struct {
+		name       string
+		confidence float64
+		policy     IntentConfidencePolicy
+		want       IntentDecision
+	}{
+		{name: "high confidence proceeds", confidence: .90, policy: defaultPolicy, want: DecisionProceed},
+		{name: "medium confidence proceeds", confidence: .60, policy: defaultPolicy, want: DecisionProceed},
+		{name: "default medium boundary proceeds", confidence: .50, policy: defaultPolicy, want: DecisionProceed},
+		{name: "below default medium clarifies", confidence: .49, policy: defaultPolicy, want: DecisionClarify},
+		{name: "custom medium boundary proceeds", confidence: .70,
+			policy: IntentConfidencePolicy{High: .85, Medium: .70}, want: DecisionProceed},
+		{name: "below custom medium clarifies", confidence: .69,
+			policy: IntentConfidencePolicy{High: .85, Medium: .70}, want: DecisionClarify},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			result := mergeIntent(IntentProposal{Type: IntentKnowledgeQuery, Confidence: test.confidence},
+				StructuredInput{}, session.Focus{}, false, test.policy)
+			if result.Decision != test.want {
+				t.Fatalf("decision = %q, want %q; result=%#v", result.Decision, test.want, result)
+			}
+		})
 	}
 }
 
@@ -328,6 +361,70 @@ func TestRouteTemplateCannotBeWeakenedAndScopeIsEnforced(t *testing.T) {
 		fact.DepartmentJWC, fact.DepartmentCWC, "dept_unknown"}}, requirements)
 	if len(tasks) != 1 || tasks[0].DepartmentID != fact.DepartmentJWC || len(route.Rejected) != 2 {
 		t.Fatalf("route/tasks = %#v / %#v", route, tasks)
+	}
+}
+
+func TestRequestedDepartmentSeedsRouteWithoutBypassingScope(t *testing.T) {
+	registry, _ := department.DefaultConfigRegistry()
+	runtime := &Runtime{configs: registry}
+	state := CampusGraphState{RequestID: "requested-route", RawQuery: "开题报告字数要求", AsOf: time.Now(),
+		StructuredInput: StructuredInput{RequestedDepartments: []fact.DepartmentID{fact.DepartmentZFXY}},
+		Intent:          IntentResult{Type: IntentKnowledgeQuery}, Slots: map[string]string{},
+		Principal: auth.Principal{UserID: "u", Role: auth.RoleDepartmentAdmin,
+			DepartmentScope: auth.NewDepartmentScope(false, []fact.DepartmentID{fact.DepartmentZFXY})}}
+	requirements := ensureRequestedDepartmentRequirements(nil, state.StructuredInput.RequestedDepartments)
+	route, tasks, _ := runtime.validateAndBuildRoute(state, RouteProposal{}, requirements)
+	if len(requirements) != 1 || !requirements[0].Required ||
+		requirements[0].DepartmentID != fact.DepartmentZFXY ||
+		len(route.DepartmentIDs) != 1 || route.DepartmentIDs[0] != fact.DepartmentZFXY ||
+		len(tasks) != 1 || tasks[0].DepartmentID != fact.DepartmentZFXY {
+		t.Fatalf("requirements=%#v route=%#v tasks=%#v", requirements, route, tasks)
+	}
+
+	state.Principal.DepartmentScope = auth.NewDepartmentScope(false, []fact.DepartmentID{fact.DepartmentHQAQ})
+	route, tasks, _ = runtime.validateAndBuildRoute(state, RouteProposal{}, requirements)
+	if len(tasks) != 0 || len(route.Rejected) != 1 ||
+		route.Rejected[0].DepartmentID != fact.DepartmentZFXY ||
+		route.Rejected[0].Reason != "principal_scope_denied" {
+		t.Fatalf("out-of-scope route=%#v tasks=%#v", route, tasks)
+	}
+}
+
+func TestRuntimeExplicitDepartmentSkipsRouteModelWithoutBypassingAuthorization(t *testing.T) {
+	routeCalls := 0
+	runtime := newTestRuntime(t, defaultIntent(),
+		routeModelFunc(func(context.Context, RouteModelInput) (RouteProposal, error) {
+			routeCalls++
+			return RouteProposal{}, errors.New("route model must not run for an explicit department")
+		}), nil,
+		fanoutFunc(func(_ context.Context, tasks []department.DepartmentTask) (department.FanoutResult, error) {
+			return successfulFanout(tasks), nil
+		}), DeterministicModels{}, &testSessionService{}, GlobalRetryBudget{MaxSynthesisRetries: 1})
+
+	request := testRequest()
+	request.RawQuery = "双学位硕士研究生的开题报告字数要求是多少？"
+	request.StructuredInput.RequestedDepartments = []fact.DepartmentID{fact.DepartmentZFXY}
+	request.Principal.DepartmentScope = auth.NewDepartmentScope(false, []fact.DepartmentID{fact.DepartmentZFXY})
+	result, err := runtime.Run(context.Background(), request)
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if routeCalls != 0 || result.Outcome != OutcomeAnswered || result.Route == nil ||
+		len(result.Route.DepartmentIDs) != 1 || result.Route.DepartmentIDs[0] != fact.DepartmentZFXY ||
+		result.Route.MatchedBy != "explicit_route_with_policy_validation" {
+		t.Fatalf("routeCalls=%d result=%#v", routeCalls, result)
+	}
+
+	request.RequestID = "request-explicit-denied"
+	request.Principal.DepartmentScope = auth.NewDepartmentScope(false, []fact.DepartmentID{fact.DepartmentHQAQ})
+	denied, err := runtime.Run(context.Background(), request)
+	if err != nil {
+		t.Fatalf("Run(denied) error = %v", err)
+	}
+	if routeCalls != 0 || denied.Outcome != OutcomeFallback || denied.Route == nil ||
+		len(denied.Route.DepartmentIDs) != 0 || len(denied.Route.Rejected) != 1 ||
+		denied.Route.Rejected[0].Reason != "principal_scope_denied" {
+		t.Fatalf("routeCalls=%d denied=%#v", routeCalls, denied)
 	}
 }
 

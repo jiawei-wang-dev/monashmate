@@ -6,9 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	einotool "github.com/cloudwego/eino/components/tool"
 	"github.com/cloudwego/eino/schema"
@@ -23,6 +25,11 @@ const (
 	toolStatusSuccess = "success"
 	toolStatusFailed  = "failed"
 	toolStatusBlocked = "blocked"
+
+	defaultToolResultLimit  = 10
+	maxToolQueryRunes       = 4096
+	maxToolRequirementKeys  = 32
+	maxToolRequirementRunes = 128
 )
 
 type ToolContext struct {
@@ -261,16 +268,14 @@ func (t *scopedEinoTool) InvokableRun(ctx context.Context, argumentsJSON string,
 		t.state.appendRun(run)
 		return encodeToolObservation(false, "tool call blocked by execution budget", nil, string(mapped)), nil
 	}
-	var arguments ToolArguments
-	decoder := json.NewDecoder(strings.NewReader(argumentsJSON))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&arguments); err != nil {
+	arguments, err := decodeToolArguments(argumentsJSON)
+	if err != nil {
 		run := ToolRun{Tool: t.tool.Name(), Status: toolStatusBlocked, Duration: time.Since(started),
 			ArgumentsHash: argumentsHash, ErrorCode: toolruntime.ErrorCodeInvalidArgument}
 		t.state.appendRun(run)
 		return encodeToolObservation(false, "tool arguments failed schema validation", nil, toolruntime.ErrorCodeInvalidArgument), nil
 	}
-	if strings.TrimSpace(arguments.Query) == "" || arguments.DepartmentID != t.context.DepartmentID ||
+	if arguments.DepartmentID != t.context.DepartmentID ||
 		!containsDepartment(t.context.AllowedDepartments, arguments.DepartmentID) {
 		t.state.stop(StopScopeDenied)
 		run := ToolRun{Tool: t.tool.Name(), Status: toolStatusBlocked, Duration: time.Since(started),
@@ -326,6 +331,54 @@ func (t *scopedEinoTool) InvokableRun(ctx context.Context, argumentsJSON string,
 		ArgumentsHash: argumentsHash, EvidenceAdded: added}
 	t.state.appendRun(run)
 	return encodeToolObservation(true, result.Summary, report.ValidEvidence, ""), nil
+}
+
+func decodeToolArguments(encoded string) (ToolArguments, error) {
+	var arguments ToolArguments
+	decoder := json.NewDecoder(strings.NewReader(encoded))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&arguments); err != nil {
+		return ToolArguments{}, err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			err = fmt.Errorf("multiple JSON values are not allowed")
+		}
+		return ToolArguments{}, err
+	}
+	arguments.Query = strings.TrimSpace(arguments.Query)
+	arguments.RequirementKeys = uniqueStrings(arguments.RequirementKeys)
+	if arguments.Limit == 0 {
+		arguments.Limit = defaultToolResultLimit
+	}
+	if err := validateToolArguments(arguments); err != nil {
+		return ToolArguments{}, err
+	}
+	return arguments, nil
+}
+
+func validateToolArguments(arguments ToolArguments) error {
+	if arguments.Query == "" {
+		return fmt.Errorf("query is required")
+	}
+	if utf8.RuneCountInString(arguments.Query) > maxToolQueryRunes {
+		return fmt.Errorf("query exceeds %d characters", maxToolQueryRunes)
+	}
+	if strings.TrimSpace(string(arguments.DepartmentID)) == "" {
+		return fmt.Errorf("department_id is required")
+	}
+	if arguments.Limit < 1 || arguments.Limit > toolguard.DefaultConfig().MaxGenericLimit {
+		return fmt.Errorf("limit exceeds the allowed range")
+	}
+	if len(arguments.RequirementKeys) > maxToolRequirementKeys {
+		return fmt.Errorf("too many requirement keys")
+	}
+	for _, key := range arguments.RequirementKeys {
+		if utf8.RuneCountInString(key) > maxToolRequirementRunes {
+			return fmt.Errorf("requirement key exceeds %d characters", maxToolRequirementRunes)
+		}
+	}
+	return nil
 }
 
 func encodeToolObservation(success bool, summary string, governed []campusevidence.GovernedEvidence, errorCode string) string {

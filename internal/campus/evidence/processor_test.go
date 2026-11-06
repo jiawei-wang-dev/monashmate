@@ -96,6 +96,39 @@ func TestProcessorRejectsFactContentMismatch(t *testing.T) {
 	}
 }
 
+func TestProcessorRejectsRetrievalProvenanceMismatch(t *testing.T) {
+	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name   string
+		mutate func(*RawEvidence)
+	}{
+		{name: "unknown source document", mutate: func(item *RawEvidence) { item.DocumentID = "doc-unknown" }},
+		{name: "wrong authoritative department", mutate: func(item *RawEvidence) { item.DepartmentID = "dept-2" }},
+		{name: "forged page", mutate: func(item *RawEvidence) { page := 99; item.PageStart, item.PageEnd = &page, &page }},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			item := retrievalEvidence(now, "chunk-1", "dept-1", "answer", "answer")
+			page := 3
+			item.PageStart, item.PageEnd = &page, &page
+			authoritative := validatedChunk(item)
+			item.Provenance = []Provenance{{Method: "legacy"}}
+			test.mutate(&item)
+			stub := &validatorStub{items: map[string]fact.ValidatedChunk{"chunk-1": authoritative}}
+			processor, _ := NewProcessor(stub, ScoringPolicy{})
+			report, err := processor.Process(context.Background(), ProcessRequest{Evidence: []RawEvidence{item},
+				AllowedDepartments: []fact.DepartmentID{"dept-1", "dept-2"}, AsOf: now})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(report.ValidEvidence) != 0 || len(report.RejectedEvidence) != 1 ||
+				report.RejectedEvidence[0].Reason != RejectContentMismatch {
+				t.Fatalf("provenance mismatch was not rejected: %#v", report)
+			}
+		})
+	}
+}
+
 func TestProcessorHardValidationRejectReasons(t *testing.T) {
 	now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
 	future := now.Add(time.Hour)
@@ -209,7 +242,10 @@ func retrievalEvidence(now time.Time, chunk string, department fact.DepartmentID
 
 func validatedChunk(item RawEvidence) fact.ValidatedChunk {
 	return fact.ValidatedChunk{Chunk: fact.Chunk{ID: item.ChunkID, DocumentID: item.DocumentID, VersionID: item.VersionID,
-		Title: item.Title, Content: item.Content, ContentHash: item.ContentHash}}
+		DepartmentID: item.DepartmentID, Title: item.Title, Content: item.Content, ContentHash: item.ContentHash,
+		SectionPath: append([]string(nil), item.SectionPath...), PageStart: item.PageStart, PageEnd: item.PageEnd},
+		Document: fact.Document{ID: item.DocumentID, DepartmentID: item.DepartmentID},
+		Version:  fact.DocumentVersion{ID: item.VersionID, DocumentID: item.DocumentID, Status: fact.VersionActive}}
 }
 
 func hashOf(value string) string {

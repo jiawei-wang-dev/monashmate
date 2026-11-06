@@ -7,14 +7,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 )
 
-const maxEmbeddingResponseBytes = 8 << 20
+const (
+	maxEmbeddingResponseBytes = 8 << 20
+	maxEmbeddingErrorBytes    = 16 << 10
+)
 
 type OpenAICompatibleConfig struct {
 	BaseURL   string
@@ -25,11 +30,35 @@ type OpenAICompatibleConfig struct {
 }
 
 type OpenAICompatible struct {
-	endpoint   string
-	apiKey     string
-	model      string
-	dimension  int
-	httpClient *http.Client
+	endpoint          string
+	apiKey            string
+	model             string
+	dimension         int
+	includeDimensions bool
+	httpClient        *http.Client
+}
+
+// ProviderHTTPError contains the safe, structured parts of a non-successful
+// embedding response. It deliberately excludes request headers and bodies.
+type ProviderHTTPError struct {
+	StatusCode int
+	Code       string
+	Message    string
+	TraceID    string
+}
+
+func (e *ProviderHTTPError) Error() string {
+	parts := []string{fmt.Sprintf("embedding provider returned HTTP %d", e.StatusCode)}
+	if e.Code != "" {
+		parts = append(parts, "code="+e.Code)
+	}
+	if e.Message != "" {
+		parts = append(parts, "message="+e.Message)
+	}
+	if e.TraceID != "" {
+		parts = append(parts, "trace_id="+e.TraceID)
+	}
+	return strings.Join(parts, " ")
 }
 
 func NewOpenAICompatible(config OpenAICompatibleConfig) (*OpenAICompatible, error) {
@@ -48,16 +77,26 @@ func NewOpenAICompatible(config OpenAICompatibleConfig) (*OpenAICompatible, erro
 		config.Timeout <= 0 {
 		return nil, errors.New("embedding API key, model, dimension, and timeout are required")
 	}
+	model := strings.TrimSpace(config.Model)
+	includeDimensions := shouldIncludeDimensions(parsed, model)
 	parsed.Path = strings.TrimRight(parsed.Path, "/") + "/embeddings"
 	parsed.RawQuery = ""
 	parsed.Fragment = ""
 	return &OpenAICompatible{
-		endpoint:   parsed.String(),
-		apiKey:     config.APIKey,
-		model:      config.Model,
-		dimension:  config.Dimension,
-		httpClient: &http.Client{Timeout: config.Timeout},
+		endpoint:          parsed.String(),
+		apiKey:            config.APIKey,
+		model:             model,
+		dimension:         config.Dimension,
+		includeDimensions: includeDimensions,
+		httpClient:        &http.Client{Timeout: config.Timeout},
 	}, nil
+}
+
+func shouldIncludeDimensions(endpoint *url.URL, model string) bool {
+	if !strings.EqualFold(endpoint.Hostname(), "api.siliconflow.cn") {
+		return true
+	}
+	return strings.HasPrefix(model, "Qwen/Qwen3-Embedding-")
 }
 
 func (p *OpenAICompatible) Dimension() int {
@@ -71,11 +110,16 @@ func (p *OpenAICompatible) Embed(
 	if len(inputs) == 0 {
 		return [][]float32{}, nil
 	}
-	body, err := json.Marshal(map[string]any{
-		"model":      p.model,
-		"input":      inputs,
-		"dimensions": p.dimension,
-	})
+	type embeddingRequest struct {
+		Model      string   `json:"model"`
+		Input      []string `json:"input"`
+		Dimensions *int     `json:"dimensions,omitempty"`
+	}
+	requestPayload := embeddingRequest{Model: p.model, Input: inputs}
+	if p.includeDimensions {
+		requestPayload.Dimensions = &p.dimension
+	}
+	body, err := json.Marshal(requestPayload)
 	if err != nil {
 		return nil, fmt.Errorf("encode embedding request: %w", err)
 	}
@@ -92,8 +136,7 @@ func (p *OpenAICompatible) Embed(
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
-		return nil, fmt.Errorf("embedding provider returned HTTP %d", response.StatusCode)
+		return nil, decodeProviderHTTPError(response, p.apiKey)
 	}
 	var payload struct {
 		Data []struct {
@@ -112,10 +155,113 @@ func (p *OpenAICompatible) Embed(
 	})
 	results := make([][]float32, len(payload.Data))
 	for index, item := range payload.Data {
-		if item.Index != index || len(item.Embedding) != p.dimension {
+		if item.Index != index || validateEmbeddingVector(item.Embedding, p.dimension) != nil {
 			return nil, errors.New("embedding provider returned an invalid vector")
 		}
 		results[index] = item.Embedding
 	}
 	return results, nil
+}
+
+func validateEmbeddingVector(vector []float32, expectedDimension int) error {
+	if len(vector) != expectedDimension {
+		return errors.New("embedding vector has an unexpected dimension")
+	}
+	for _, value := range vector {
+		if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
+			return errors.New("embedding vector contains a non-finite value")
+		}
+	}
+	return nil
+}
+
+func decodeProviderHTTPError(response *http.Response, apiKey string) error {
+	body, readErr := io.ReadAll(io.LimitReader(response.Body, maxEmbeddingErrorBytes+1))
+	if readErr != nil {
+		return &ProviderHTTPError{StatusCode: response.StatusCode, TraceID: safeTraceID(response.Header, apiKey)}
+	}
+	if len(body) > maxEmbeddingErrorBytes {
+		body = body[:maxEmbeddingErrorBytes]
+	}
+	var payload struct {
+		Code      json.RawMessage `json:"code"`
+		Message   string          `json:"message"`
+		TraceID   string          `json:"trace_id"`
+		RequestID string          `json:"request_id"`
+		Error     struct {
+			Code      json.RawMessage `json:"code"`
+			Message   string          `json:"message"`
+			TraceID   string          `json:"trace_id"`
+			RequestID string          `json:"request_id"`
+		} `json:"error"`
+	}
+	_ = json.Unmarshal(body, &payload)
+	code := rawErrorCode(payload.Error.Code)
+	if code == "" {
+		code = rawErrorCode(payload.Code)
+	}
+	message := payload.Error.Message
+	if message == "" {
+		message = payload.Message
+	}
+	traceID := safeTraceID(response.Header, apiKey)
+	if traceID == "" {
+		traceID = firstNonEmpty(payload.Error.TraceID, payload.Error.RequestID, payload.TraceID, payload.RequestID)
+	}
+	return &ProviderHTTPError{StatusCode: response.StatusCode,
+		Code: safeProviderField(code, apiKey), Message: safeProviderField(message, apiKey),
+		TraceID: safeProviderField(traceID, apiKey)}
+}
+
+func rawErrorCode(value json.RawMessage) string {
+	if len(value) == 0 || string(value) == "null" {
+		return ""
+	}
+	var text string
+	if json.Unmarshal(value, &text) == nil {
+		return text
+	}
+	var number json.Number
+	if json.Unmarshal(value, &number) == nil {
+		return number.String()
+	}
+	return ""
+}
+
+func safeTraceID(header http.Header, apiKey string) string {
+	for _, name := range []string{
+		"X-Siliconcloud-Trace-Id", "X-Siliconflow-Request-Id",
+		"X-Trace-Id", "X-Request-Id", "Trace-Id", "Request-Id", "Traceparent", "Cf-Ray",
+	} {
+		if value := header.Get(name); value != "" {
+			return safeProviderField(value, apiKey)
+		}
+	}
+	return ""
+}
+
+func safeProviderField(value, apiKey string) string {
+	value = strings.TrimSpace(strings.Map(func(character rune) rune {
+		if unicode.IsControl(character) {
+			return ' '
+		}
+		return character
+	}, value))
+	if apiKey != "" {
+		value = strings.ReplaceAll(value, apiKey, "[REDACTED]")
+	}
+	characters := []rune(value)
+	if len(characters) > 512 {
+		value = string(characters[:512])
+	}
+	return value
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			return value
+		}
+	}
+	return ""
 }

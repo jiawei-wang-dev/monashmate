@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/observability"
 	"go.opentelemetry.io/otel/attribute"
@@ -170,9 +171,9 @@ func (r *ExternalReranker) Rerank(
 		return nil, fmt.Errorf("%w: request failed: %w", ErrUnavailable, err)
 	}
 	defer response.Body.Close()
-	traceID = strings.TrimSpace(response.Header.Get("x-siliconcloud-trace-id"))
+	traceID = sanitizeProviderField(response.Header.Get("x-siliconcloud-trace-id"), r.apiKey)
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		providerErr := decodeProviderError(response.StatusCode, traceID, response.Body)
+		providerErr := decodeProviderError(response.StatusCode, traceID, response.Body, r.apiKey)
 		observability.MarkError(span, "external rerank provider rejected request")
 		return nil, providerErr
 	}
@@ -245,7 +246,8 @@ func (r *ExternalReranker) recordCall(latency time.Duration, succeeded bool, inp
 	}
 }
 
-func decodeProviderError(statusCode int, traceID string, body io.Reader) error {
+func decodeProviderError(statusCode int, traceID string, body io.Reader, apiKey string) error {
+	traceID = sanitizeProviderField(traceID, apiKey)
 	limited, err := io.ReadAll(io.LimitReader(body, maxExternalErrorSize))
 	if err != nil {
 		return &ProviderError{StatusCode: statusCode, TraceID: traceID}
@@ -262,20 +264,30 @@ func decodeProviderError(statusCode int, traceID string, body io.Reader) error {
 		case float64:
 			code = strconv.FormatFloat(value, 'f', -1, 64)
 		}
-		return &ProviderError{StatusCode: statusCode, Code: code,
-			Message: sanitizeProviderMessage(payload.Message), TraceID: traceID}
+		return &ProviderError{StatusCode: statusCode, Code: sanitizeProviderField(code, apiKey),
+			Message: sanitizeProviderField(payload.Message, apiKey), TraceID: traceID}
 	}
 	var message string
 	if json.Unmarshal(limited, &message) == nil {
-		return &ProviderError{StatusCode: statusCode, Message: sanitizeProviderMessage(message), TraceID: traceID}
+		return &ProviderError{StatusCode: statusCode, Message: sanitizeProviderField(message, apiKey), TraceID: traceID}
 	}
 	return &ProviderError{StatusCode: statusCode, TraceID: traceID}
 }
 
-func sanitizeProviderMessage(value string) string {
+func sanitizeProviderField(value, apiKey string) string {
+	if apiKey != "" {
+		value = strings.ReplaceAll(value, apiKey, "[REDACTED]")
+	}
+	value = strings.Map(func(character rune) rune {
+		if unicode.IsControl(character) {
+			return ' '
+		}
+		return character
+	}, value)
 	value = strings.Join(strings.Fields(value), " ")
-	if len(value) > 512 {
-		value = value[:512]
+	characters := []rune(value)
+	if len(characters) > 512 {
+		value = string(characters[:512])
 	}
 	return value
 }

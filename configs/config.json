@@ -5,7 +5,8 @@
     "read_timeout": "15s",
     "write_timeout": "15s",
     "idle_timeout": "60s",
-    "shutdown_timeout": "10s"
+    "shutdown_timeout": "10s",
+    "max_header_bytes": 1048576
   },
   "log": {
     "level": "info"
@@ -104,6 +105,7 @@
     "max_open_conns": 10,
     "max_idle_conns": 5,
     "conn_max_lifetime": "30m",
+    "conn_max_idle_time": "5m",
     "request_timeout": "3s"
   },
   "campus_publishing": {
@@ -183,11 +185,13 @@
   "llm": {
     "enabled": false,
     "provider": "openai_compatible",
-    "base_url": "",
-    "api_key_env": "WATCHOPS_LLM_API_KEY",
-    "model": "",
+    "base_url": "https://api.siliconflow.cn/v1",
+    "api_key_env": "SILICONFLOW_API_KEY",
+    "model": "Qwen/Qwen3.8-27B",
     "temperature": 0.2,
-    "request_timeout": "30s"
+    "max_tokens": 1024,
+    "request_timeout": "60s",
+    "disable_thinking": true
   },
   "telemetry": {
     "enabled": false,

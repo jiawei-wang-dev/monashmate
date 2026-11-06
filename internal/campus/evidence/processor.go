@@ -231,10 +231,18 @@ func validateOne(item RawEvidence, departments map[fact.DepartmentID]struct{}, a
 				return item, RejectInvalidVersion, "Fact Plane rejected the retrieval chunk"
 			}
 			if authoritative.Chunk.DocumentID != item.DocumentID || authoritative.Chunk.VersionID != item.VersionID ||
+				authoritative.Chunk.DepartmentID != item.DepartmentID ||
+				authoritative.Document.DepartmentID != item.DepartmentID ||
 				authoritative.Chunk.ContentHash != item.ContentHash || authoritative.Chunk.Content != item.Content {
 				return item, RejectContentMismatch, "retrieval content differs from the authoritative Fact Plane"
 			}
+			if !sameOptionalInt(authoritative.Chunk.PageStart, item.PageStart) ||
+				!sameOptionalInt(authoritative.Chunk.PageEnd, item.PageEnd) {
+				return item, RejectContentMismatch, "retrieval page provenance differs from the authoritative Fact Plane"
+			}
 			item.Title, item.Content = authoritative.Chunk.Title, authoritative.Chunk.Content
+			item.SectionPath = append([]string(nil), authoritative.Chunk.SectionPath...)
+			item.PageStart, item.PageEnd = authoritative.Chunk.PageStart, authoritative.Chunk.PageEnd
 			item.Provenance = append(item.Provenance, Provenance{Method: "evidence_batch_validation",
 				Validator: retrieval.FactValidatorMySQLBatch, Validated: true, ValidatedAt: asOf})
 		}
@@ -249,6 +257,13 @@ func validateOne(item RawEvidence, departments map[fact.DepartmentID]struct{}, a
 		return item, RejectMissingProvenance, "evidence provenance is required"
 	}
 	return item, "", ""
+}
+
+func sameOptionalInt(left, right *int) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return *left == *right
 }
 
 func trustedRetrieval(item RawEvidence) bool {

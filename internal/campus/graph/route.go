@@ -33,13 +33,19 @@ func (r *Runtime) routeNode(ctx context.Context, _ nodeSignal) (nodeSignal, erro
 	}); err != nil {
 		return nodeSignal{}, err
 	}
-	proposal, err := r.routeModel.Plan(ctx, RouteModelInput{Query: snapshot.RawQuery, Intent: snapshot.Intent,
-		Structured: snapshot.StructuredInput, Departments: fact.FrozenDepartments()})
-	if err != nil {
-		proposal = RouteProposal{Reasons: []string{"route_model_unavailable"}}
+	proposal := explicitRouteProposal(snapshot.StructuredInput.RequestedDepartments)
+	if len(proposal.Departments) == 0 {
+		var err error
+		proposal, err = r.routeModel.Plan(ctx, RouteModelInput{Query: snapshot.RawQuery, Intent: snapshot.Intent,
+			Structured: snapshot.StructuredInput, Departments: fact.FrozenDepartments()})
+		if err != nil {
+			proposal = RouteProposal{Reasons: []string{"route_model_unavailable"}}
+		}
 	}
 	requirements := mergeRequirementTemplate(snapshot.Intent, proposal.Requirements)
+	requirements = ensureRequestedDepartmentRequirements(requirements, snapshot.StructuredInput.RequestedDepartments)
 	route, tasks, skills := r.validateAndBuildRoute(snapshot, proposal, requirements)
+	requirements = requirementsForAcceptedRoute(requirements, route.DepartmentIDs)
 	if len(tasks) == 0 {
 		snapshot.Intent.Decision = DecisionFallback
 		snapshot.Intent.ReasonCode = "no_legal_department_route"
@@ -64,6 +70,79 @@ func (r *Runtime) routeNode(ctx context.Context, _ nodeSignal) (nodeSignal, erro
 			Payload: RouteEventPayload{Route: state.Route, Requirements: append([]evidence.CoverageRequirement(nil), requirements...)}})
 		return nil
 	})
+}
+
+// explicitRouteProposal avoids a redundant semantic-planning call when the
+// trusted request contract already supplies the exact department set. It does
+// not authorize those departments: validateAndBuildRoute still applies the
+// knowledge permission, principal scope, requested scope, and department
+// configuration checks before creating any task.
+func explicitRouteProposal(requested []fact.DepartmentID) RouteProposal {
+	departments := uniqueDepartments(requested)
+	if len(departments) == 0 {
+		return RouteProposal{}
+	}
+	return RouteProposal{
+		Departments: departments,
+		Confidence:  1,
+		Reasons:     []string{"explicit_requested_departments"},
+	}
+}
+
+// ensureRequestedDepartmentRequirements makes explicit caller routing input a
+// deterministic candidate without granting access. The normal permission,
+// principal-scope and department-config checks still decide whether it is
+// accepted. A model may enrich coverage, but cannot silently drop or replace an
+// explicitly requested department.
+func ensureRequestedDepartmentRequirements(
+	requirements []evidence.CoverageRequirement,
+	requested []fact.DepartmentID,
+) []evidence.CoverageRequirement {
+	result := append([]evidence.CoverageRequirement(nil), requirements...)
+	covered := make(map[fact.DepartmentID]struct{}, len(requirements))
+	for _, requirement := range requirements {
+		if requirement.DepartmentID != "" {
+			covered[requirement.DepartmentID] = struct{}{}
+		}
+	}
+	for _, departmentID := range uniqueDepartments(requested) {
+		if _, exists := covered[departmentID]; exists {
+			continue
+		}
+		result = append(result, evidence.CoverageRequirement{
+			Key:          "answer_" + string(departmentID),
+			Description:  "authoritative answer from explicitly requested department",
+			Required:     true,
+			DepartmentID: departmentID,
+		})
+		covered[departmentID] = struct{}{}
+	}
+	return result
+}
+
+// requirementsForAcceptedRoute keeps coverage aligned with the authorization-
+// checked route. Model-proposed departments that were rejected must not leave
+// impossible evidence obligations behind, while route-wide requirements still
+// apply to every accepted department.
+func requirementsForAcceptedRoute(
+	requirements []evidence.CoverageRequirement,
+	accepted []fact.DepartmentID,
+) []evidence.CoverageRequirement {
+	acceptedSet := make(map[fact.DepartmentID]struct{}, len(accepted))
+	for _, departmentID := range accepted {
+		acceptedSet[departmentID] = struct{}{}
+	}
+	result := make([]evidence.CoverageRequirement, 0, len(requirements))
+	for _, requirement := range requirements {
+		if requirement.DepartmentID == "" {
+			result = append(result, requirement)
+			continue
+		}
+		if _, ok := acceptedSet[requirement.DepartmentID]; ok {
+			result = append(result, requirement)
+		}
+	}
+	return result
 }
 
 func routeSnapshot(state *CampusGraphState) CampusGraphState {
@@ -134,7 +213,14 @@ func (r *Runtime) validateAndBuildRoute(
 		}
 	}
 	candidates = uniqueDepartments(candidates)
-	route := RouteResult{MatchedBy: "semantic_route_with_policy_validation", Confidence: clampConfidence(proposal.Confidence),
+	matchedBy := "semantic_route_with_policy_validation"
+	for _, reason := range proposal.Reasons {
+		if reason == "explicit_requested_departments" {
+			matchedBy = "explicit_route_with_policy_validation"
+			break
+		}
+	}
+	route := RouteResult{MatchedBy: matchedBy, Confidence: clampConfidence(proposal.Confidence),
 		Reasons: uniqueStrings(proposal.Reasons)}
 	configs := make(map[fact.DepartmentID]department.DepartmentConfig)
 	for _, departmentID := range candidates {

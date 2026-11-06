@@ -71,9 +71,19 @@ type IntentProposal struct {
 	Domain        string            `json:"domain,omitempty"`
 	Action        string            `json:"action,omitempty"`
 	Slots         map[string]string `json:"slots,omitempty"`
+	Entities      IntentEntities    `json:"entities,omitempty"`
 	RequiredSlots []string          `json:"required_slots,omitempty"`
 	Confidence    float64           `json:"confidence"`
 	ReasonCode    string            `json:"reason_code,omitempty"`
+}
+
+// IntentEntities 只承载从用户输入中提取的业务实体，不包含权限或授权决策。
+type IntentEntities struct {
+	Departments []fact.DepartmentID `json:"departments,omitempty"`
+	Document    string              `json:"document,omitempty"`
+	Date        string              `json:"date,omitempty"`
+	Location    string              `json:"location,omitempty"`
+	Keywords    []string            `json:"keywords,omitempty"`
 }
 
 type IntentResult struct {
@@ -81,6 +91,7 @@ type IntentResult struct {
 	Domain        string            `json:"domain,omitempty"`
 	Action        string            `json:"action,omitempty"`
 	Slots         map[string]string `json:"slots"`
+	Entities      IntentEntities    `json:"entities,omitempty"`
 	RequiredSlots []string          `json:"required_slots,omitempty"`
 	MissingSlots  []string          `json:"missing_slots,omitempty"`
 	Decision      IntentDecision    `json:"decision"`
@@ -318,6 +329,8 @@ type SynthesisModel interface {
 }
 
 type SynthesisInput struct {
+	Question           string
+	Intent             IntentResult
 	Context            campuscontext.Bundle
 	AllowedEvidenceIDs []evidence.EvidenceID
 	Requirements       []evidence.CoverageRequirement
@@ -374,6 +387,7 @@ type GlobalRetryBudget struct {
 
 type Config struct {
 	Timeout            time.Duration
+	IntentConfidence   IntentConfidencePolicy
 	RetryBudget        GlobalRetryBudget
 	VerificationPolicy VerificationPolicy
 	MemoryLimits       memory.Query
@@ -381,4 +395,9 @@ type Config struct {
 	StrategyVersions   StrategyVersions
 	TraceRetention     time.Duration
 	Now                func() time.Time
+}
+
+type IntentConfidencePolicy struct {
+	High   float64
+	Medium float64
 }

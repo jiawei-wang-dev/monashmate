@@ -5,12 +5,14 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/session"
 )
 
-func mergeIntent(proposal IntentProposal, structured StructuredInput, focus session.Focus, focusAvailable bool) IntentResult {
+func mergeIntent(proposal IntentProposal, structured StructuredInput, focus session.Focus, focusAvailable bool,
+	policy IntentConfidencePolicy) IntentResult {
 	result := IntentResult{Type: IntentKnowledgeQuery, Slots: map[string]string{}, Confidence: proposal.Confidence,
-		ReasonCode: strings.TrimSpace(proposal.ReasonCode)}
+		ReasonCode: strings.TrimSpace(proposal.ReasonCode), Entities: cloneIntentEntities(proposal.Entities)}
 	if focusAvailable {
 		result.Type = normalizeIntentType(IntentType(focus.CurrentIntent))
 		result.Slots = cloneStrings(focus.Slots)
@@ -37,6 +39,7 @@ func mergeIntent(proposal IntentProposal, structured StructuredInput, focus sess
 		result.Action = strings.TrimSpace(proposal.Action)
 	}
 	mergeStrings(result.Slots, proposal.Slots)
+	result.Entities = cloneIntentEntities(proposal.Entities)
 	result.RequiredSlots = uniqueStrings(proposal.RequiredSlots)
 	for _, key := range result.RequiredSlots {
 		if strings.TrimSpace(result.Slots[key]) == "" {
@@ -49,6 +52,9 @@ func mergeIntent(proposal IntentProposal, structured StructuredInput, focus sess
 		result.Decision = DecisionFallback
 	case len(result.MissingSlots) > 0:
 		result.Decision = DecisionClarify
+	case result.Confidence < policy.Medium:
+		result.Decision = DecisionClarify
+		result.ReasonCode = "low_confidence"
 	default:
 		result.Decision = DecisionProceed
 	}
@@ -56,11 +62,34 @@ func mergeIntent(proposal IntentProposal, structured StructuredInput, focus sess
 }
 
 func buildClarification(intent IntentResult) *Clarification {
-	if intent.Decision != DecisionClarify || len(intent.MissingSlots) == 0 {
+	if intent.Decision != DecisionClarify {
 		return nil
+	}
+	if len(intent.MissingSlots) == 0 {
+		return &Clarification{Question: "请补充您想查询的校园业务、部门或文件名称。"}
 	}
 	return &Clarification{Question: fmt.Sprintf("请补充以下必要信息：%s。", strings.Join(intent.MissingSlots, "、")),
 		MissingSlots: append([]string(nil), intent.MissingSlots...)}
+}
+
+func normalizeIntentConfidencePolicy(policy IntentConfidencePolicy) IntentConfidencePolicy {
+	if policy.High <= 0 || policy.High > 1 {
+		policy.High = 0.75
+	}
+	if policy.Medium <= 0 || policy.Medium >= policy.High {
+		policy.Medium = 0.50
+	}
+	return policy
+}
+
+func cloneIntentEntities(source IntentEntities) IntentEntities {
+	return IntentEntities{
+		Departments: append([]fact.DepartmentID(nil), source.Departments...),
+		Document:    strings.TrimSpace(source.Document),
+		Date:        strings.TrimSpace(source.Date),
+		Location:    strings.TrimSpace(source.Location),
+		Keywords:    uniqueStrings(source.Keywords),
+	}
 }
 
 func validIntentType(value IntentType) bool {
