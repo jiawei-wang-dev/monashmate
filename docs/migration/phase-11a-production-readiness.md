@@ -4,7 +4,10 @@ Campus readiness is separate from process health:
 
 - `/healthz` continues to report that the process is alive.
 - `/readyz` validates Campus production configuration and live dependency
-  probes. It returns 503 while any required check is unavailable.
+  probes. It returns 503 while any required Campus check is unavailable. Its
+  payload separately reports `legacy_ready`, `campus_ready`, `serving_mode`,
+  and `kill_switch`, so an alive/legacy-capable process cannot be mistaken for
+  a Campus-capable deployment.
 
 Static readiness is fail-closed for MySQL, Redis, Elasticsearch, the Campus
 index, Redis Stream/group configuration, parser worker, Campus auth secret,
@@ -36,3 +39,10 @@ Historical Fact access uses a separate read-only query requiring all of:
 - status is `active` or `archived`
 
 Online `ValidateChunks` remains active-only.
+
+Production hardening adds a 1 MiB header cap, bounded multipart parsing, a
+separate MySQL idle-connection lifetime, bounded model/trace payloads, and a
+minimal reproducible Python parser runtime. Gray or Campus mode with the kill
+switch disabled fails configuration validation unless MySQL, Elasticsearch,
+auth, embedding, LLM, and required credentials are present. Real Model Gates
+still require their separate controlled evaluation and remain blocked.
