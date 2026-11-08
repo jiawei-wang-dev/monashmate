@@ -9,6 +9,7 @@ import (
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/learning"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/readiness"
+	runtimemetrics "github.com/jiawei-wang-dev/WatchOps-Lite/internal/observability/metrics"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/transport/http/compat"
 )
 
@@ -177,6 +178,9 @@ func (h *CampusReadiness) Handle(c *gin.Context) {
 		return
 	}
 	report := h.executor.Check(c.Request.Context())
+	for _, check := range report.Checks {
+		runtimemetrics.SetReadinessCheck(check.Name, check.Ready)
+	}
 	status := http.StatusOK
 	if !report.Ready {
 		status = http.StatusServiceUnavailable

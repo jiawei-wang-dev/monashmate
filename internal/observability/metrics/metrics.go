@@ -13,6 +13,11 @@ type Collector struct {
 	registry                       *prometheus.Registry
 	httpRequests                   *prometheus.CounterVec
 	httpDuration                   *prometheus.HistogramVec
+	httpInFlight                   prometheus.Gauge
+	llmRequests                    *prometheus.CounterVec
+	llmDuration                    *prometheus.HistogramVec
+	llmTokens                      *prometheus.CounterVec
+	readinessChecks                *prometheus.GaugeVec
 	chatRequests                   *prometheus.CounterVec
 	chatDuration                   prometheus.Histogram
 	toolCalls                      *prometheus.CounterVec
@@ -32,6 +37,7 @@ type Collector struct {
 	campusActivations              *prometheus.CounterVec
 	campusRetrievalCandidates      *prometheus.HistogramVec
 	campusRetrievalDuration        *prometheus.HistogramVec
+	campusRetrievalOutcomes        *prometheus.CounterVec
 	campusEvidenceCandidates       *prometheus.HistogramVec
 	campusEvidenceCoverage         *prometheus.CounterVec
 	campusEvidenceDuration         prometheus.Histogram
@@ -84,6 +90,27 @@ func New() *Collector {
 			Help:    "WatchOps-Lite HTTP request duration in seconds.",
 			Buckets: prometheus.DefBuckets,
 		}, []string{"method", "route"}),
+		httpInFlight: prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "watchops_http_requests_in_flight",
+			Help: "Current number of HTTP requests being handled by WatchOps-Lite.",
+		}),
+		llmRequests: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_llm_requests_total",
+			Help: "Total LLM provider requests by bounded provider, model, and outcome.",
+		}, []string{"provider", "model", "status"}),
+		llmDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name:    "watchops_llm_request_duration_seconds",
+			Help:    "LLM provider request duration in seconds.",
+			Buckets: prometheus.DefBuckets,
+		}, []string{"provider", "model", "status"}),
+		llmTokens: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_llm_tokens_total",
+			Help: "LLM tokens reported by the provider; cost must be derived from an approved price catalog.",
+		}, []string{"provider", "model", "type"}),
+		readinessChecks: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "watchops_readiness_check",
+			Help: "Latest readiness state for each bounded dependency check (1 ready, 0 not ready).",
+		}, []string{"check"}),
 		chatRequests: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "watchops_chat_requests_total",
 			Help: "Total number of WatchOps-Lite chat requests.",
@@ -164,6 +191,9 @@ func New() *Collector {
 			Name: "watchops_campus_retrieval_duration_seconds", Help: "Campus retrieval latency by stage.",
 			Buckets: prometheus.DefBuckets,
 		}, []string{"mode", "stage"}),
+		campusRetrievalOutcomes: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "watchops_campus_retrieval_outcomes_total", Help: "Campus retrieval outcomes by mode.",
+		}, []string{"mode", "outcome"}),
 		campusEvidenceCandidates: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: "watchops_campus_evidence_candidates", Help: "Campus evidence counts by governance stage.",
 			Buckets: []float64{0, 1, 2, 5, 10, 20, 50, 100},
@@ -279,6 +309,11 @@ func New() *Collector {
 	registry.MustRegister(
 		collector.httpRequests,
 		collector.httpDuration,
+		collector.httpInFlight,
+		collector.llmRequests,
+		collector.llmDuration,
+		collector.llmTokens,
+		collector.readinessChecks,
 		collector.chatRequests,
 		collector.chatDuration,
 		collector.toolCalls,
@@ -298,6 +333,7 @@ func New() *Collector {
 		collector.campusActivations,
 		collector.campusRetrievalCandidates,
 		collector.campusRetrievalDuration,
+		collector.campusRetrievalOutcomes,
 		collector.campusEvidenceCandidates,
 		collector.campusEvidenceCoverage,
 		collector.campusEvidenceDuration,
@@ -355,6 +391,31 @@ func ObserveHTTPRequest(method, route, status string, duration time.Duration) {
 	if collector := current(); collector != nil {
 		collector.httpRequests.WithLabelValues(method, route, status).Inc()
 		collector.httpDuration.WithLabelValues(method, route).Observe(duration.Seconds())
+	}
+}
+
+func AddHTTPInFlight(delta float64) {
+	if collector := current(); collector != nil {
+		collector.httpInFlight.Add(delta)
+	}
+}
+
+func ObserveLLM(provider, model, status string, duration time.Duration, promptTokens, completionTokens int) {
+	if collector := current(); collector != nil {
+		collector.llmRequests.WithLabelValues(provider, model, status).Inc()
+		collector.llmDuration.WithLabelValues(provider, model, status).Observe(duration.Seconds())
+		collector.llmTokens.WithLabelValues(provider, model, "prompt").Add(float64(promptTokens))
+		collector.llmTokens.WithLabelValues(provider, model, "completion").Add(float64(completionTokens))
+	}
+}
+
+func SetReadinessCheck(name string, ready bool) {
+	if collector := current(); collector != nil {
+		value := 0.0
+		if ready {
+			value = 1
+		}
+		collector.readinessChecks.WithLabelValues(name).Set(value)
 	}
 }
 
@@ -468,6 +529,11 @@ func ObserveCampusRetrieval(mode string, bm25, dense, fusion, reranked, preValid
 		}
 		collector.campusRetrievalDuration.WithLabelValues(mode, "fact_validation").Observe(factValidation.Seconds())
 		collector.campusRetrievalDuration.WithLabelValues(mode, "total").Observe(total.Seconds())
+		outcome := "non_empty"
+		if postValidation == 0 {
+			outcome = "empty"
+		}
+		collector.campusRetrievalOutcomes.WithLabelValues(mode, outcome).Inc()
 	}
 }
 

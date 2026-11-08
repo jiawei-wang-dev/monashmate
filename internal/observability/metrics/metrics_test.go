@@ -13,6 +13,9 @@ func TestCollectorExposesRecordedMetrics(t *testing.T) {
 	t.Cleanup(func() { SetDefault(nil) })
 
 	ObserveHTTPRequest("GET", "/healthz", "200", 10*time.Millisecond)
+	AddHTTPInFlight(1)
+	ObserveLLM("openai_compatible", "test-model", "success", 12*time.Millisecond, 8, 2)
+	SetReadinessCheck("mysql_ping", true)
 	ObserveChat(true, 20*time.Millisecond)
 	ObserveTool("query_logs", "", 30*time.Millisecond)
 	ObserveTool("query_logs", "TOOL_TIMEOUT", 40*time.Millisecond)
@@ -27,6 +30,7 @@ func TestCollectorExposesRecordedMetrics(t *testing.T) {
 	IncCampusIndexRetry()
 	ObserveCampusESBulk(true, 4, 60*time.Millisecond)
 	ObserveCampusActivation(true)
+	ObserveCampusRetrieval("hybrid", 2, 2, 2, 0, 2, 0, time.Millisecond, 3*time.Millisecond)
 	ObserveCampusEvidence(5, 3, 2, 2, false, 1, 15*time.Millisecond)
 	ObserveCampusSessionLoad("hit", time.Millisecond)
 	ObserveCampusSessionConflict()
@@ -44,6 +48,10 @@ func TestCollectorExposesRecordedMetrics(t *testing.T) {
 	}
 	for _, expected := range []string{
 		`watchops_http_requests_total{method="GET",route="/healthz",status="200"} 1`,
+		`watchops_http_requests_in_flight 1`,
+		`watchops_llm_requests_total{model="test-model",provider="openai_compatible",status="success"} 1`,
+		`watchops_llm_tokens_total{model="test-model",provider="openai_compatible",type="prompt"} 8`,
+		`watchops_readiness_check{check="mysql_ping"} 1`,
 		`watchops_chat_requests_total{status="success"} 1`,
 		`watchops_tool_calls_total{status="success",tool="query_logs"} 1`,
 		`watchops_tool_errors_total{error_code="TOOL_TIMEOUT",tool="query_logs"} 1`,
@@ -57,6 +65,7 @@ func TestCollectorExposesRecordedMetrics(t *testing.T) {
 		`watchops_campus_index_retries_total 1`,
 		`watchops_campus_chunks_indexed_total 4`,
 		`watchops_campus_activation_total{status="success"} 1`,
+		`watchops_campus_retrieval_outcomes_total{mode="hybrid",outcome="empty"} 1`,
 		`watchops_campus_evidence_coverage_total{status="partial"} 1`,
 		`watchops_campus_evidence_candidates_count{stage="allowlist"} 1`,
 		`watchops_campus_session_conflicts_total 1`,
@@ -76,6 +85,9 @@ func TestCollectorExposesRecordedMetrics(t *testing.T) {
 func TestDisabledDefaultIsNoOp(t *testing.T) {
 	SetDefault(nil)
 	ObserveHTTPRequest("GET", "/healthz", "200", time.Millisecond)
+	AddHTTPInFlight(1)
+	ObserveLLM("openai_compatible", "model", "error", time.Millisecond, 0, 0)
+	SetReadinessCheck("mysql", false)
 	ObserveChat(false, time.Millisecond)
 	ObserveTool("query_logs", "TOOL_INTERNAL", time.Millisecond)
 	ObserveRAGSearch("bm25", time.Millisecond)

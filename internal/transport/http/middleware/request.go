@@ -19,6 +19,8 @@ var requestSequence atomic.Uint64
 func RequestLogger(logger *slog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		started := time.Now()
+		runtimemetrics.AddHTTPInFlight(1)
+		defer runtimemetrics.AddHTTPInFlight(-1)
 		requestID := c.GetHeader(requestIDHeader)
 		if requestID == "" {
 			requestID = fmt.Sprintf("req-%d-%d", started.UnixMilli(), requestSequence.Add(1))

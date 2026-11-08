@@ -1,37 +1,95 @@
 groups:
-  - name: watchops-demo-alerts
-    interval: 5s
+  - name: monashmate-production
+    interval: 30s
     rules:
-      - alert: CheckoutHighErrorRate
-        expr: watchops_checkout_error_rate{service="checkout"} > 0.05
-        for: 10s
-        labels:
-          service: checkout
-          severity: critical
+      - alert: WatchOpsAPIUnavailable
+        expr: up{job="watchops-lite"} == 0
+        for: 2m
+        labels: {severity: critical, component: api}
         annotations:
-          summary: Checkout error rate is above 5%.
-      - alert: CheckoutHighLatency
-        expr: watchops_checkout_p95_latency_seconds{service="checkout"} > 1
-        for: 10s
-        labels:
-          service: checkout
-          severity: warning
+          summary: WatchOps-Lite API metrics target is unavailable.
+          runbook: PHASE_14_OPERATIONS_RUNBOOK.md#incident-response
+
+      - alert: WatchOpsHighHTTPErrorRate
+        expr: (sum(rate(watchops_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(watchops_http_requests_total[5m])), 0.001)) > 0.05
+        for: 10m
+        labels: {severity: warning, component: api}
         annotations:
-          summary: Checkout p95 latency is above one second.
-      - alert: PaymentTimeoutSpike
-        expr: watchops_checkout_timeout_total{service="checkout"} > 20
-        for: 10s
-        labels:
-          service: checkout
-          dependency: payment
-          severity: critical
+          summary: HTTP 5xx error ratio is above 5%.
+
+      - alert: WatchOpsHighHTTPP95Latency
+        expr: histogram_quantile(0.95, sum by (le) (rate(watchops_http_request_duration_seconds_bucket[5m]))) > 2
+        for: 10m
+        labels: {severity: warning, component: api}
         annotations:
-          summary: Checkout payment dependency timeouts are elevated.
-      - alert: RedisLatencyHigh
-        expr: watchops_redis_latency_seconds{service="redis"} > 0.1
-        for: 10s
-        labels:
-          service: redis
-          severity: warning
+          summary: API p95 latency is above two seconds.
+
+      - alert: WatchOpsMySQLUnavailable
+        expr: watchops_readiness_check{check=~"mysql|mysql_ping"} == 0
+        for: 2m
+        labels: {severity: critical, component: mysql}
         annotations:
-          summary: Redis latency is above 100 milliseconds.
+          summary: MySQL readiness check is failing.
+
+      - alert: WatchOpsRedisUnavailable
+        expr: watchops_readiness_check{check=~"redis|redis_ping"} == 0
+        for: 2m
+        labels: {severity: critical, component: redis}
+        annotations:
+          summary: Redis readiness check is failing.
+
+      - alert: WatchOpsElasticsearchUnavailable
+        expr: watchops_readiness_check{check=~"elasticsearch|elasticsearch_ping"} == 0
+        for: 2m
+        labels: {severity: critical, component: elasticsearch}
+        annotations:
+          summary: Elasticsearch readiness check is failing.
+
+      - alert: WatchOpsParserUnavailable
+        expr: watchops_readiness_check{check="parser"} == 0
+        for: 2m
+        labels: {severity: critical, component: parser}
+        annotations:
+          summary: Parser runtime or worker is unavailable.
+
+      - alert: WatchOpsIndexQueueBacklog
+        expr: watchops_campus_index_stream_pending > 100
+        for: 10m
+        labels: {severity: warning, component: indexing}
+        annotations:
+          summary: Campus indexing queue backlog exceeds 100 messages.
+
+      - alert: WatchOpsLLMProviderFailureRatio
+        expr: (sum(rate(watchops_llm_requests_total{status!="success"}[10m])) / clamp_min(sum(rate(watchops_llm_requests_total[10m])), 0.001)) > 0.20
+        for: 10m
+        labels: {severity: warning, component: llm}
+        annotations:
+          summary: LLM provider failure ratio is above 20%.
+
+      - alert: WatchOpsLLMTimeoutSpike
+        expr: sum(rate(watchops_llm_requests_total{status="timeout"}[10m])) > 0.05
+        for: 10m
+        labels: {severity: warning, component: llm}
+        annotations:
+          summary: LLM provider timeouts are elevated.
+
+      - alert: WatchOpsLLMTokenUsageAnomaly
+        expr: sum(increase(watchops_llm_tokens_total[1h])) > 100000
+        for: 5m
+        labels: {severity: warning, component: llm}
+        annotations:
+          summary: LLM token usage exceeded the provisional hourly budget threshold.
+
+      - alert: WatchOpsAgentTimeoutSpike
+        expr: sum(rate(watchops_campus_department_stops_total{reason=~"timeout|deadline"}[10m])) > 0.05
+        for: 10m
+        labels: {severity: warning, component: agent}
+        annotations:
+          summary: Department Agent timeout stops are elevated.
+
+      - alert: WatchOpsEvidenceVerificationDegraded
+        expr: sum(rate(watchops_campus_evidence_coverage_total{status="partial"}[10m])) > 0.10
+        for: 10m
+        labels: {severity: warning, component: evidence}
+        annotations:
+          summary: Partial evidence coverage is elevated.

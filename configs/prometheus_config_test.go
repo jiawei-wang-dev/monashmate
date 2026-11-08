@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestPrometheusConfigLoadsDemoAlertRules(t *testing.T) {
+func TestPrometheusConfigLoadsProductionAlertRules(t *testing.T) {
 	config, err := os.ReadFile("prometheus.yml")
 	if err != nil {
 		t.Fatalf("read prometheus.yml: %v", err)
@@ -23,10 +23,14 @@ func TestPrometheusConfigLoadsDemoAlertRules(t *testing.T) {
 		t.Fatalf("read alert_rules.yml: %v", err)
 	}
 	for _, name := range []string{
-		"CheckoutHighErrorRate",
-		"CheckoutHighLatency",
-		"PaymentTimeoutSpike",
-		"RedisLatencyHigh",
+		"WatchOpsAPIUnavailable",
+		"WatchOpsMySQLUnavailable",
+		"WatchOpsRedisUnavailable",
+		"WatchOpsElasticsearchUnavailable",
+		"WatchOpsParserUnavailable",
+		"WatchOpsLLMProviderFailureRatio",
+		"WatchOpsAgentTimeoutSpike",
+		"WatchOpsLLMTokenUsageAnomaly",
 	} {
 		if !strings.Contains(string(rules), "alert: "+name) {
 			t.Fatalf("alert_rules.yml is missing %q", name)

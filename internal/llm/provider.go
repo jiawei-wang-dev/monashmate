@@ -12,6 +12,7 @@ import (
 	openai "github.com/cloudwego/eino-ext/components/model/openai"
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
+	runtimemetrics "github.com/jiawei-wang-dev/WatchOps-Lite/internal/observability/metrics"
 )
 
 type Config struct {
@@ -138,10 +139,12 @@ func (p *Provider) Generate(ctx context.Context, input []*schema.Message, opts .
 	latency := time.Since(started)
 	if err != nil {
 		p.record(nil, latency, false)
+		runtimemetrics.ObserveLLM(p.provider, p.model, metricStatus(err), latency, 0, 0)
 		return nil, classifyError(err, p.apiKey)
 	}
 	if response == nil || responseEmpty(response) {
 		p.record(nil, latency, false)
+		runtimemetrics.ObserveLLM(p.provider, p.model, "invalid_response", latency, 0, 0)
 		return nil, &ProviderError{Category: ErrInvalidResponse, Message: "assistant response has no content or tool calls"}
 	}
 	if response.Extra == nil {
@@ -150,7 +153,27 @@ func (p *Provider) Generate(ctx context.Context, input []*schema.Message, opts .
 	response.Extra["llm-provider"] = p.provider
 	response.Extra["llm-model"] = p.model
 	p.record(response, latency, true)
+	promptTokens, completionTokens := responseTokens(response)
+	runtimemetrics.ObserveLLM(p.provider, p.model, "success", latency, promptTokens, completionTokens)
 	return response, nil
+}
+
+func responseTokens(response *schema.Message) (int, int) {
+	if response == nil || response.ResponseMeta == nil || response.ResponseMeta.Usage == nil {
+		return 0, 0
+	}
+	return response.ResponseMeta.Usage.PromptTokens, response.ResponseMeta.Usage.CompletionTokens
+}
+
+func metricStatus(err error) string {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return "timeout"
+	case errors.Is(err, context.Canceled):
+		return "canceled"
+	default:
+		return "error"
+	}
 }
 
 func responseEmpty(response *schema.Message) bool {
@@ -163,11 +186,15 @@ func (p *Provider) Stream(ctx context.Context, input []*schema.Message, opts ...
 	started := time.Now()
 	stream, err := p.delegate.Stream(ctx, input, opts...)
 	if err != nil {
-		p.record(nil, time.Since(started), false)
+		latency := time.Since(started)
+		p.record(nil, latency, false)
+		runtimemetrics.ObserveLLM(p.provider, p.model, metricStatus(err), latency, 0, 0)
 		return nil, classifyError(err, p.apiKey)
 	}
 	// 流式用量只有在读完后才完整；调用方拥有 reader 生命周期，这里不提前消费或复制流。
-	p.record(nil, time.Since(started), true)
+	latency := time.Since(started)
+	p.record(nil, latency, true)
+	runtimemetrics.ObserveLLM(p.provider, p.model, "success", latency, 0, 0)
 	return stream, nil
 }
 
