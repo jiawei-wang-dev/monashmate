@@ -1,6 +1,6 @@
 # Phase 14 Docker Release Evidence
 
-Date: 2026-11-08 (Australia/Melbourne)  
+Date: 2026-11-08 (Australia/Melbourne)
 Baseline Git revision: `222e88a619a5dd2a646a7ed08717627129453199`
 
 ## Build result

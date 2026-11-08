@@ -1,6 +1,6 @@
 # Phase 14 Production Operations Readiness
 
-Date: 2026-11-08  
+Date: 2026-11-08
 Starting revision: `222e88a619a5dd2a646a7ed08717627129453199`
 
 ## Acceptance gates
