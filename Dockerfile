@@ -27,4 +27,6 @@ FROM parser-runtime AS runtime
 COPY --from=builder /out/server /usr/local/bin/server
 COPY --from=builder /out/index-worker /usr/local/bin/index-worker
 COPY --from=builder /out/campus-retention /usr/local/bin/campus-retention
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+    CMD ["python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
 ENTRYPOINT ["/usr/local/bin/server"]

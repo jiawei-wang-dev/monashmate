@@ -33,7 +33,7 @@ services:
     restart: unless-stopped
 
   mysql:
-    image: mysql:8.4.10
+    image: mysql:8.4.13
     environment:
       MYSQL_ROOT_PASSWORD: ${WATCHOPS_MYSQL_ROOT_PASSWORD:?set WATCHOPS_MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${WATCHOPS_MYSQL_DATABASE:-watchops_lite}
@@ -75,10 +75,12 @@ services:
       WATCHOPS_ELASTICSEARCH_ADDRESSES: http://elasticsearch:9200
       WATCHOPS_AUTH_ENABLED: "true"
       WATCHOPS_AUTH_HMAC_SECRET: ${WATCHOPS_AUTH_HMAC_SECRET:?set WATCHOPS_AUTH_HMAC_SECRET}
+      SILICONFLOW_API_KEY: ${SILICONFLOW_API_KEY:?set SILICONFLOW_API_KEY}
       WATCHOPS_CAMPUS_RELEASE_MODE: legacy
       WATCHOPS_CAMPUS_KILL_SWITCH: "true"
       WATCHOPS_CAMPUS_PARSER_PYTHON: python3
       WATCHOPS_CAMPUS_PARSER_WORKER_PATH: workers/parser-python/worker.py
+      WATCHOPS_RUNTIME_METRICS_ENABLED: "true"
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
@@ -86,6 +88,14 @@ services:
       interval: 10s
       timeout: 3s
       retries: 20
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     restart: unless-stopped
 
   index-worker:
@@ -113,6 +123,14 @@ services:
       WATCHOPS_EMBEDDING_MODEL: ${WATCHOPS_EMBEDDING_MODEL:-BAAI/bge-m3}
       WATCHOPS_EMBEDDING_API_KEY_ENV: SILICONFLOW_API_KEY
       SILICONFLOW_API_KEY: ${SILICONFLOW_API_KEY:?set SILICONFLOW_API_KEY}
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     restart: unless-stopped
 
   retention:
@@ -128,6 +146,12 @@ services:
     environment:
       WATCHOPS_MYSQL_ENABLED: "true"
       WATCHOPS_MYSQL_DSN: ${WATCHOPS_MYSQL_USER:-watchops}:${WATCHOPS_MYSQL_PASSWORD:?set WATCHOPS_MYSQL_PASSWORD}@tcp(mysql:3306)/${WATCHOPS_MYSQL_DATABASE:-watchops_lite}?parseTime=true
+    init: true
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     restart: "no"
 
   jaeger:
@@ -171,9 +195,9 @@ services:
     depends_on:
       - prometheus
     environment:
-      GF_AUTH_ANONYMOUS_ENABLED: "true"
-      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
-      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SECURITY_ADMIN_USER: ${WATCHOPS_GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${WATCHOPS_GRAFANA_ADMIN_PASSWORD:?set WATCHOPS_GRAFANA_ADMIN_PASSWORD}
     ports:
       - "127.0.0.1:3000:3000"
     volumes:

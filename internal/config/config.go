@@ -556,11 +556,15 @@ func applyEnvironment(cfg *Config) error {
 	setString("LOG_LEVEL", &cfg.Log.Level)
 	setString("REDIS_ADDRESS", &cfg.Redis.Address)
 	setString("REDIS_USERNAME", &cfg.Redis.Username)
-	setString("REDIS_PASSWORD", &cfg.Redis.Password)
+	if err := setSecretString("REDIS_PASSWORD", &cfg.Redis.Password); err != nil {
+		return err
+	}
 	setString("SUMMARY_MODE", &cfg.Summary.Mode)
 	setString("SUMMARY_PROMPT_VERSION", &cfg.Summary.PromptVersion)
 	setString("ELASTICSEARCH_USERNAME", &cfg.Elasticsearch.Username)
-	setString("ELASTICSEARCH_PASSWORD", &cfg.Elasticsearch.Password)
+	if err := setSecretString("ELASTICSEARCH_PASSWORD", &cfg.Elasticsearch.Password); err != nil {
+		return err
+	}
 	setString("ELASTICSEARCH_KNOWLEDGE_INDEX", &cfg.Elasticsearch.KnowledgeIndex)
 	setString("KNOWLEDGE_RETRIEVAL_MODE", &cfg.Knowledge.RetrievalMode)
 	setString("EMBEDDING_PROVIDER", &cfg.Embedding.Provider)
@@ -580,7 +584,9 @@ func applyEnvironment(cfg *Config) error {
 	setString("TRACES_BACKEND", &cfg.Traces.Backend)
 	setString("TRACES_BASE_URL", &cfg.Traces.BaseURL)
 	setString("TRACES_DEFAULT_SERVICE", &cfg.Traces.DefaultService)
-	setString("MYSQL_DSN", &cfg.MySQL.DSN)
+	if err := setSecretString("MYSQL_DSN", &cfg.MySQL.DSN); err != nil {
+		return err
+	}
 	setString("CAMPUS_INDEX_NAME", &cfg.CampusPublishing.IndexName)
 	setString("CAMPUS_RETRIEVAL_MODE", &cfg.CampusRetrieval.Mode)
 	setString("CAMPUS_STREAM_KEY", &cfg.CampusPublishing.StreamKey)
@@ -590,7 +596,9 @@ func applyEnvironment(cfg *Config) error {
 	setString("CAMPUS_PARSER_PYTHON", &cfg.CampusIngestion.PythonExecutable)
 	setString("CAMPUS_PARSER_WORKER_PATH", &cfg.CampusIngestion.PythonWorkerPath)
 	setString("CAMPUS_RELEASE_MODE", &cfg.CampusRelease.Mode)
-	setString("AUTH_HMAC_SECRET", &cfg.Auth.HMACSecret)
+	if err := setSecretString("AUTH_HMAC_SECRET", &cfg.Auth.HMACSecret); err != nil {
+		return err
+	}
 	setString("AGENT_MODE", &cfg.Agent.Mode)
 	setString("AGENT_PROMPT_VERSION", &cfg.Agent.PromptVersion)
 	setString("INTENT_MODE", &cfg.Intent.Mode)
@@ -949,6 +957,41 @@ func setString(name string, target *string) {
 	if value, ok := lookup(name); ok {
 		*target = value
 	}
+}
+
+func setSecretString(name string, target *string) error {
+	value, valueSet := lookup(name)
+	fileName, fileSet := lookup(name + "_FILE")
+	valueSet = valueSet && value != ""
+	fileSet = fileSet && fileName != ""
+	if valueSet && fileSet {
+		return fmt.Errorf("%s%s and %s%s are mutually exclusive", envPrefix, name, envPrefix, name+"_FILE")
+	}
+	if valueSet {
+		*target = value
+		return nil
+	}
+	if !fileSet {
+		return nil
+	}
+	file, err := os.Open(fileName)
+	if err != nil {
+		return fmt.Errorf("read %s%s: %w", envPrefix, name+"_FILE", err)
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, 64<<10+1))
+	if err != nil {
+		return fmt.Errorf("read %s%s: %w", envPrefix, name+"_FILE", err)
+	}
+	if len(data) > 64<<10 {
+		return fmt.Errorf("%s%s exceeds 65536 bytes", envPrefix, name+"_FILE")
+	}
+	secret := strings.TrimSpace(string(data))
+	if secret == "" {
+		return fmt.Errorf("%s%s is empty", envPrefix, name+"_FILE")
+	}
+	*target = secret
+	return nil
 }
 
 func setUnprefixedString(name string, target *string) {

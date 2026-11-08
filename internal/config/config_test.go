@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -329,6 +330,55 @@ func TestLoadAppliesRedisAndSessionEnvironment(t *testing.T) {
 		cfg.Session.SummaryThreshold != 16 ||
 		cfg.Session.TTL.Value() != 48*time.Hour {
 		t.Fatalf("Session config = %#v, want environment overrides", cfg.Session)
+	}
+}
+
+func TestLoadReadsSecretsFromMountedFiles(t *testing.T) {
+	directory := t.TempDir()
+	configPath := filepath.Join(directory, "config.json")
+	if err := os.WriteFile(configPath, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	secretPath := filepath.Join(directory, "redis-password")
+	if err := os.WriteFile(secretPath, []byte("mounted-secret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WATCHOPS_REDIS_PASSWORD_FILE", secretPath)
+
+	cfg, err := Load(configPath)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Redis.Password != "mounted-secret" {
+		t.Fatalf("Redis password was not read from mounted secret")
+	}
+}
+
+func TestLoadRejectsAmbiguousOrEmptyMountedSecrets(t *testing.T) {
+	directory := t.TempDir()
+	configPath := filepath.Join(directory, "config.json")
+	if err := os.WriteFile(configPath, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	secretPath := filepath.Join(directory, "secret")
+	if err := os.WriteFile(secretPath, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WATCHOPS_AUTH_HMAC_SECRET", "inline-secret")
+	t.Setenv("WATCHOPS_AUTH_HMAC_SECRET_FILE", secretPath)
+	if _, err := Load(configPath); err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
+		t.Fatalf("Load() error = %v, want mutually exclusive secret sources", err)
+	}
+
+	t.Setenv("WATCHOPS_AUTH_HMAC_SECRET", "")
+	t.Setenv("WATCHOPS_AUTH_HMAC_SECRET_FILE", "")
+	emptyPath := filepath.Join(directory, "empty")
+	if err := os.WriteFile(emptyPath, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WATCHOPS_REDIS_PASSWORD_FILE", emptyPath)
+	if _, err := Load(configPath); err == nil || !strings.Contains(err.Error(), "is empty") {
+		t.Fatalf("Load() error = %v, want empty mounted secret error", err)
 	}
 }
 

@@ -34,7 +34,14 @@ type RouterDependencies struct {
 
 func NewRouter(logger *slog.Logger, serviceName string, dependencies RouterDependencies) *gin.Engine {
 	router := gin.New()
+	// Client IP is not part of authorization and no forwarded headers are
+	// trusted by default. A platform-specific ingress allowlist must be an
+	// explicit deployment decision.
+	if err := router.SetTrustedProxies(nil); err != nil {
+		panic("disable trusted proxies: " + err.Error())
+	}
 	router.Use(
+		middleware.SecurityHeaders(),
 		middleware.RequestLogger(logger),
 		middleware.TraceRequests(),
 		middleware.Recover(logger),

@@ -44,6 +44,9 @@ func TestRouterServesHealthCheck(t *testing.T) {
 	if got := recorder.Header().Get("X-Request-ID"); got != "req-test" {
 		t.Fatalf("X-Request-ID = %q, want req-test", got)
 	}
+	if got := recorder.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("X-Content-Type-Options = %q, want nosniff", got)
+	}
 
 	var body struct {
 		Status  string `json:"status"`
