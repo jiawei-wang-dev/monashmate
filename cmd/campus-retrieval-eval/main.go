@@ -29,6 +29,7 @@ func main() {
 func run() error {
 	configPath := flag.String("config", configPathFromEnvironment(), "path to JSON configuration")
 	datasetPath := flag.String("dataset", "testdata/eval/real_document_qa.json", "campus QA dataset")
+	showRanks := flag.Bool("show-ranks", false, "write the first relevant rank per case to stderr")
 	flag.Parse()
 	cfg, err := config.Load(*configPath)
 	if err != nil {
@@ -110,7 +111,16 @@ func run() error {
 			if err != nil {
 				return fmt.Errorf("%s case %s: %w", experiment.name, item.ID, err)
 			}
+			for _, result := range response.Results {
+				if result.DepartmentID != item.DepartmentID {
+					return fmt.Errorf("%s case %s: result outside requested department", experiment.name, item.ID)
+				}
+			}
 			results[item.ID] = response.Results
+			if *showRanks {
+				fmt.Fprintf(os.Stderr, "%s %s first_relevant_rank=%d\n", experiment.name, item.ID,
+					evaluation.FirstRelevantRank(item, response.Results))
+			}
 		}
 		output[experiment.name] = evaluation.Calculate(cases, results)
 	}

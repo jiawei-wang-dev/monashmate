@@ -51,13 +51,7 @@ func Calculate(cases []Case, results map[string][]retrieval.Result) Metrics {
 		if len(item.RelevantFiles) == 0 {
 			ndcgAvailable = false
 		}
-		rank := 0
-		for index, result := range results[item.ID] {
-			if slices.Contains(item.RelevantFiles, result.SourceFilename) {
-				rank = index + 1
-				break
-			}
-		}
+		rank := FirstRelevantRank(item, results[item.ID])
 		if rank > 0 && rank <= 5 {
 			hits++
 		}
@@ -75,6 +69,16 @@ func Calculate(cases []Case, results map[string][]retrieval.Result) Metrics {
 		metrics.NDCGAt5 = &value
 	}
 	return metrics
+}
+
+// FirstRelevantRank returns the one-based rank, or zero when no judged file was retrieved.
+func FirstRelevantRank(item Case, results []retrieval.Result) int {
+	for index, result := range results {
+		if slices.Contains(item.RelevantFiles, result.SourceFilename) {
+			return index + 1
+		}
+	}
+	return 0
 }
 
 // ndcgAt5 uses the dataset's explicit relevant_files entries as binary
