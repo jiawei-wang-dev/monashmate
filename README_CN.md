@@ -1,4 +1,6 @@
-# WatchOps-Lite
+# MonashMate
+
+Campus administration assistant built on the WatchOps-Lite runtime. The legacy OnCall runtime is documented below.
 
 [English](README.md) | [简体中文](README_CN.md)
 

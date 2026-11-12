@@ -13,6 +13,7 @@ var (
 	ErrInvalidArgument = errors.New("invalid campus memory argument")
 	ErrForbidden       = errors.New("campus memory operation forbidden")
 	ErrUnavailable     = errors.New("campus memory store unavailable")
+	ErrNotFound        = errors.New("campus memory not found")
 )
 
 type Type string

@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -13,7 +14,12 @@ import (
 
 type factStub struct {
 	summaries []fact.DocumentSummary
+	versions  []fact.DocumentVersion
 	archived  string
+}
+
+func (s *factStub) ListDocumentVersions(context.Context, string) ([]fact.DocumentVersion, error) {
+	return s.versions, nil
 }
 
 func (s *factStub) ListDocumentSummaries(context.Context, []fact.DepartmentID, fact.VersionStatus) ([]fact.DocumentSummary, error) {
@@ -76,5 +82,42 @@ func TestUploadDelegatesToIngestionAndArchiveDelegatesToFactService(t *testing.T
 	}
 	if facts.archived != "doc" {
 		t.Fatalf("archived=%q", facts.archived)
+	}
+}
+
+func TestUploadNewVersionPreservesDocumentAndSupersedesActive(t *testing.T) {
+	facts := &factStub{
+		summaries: []fact.DocumentSummary{{Document: fact.Document{ID: "doc", DepartmentID: fact.DepartmentZFXY}}},
+		versions: []fact.DocumentVersion{{ID: "pending", Version: "1.5", Status: fact.VersionPending},
+			{ID: "active", Version: "1.0", Status: fact.VersionActive}},
+	}
+	ingest := &ingestStub{}
+	service, err := NewService(facts, ingest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal := auth.Principal{UserID: "admin", Role: auth.RoleDepartmentAdmin,
+		DepartmentScope: auth.NewDepartmentScope(false, []fact.DepartmentID{fact.DepartmentZFXY})}
+	command := UploadCommand{DocumentID: "doc", DepartmentID: fact.DepartmentZFXY,
+		VersionLabel: " 2.0 ", Filename: "policy.txt", Content: strings.NewReader("revised")}
+	if _, err := service.Upload(context.Background(), principal, command); err != nil {
+		t.Fatal(err)
+	}
+	if ingest.command.CreateDocument || ingest.command.DocumentID != "doc" ||
+		ingest.command.VersionLabel != "2.0" || ingest.command.SupersedesVersionID != "active" {
+		t.Fatalf("incorrect version command: %#v", ingest.command)
+	}
+	command.VersionLabel = " 1.5 "
+	if _, err := service.Upload(context.Background(), principal, command); err != ErrInvalidArgument {
+		t.Fatalf("duplicate version error = %v", err)
+	}
+	command.DepartmentID = fact.DepartmentHQAQ
+	if _, err := service.Upload(context.Background(), principal, command); !errors.Is(err, auth.ErrForbidden) {
+		t.Fatalf("cross-department version error = %v", err)
+	}
+	otherDepartment := auth.Principal{UserID: "other", Role: auth.RoleDepartmentAdmin,
+		DepartmentScope: auth.NewDepartmentScope(false, []fact.DepartmentID{fact.DepartmentHQAQ})}
+	if _, err := service.ListDocumentVersions(context.Background(), otherDepartment, "doc"); !errors.Is(err, auth.ErrForbidden) {
+		t.Fatalf("cross-department version history error = %v", err)
 	}
 }

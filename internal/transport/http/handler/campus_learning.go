@@ -15,6 +15,27 @@ import (
 
 type CampusFeedbackExecutor interface {
 	CreateCompatibilityFeedback(context.Context, auth.Principal, learning.CompatibilityFeedbackInput) (string, error)
+	CreateCompatibilitySignal(context.Context, auth.Principal, learning.CompatibilityFeedbackInput) (string, error)
+}
+
+func (h *CampusFeedback) CreateImplicit(c *gin.Context) {
+	principal, ok := campusPrincipal(c)
+	if !ok {
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 64<<10)
+	var request compat.CampusFeedbackRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		compat.Error(c, http.StatusBadRequest, "invalid request")
+		return
+	}
+	received, err := h.executor.CreateCompatibilitySignal(c.Request.Context(), principal, learning.CompatibilityFeedbackInput{
+		SessionID: request.SessionID, Query: request.Query, Answer: request.Answer, Signal: request.Signal})
+	if err != nil {
+		campusLearningError(c, err)
+		return
+	}
+	compat.Success(c, http.StatusOK, gin.H{"received": received})
 }
 
 type CampusFeedback struct{ executor CampusFeedbackExecutor }

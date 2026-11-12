@@ -39,7 +39,14 @@ func (r *Runtime) routeNode(ctx context.Context, _ nodeSignal) (nodeSignal, erro
 		proposal, err = r.routeModel.Plan(ctx, RouteModelInput{Query: snapshot.RawQuery, Intent: snapshot.Intent,
 			Structured: snapshot.StructuredInput, Departments: fact.FrozenDepartments()})
 		if err != nil {
-			proposal = RouteProposal{Reasons: []string{"route_model_unavailable"}}
+			// Routing is a bounded policy decision, not answer generation. If the
+			// provider returns malformed JSON after intent extraction succeeded,
+			// reuse the deterministic department policy and still apply every
+			// authorization/scope check below. This avoids turning a valid campus
+			// question into an empty answer without weakening access control.
+			proposal, _ = (DeterministicModels{}).Plan(ctx, RouteModelInput{Query: snapshot.RawQuery,
+				Intent: snapshot.Intent, Structured: snapshot.StructuredInput, Departments: fact.FrozenDepartments()})
+			proposal.Reasons = append(proposal.Reasons, "route_model_unavailable", "deterministic_policy_fallback")
 		}
 	}
 	requirements := mergeRequirementTemplate(snapshot.Intent, proposal.Requirements)

@@ -40,11 +40,14 @@ type loginRequest struct {
 }
 
 type compatibilityUser struct {
-	ID       string `json:"id"`
-	Username string `json:"username"`
-	Name     string `json:"name"`
-	Role     string `json:"role"`
-	DeptID   string `json:"dept_id"`
+	ID            string              `json:"id"`
+	Username      string              `json:"username"`
+	Name          string              `json:"name"`
+	Role          string              `json:"role"`
+	DeptID        string              `json:"dept_id"`
+	CampusRole    campusauth.Role     `json:"campus_role"`
+	DepartmentIDs []fact.DepartmentID `json:"department_ids"`
+	GlobalScope   bool                `json:"global_scope"`
 }
 
 type loginResponse struct {
@@ -180,7 +183,8 @@ func compatibilityUserFromPrincipal(principal campusauth.Principal) compatibilit
 	}
 	return compatibilityUser{
 		ID: principal.UserID, Username: principal.Username, Name: principal.DisplayName,
-		Role: role, DeptID: departmentID,
+		Role: role, DeptID: departmentID, CampusRole: principal.Role,
+		DepartmentIDs: append([]fact.DepartmentID{}, principal.DepartmentScope.Departments...), GlobalScope: principal.DepartmentScope.Global,
 	}
 }
 

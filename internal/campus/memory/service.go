@@ -60,6 +60,17 @@ func (s *Service) PutUserMemory(ctx context.Context, principal auth.Principal, v
 	return s.save(ctx, value)
 }
 
+func (s *Service) DeleteUserMemory(ctx context.Context, principal auth.Principal, id string) error {
+	value, err := s.store.Get(ctx, strings.TrimSpace(id))
+	if err != nil {
+		return err
+	}
+	if value.Type != TypeUser || !auth.OwnsResource(principal, value.UserID) {
+		return ErrForbidden
+	}
+	return s.store.Delete(ctx, value.ID, principal.UserID)
+}
+
 func (s *Service) PutOrganizationMemory(ctx context.Context, principal auth.Principal, value Record) error {
 	value.Type = TypeOrganization
 	if value.Scope == ScopeGlobal {

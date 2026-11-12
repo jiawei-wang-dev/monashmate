@@ -167,6 +167,46 @@ func TestIntentProviderFailureUsesSafeFallbackWithoutRouting(t *testing.T) {
 	}
 }
 
+func TestRouteProviderFailureUsesScopedDeterministicPolicy(t *testing.T) {
+	registry, err := department.DefaultConfigRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime := &Runtime{configs: registry}
+	state := CampusGraphState{RequestID: "request", RawQuery: "暴雨天气有哪些安全事项？", AsOf: time.Now().UTC(),
+		Intent: IntentResult{Type: IntentKnowledgeQuery, Entities: IntentEntities{Departments: []fact.DepartmentID{fact.DepartmentHQAQ}}},
+		Principal: auth.Principal{UserID: "student", Role: auth.RoleStudent,
+			DepartmentScope: auth.NewDepartmentScope(false, []fact.DepartmentID{fact.DepartmentHQAQ})}}
+	proposal, err := (DeterministicModels{}).Plan(context.Background(), RouteModelInput{Query: state.RawQuery, Intent: state.Intent,
+		Departments: fact.FrozenDepartments()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	requirements := mergeRequirementTemplate(state.Intent, proposal.Requirements)
+	route, tasks, _ := runtime.validateAndBuildRoute(state, proposal, requirements)
+	if len(tasks) != 1 || tasks[0].DepartmentID != fact.DepartmentHQAQ || len(route.Rejected) != 0 {
+		t.Fatalf("route=%#v tasks=%#v", route, tasks)
+	}
+	state.Principal.DepartmentScope = auth.NewDepartmentScope(false, []fact.DepartmentID{fact.DepartmentJWC})
+	route, tasks, _ = runtime.validateAndBuildRoute(state, proposal, requirements)
+	if len(tasks) != 0 || len(route.Rejected) != 1 || route.Rejected[0].Reason != "principal_scope_denied" {
+		t.Fatalf("out-of-scope route=%#v tasks=%#v", route, tasks)
+	}
+}
+
+func TestIntentDepartmentEntitiesProduceDeterministicRouteProposal(t *testing.T) {
+	intent := IntentResult{Type: IntentKnowledgeQuery,
+		Entities: IntentEntities{Departments: []fact.DepartmentID{fact.DepartmentHQAQ}}}
+	proposal, err := (DeterministicModels{}).Plan(context.Background(), RouteModelInput{
+		Query: "暴雨天气有哪些安全事项？", Intent: intent, Departments: fact.FrozenDepartments()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(proposal.Departments) != 1 || proposal.Departments[0] != fact.DepartmentHQAQ || len(proposal.Requirements) != 1 {
+		t.Fatalf("proposal=%#v", proposal)
+	}
+}
+
 func TestIntentRecognitionHonorsContextCancellation(t *testing.T) {
 	intentStarted := make(chan struct{})
 	runtime := newTestRuntime(t,

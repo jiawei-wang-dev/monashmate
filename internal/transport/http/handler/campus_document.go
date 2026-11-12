@@ -25,6 +25,35 @@ type CampusDocumentExecutor interface {
 
 const defaultCampusDocumentBytes = int64(20 << 20)
 
+type campusVersionLister interface {
+	ListDocumentVersions(context.Context, auth.Principal, string) ([]fact.DocumentVersion, error)
+}
+
+func (h *CampusDocument) Versions(c *gin.Context) {
+	principal, ok := campusPrincipal(c)
+	if !ok {
+		return
+	}
+	lister, ok := h.executor.(campusVersionLister)
+	if !ok {
+		compat.Error(c, http.StatusServiceUnavailable, "version history unavailable")
+		return
+	}
+	versions, err := lister.ListDocumentVersions(c.Request.Context(), principal, c.Param("id"))
+	if err != nil {
+		campusDocumentError(c, err)
+		return
+	}
+	result := make([]gin.H, 0, len(versions))
+	for _, v := range versions {
+		result = append(result, gin.H{"id": v.ID, "document_id": v.DocumentID, "version": v.Version,
+			"status": v.Status, "source_filename": v.SourceFilename, "effective_at": v.EffectiveAt,
+			"expires_at": v.ExpiresAt, "supersedes_version_id": v.SupersedesVersionID,
+			"created_at": v.CreatedAt, "activated_at": v.ActivatedAt, "archived_at": v.ArchivedAt})
+	}
+	compat.Success(c, http.StatusOK, result)
+}
+
 type CampusDocument struct {
 	executor         CampusDocumentExecutor
 	maxDocumentBytes int64
@@ -39,20 +68,21 @@ func NewCampusDocument(executor CampusDocumentExecutor, maximum ...int64) *Campu
 }
 
 type documentResponse struct {
-	ID             string          `json:"_id"`
-	DepartmentID   string          `json:"dept_id"`
-	Title          string          `json:"title"`
-	DocumentType   string          `json:"doc_type"`
-	Version        string          `json:"version,omitempty"`
-	Status         string          `json:"status"`
-	EffectiveAt    any             `json:"effective_date"`
-	ChunkCount     int             `json:"chunk_count"`
-	VectorStatus   string          `json:"vector_status"`
-	PipelineStages []pipelineStage `json:"pipeline_stages"`
-	Source         documentSource  `json:"source"`
-	CreatedAt      any             `json:"created_at"`
-	UpdatedAt      any             `json:"updated_at"`
-	Chunks         []any           `json:"chunks,omitempty"`
+	EffectiveVersion *string         `json:"effective_version"`
+	ID               string          `json:"_id"`
+	DepartmentID     string          `json:"dept_id"`
+	Title            string          `json:"title"`
+	DocumentType     string          `json:"doc_type"`
+	Version          string          `json:"version,omitempty"`
+	Status           string          `json:"status"`
+	EffectiveAt      any             `json:"effective_date"`
+	ChunkCount       int             `json:"chunk_count"`
+	VectorStatus     string          `json:"vector_status"`
+	PipelineStages   []pipelineStage `json:"pipeline_stages"`
+	Source           documentSource  `json:"source"`
+	CreatedAt        any             `json:"created_at"`
+	UpdatedAt        any             `json:"updated_at"`
+	Chunks           []any           `json:"chunks,omitempty"`
 }
 type pipelineStage struct {
 	Key    string `json:"key"`
@@ -124,7 +154,7 @@ func (h *CampusDocument) Upload(c *gin.Context) {
 		return
 	}
 	defer stream.Close()
-	result, err := h.executor.Upload(c.Request.Context(), principal, campusadmin.UploadCommand{DepartmentID: fact.ResolveDepartmentKey(c.PostForm("dept_id")), Filename: file.Filename, Content: stream})
+	result, err := h.executor.Upload(c.Request.Context(), principal, campusadmin.UploadCommand{DocumentID: strings.TrimSpace(c.PostForm("document_id")), VersionLabel: strings.TrimSpace(c.PostForm("version")), DepartmentID: fact.ResolveDepartmentKey(c.PostForm("dept_id")), Filename: file.Filename, Content: stream})
 	if err != nil {
 		campusDocumentError(c, err)
 		return
@@ -177,7 +207,7 @@ func mapDocument(value fact.DocumentSummary, includeChunks bool) documentRespons
 	} else if value.Version.Status == fact.VersionFailed {
 		status = "failed"
 	}
-	result := documentResponse{ID: value.Document.ID, DepartmentID: string(value.Document.DepartmentID), Title: value.Document.Title,
+	result := documentResponse{EffectiveVersion: value.EffectiveVersion, ID: value.Document.ID, DepartmentID: string(value.Document.DepartmentID), Title: value.Document.Title,
 		DocumentType: value.Document.DocumentType, Version: value.Version.Version, Status: string(value.Version.Status), EffectiveAt: value.Version.EffectiveAt,
 		ChunkCount: value.ChunkCount, VectorStatus: status, PipelineStages: []pipelineStage{{Key: "parse", Name: "文档解析", Done: true},
 			{Key: "index", Name: "检索索引", Done: ready, Detail: fmtChunkCount(value.ChunkCount)}}, Source: documentSource{FileName: value.Version.SourceFilename,

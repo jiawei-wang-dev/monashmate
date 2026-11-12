@@ -225,6 +225,34 @@ func (s *Service) CreateCompatibilityFeedback(ctx context.Context, principal aut
 	return signal, nil
 }
 
+func (s *Service) CreateCompatibilitySignal(ctx context.Context, principal auth.Principal,
+	input CompatibilityFeedbackInput) (string, error) {
+	store, ok := s.store.(CompatibilityTraceStore)
+	if !ok {
+		return "", fmt.Errorf("%w: compatibility trace lookup unavailable", ErrUnavailable)
+	}
+	input.SessionID, input.Query = strings.TrimSpace(input.SessionID), strings.TrimSpace(input.Query)
+	if input.SessionID == "" || input.Query == "" || len(input.SessionID) > MaxCompatibilityIDBytes || len(input.Query) > MaxTraceQueryBytes {
+		return "", ErrInvalidArgument
+	}
+	signal := strings.ToLower(strings.TrimSpace(input.Signal))
+	eventTypes := map[string]graph.BusinessEventType{
+		"copy": graph.EventFeedbackCopy, "follow_up": graph.EventFeedbackFollowUp, "abandon": graph.EventFeedbackAbandon,
+	}
+	eventType, exists := eventTypes[signal]
+	if !exists {
+		return "", ErrInvalidArgument
+	}
+	trace, err := store.FindLatestTraceBySession(ctx, principal.UserID, input.SessionID, input.Query)
+	if err != nil {
+		return "", err
+	}
+	if err := s.Append(ctx, trace.Start.TraceID, graph.BusinessTraceEvent{Type: eventType, Outcome: "observed", Payload: map[string]string{"signal": signal}}); err != nil {
+		return "", err
+	}
+	return signal, nil
+}
+
 func (s *Service) CreateCandidateFromFeedback(ctx context.Context, principal auth.Principal, feedbackID,
 	version, configurationRef, description string) (StrategyCandidate, error) {
 	feedback, attributions, err := s.store.GetFeedback(ctx, strings.TrimSpace(feedbackID))

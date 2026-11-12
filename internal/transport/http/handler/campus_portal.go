@@ -1,0 +1,87 @@
+package handler
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/transport/http/compat"
+)
+
+type CampusPortalExecutor interface {
+	Dashboard(context.Context, auth.Principal) (map[string]any, error)
+	Agents(context.Context, auth.Principal) ([]map[string]any, error)
+	Insights(context.Context, auth.Principal) (map[string]any, error)
+	HITLEvidence(context.Context, auth.Principal, string, string) (map[string]any, error)
+	HITLTrace(context.Context, auth.Principal, string) (map[string]any, error)
+}
+
+func (h *CampusPortal) HITLTrace(c *gin.Context) {
+	principal, ok := campusPrincipal(c)
+	if !ok {
+		return
+	}
+	value, err := h.service.HITLTrace(c.Request.Context(), principal, c.Param("id"))
+	if errors.Is(err, sql.ErrNoRows) {
+		compat.Error(c, http.StatusNotFound, "case not found")
+		return
+	}
+	h.respond(c, value, err)
+}
+
+func (h *CampusPortal) HITLEvidence(c *gin.Context) {
+	principal, ok := campusPrincipal(c)
+	if !ok {
+		return
+	}
+	value, err := h.service.HITLEvidence(c.Request.Context(), principal, c.Param("id"), c.Param("evidence_id"))
+	if errors.Is(err, sql.ErrNoRows) {
+		compat.Error(c, http.StatusNotFound, "evidence not available for this case")
+		return
+	}
+	h.respond(c, value, err)
+}
+
+type CampusPortal struct{ service CampusPortalExecutor }
+
+func NewCampusPortal(service CampusPortalExecutor) *CampusPortal {
+	return &CampusPortal{service: service}
+}
+func (h *CampusPortal) Dashboard(c *gin.Context) {
+	principal, ok := campusPrincipal(c)
+	if !ok {
+		return
+	}
+	value, err := h.service.Dashboard(c.Request.Context(), principal)
+	h.respond(c, value, err)
+}
+func (h *CampusPortal) Agents(c *gin.Context) {
+	principal, ok := campusPrincipal(c)
+	if !ok {
+		return
+	}
+	value, err := h.service.Agents(c.Request.Context(), principal)
+	h.respond(c, value, err)
+}
+func (h *CampusPortal) Insights(c *gin.Context) {
+	principal, ok := campusPrincipal(c)
+	if !ok {
+		return
+	}
+	value, err := h.service.Insights(c.Request.Context(), principal)
+	h.respond(c, value, err)
+}
+func (h *CampusPortal) respond(c *gin.Context, value any, err error) {
+	if err != nil {
+		if errors.Is(err, auth.ErrForbidden) {
+			compat.Error(c, http.StatusForbidden, "forbidden")
+			return
+		}
+		compat.Error(c, http.StatusServiceUnavailable, "admin data unavailable")
+		return
+	}
+	compat.Success(c, http.StatusOK, value)
+}

@@ -240,6 +240,33 @@ func TestServiceHidesUnknownUserAndWrongPasswordBehindInvalidCredentials(t *test
 	}
 }
 
+func TestStudentPrincipalHasCampusWideKnowledgeScopeWithoutAdminAccess(t *testing.T) {
+	hash, err := HashPassword("student123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := newMemoryStore(User{ID: "student", Username: "student", DisplayName: "Student", PasswordHash: hash,
+		Role: RoleStudent, Status: UserActive, CreatedAt: time.Now(), UpdatedAt: time.Now()}, nil)
+	manager, err := NewTokenManager(testHMACSecret, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := NewService(store, manager)
+	if err != nil {
+		t.Fatal(err)
+	}
+	login, err := service.Login(context.Background(), "student", "student123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !login.Principal.DepartmentScope.Global || !login.Principal.DepartmentScope.Contains(fact.DepartmentHQAQ) {
+		t.Fatalf("student knowledge scope = %#v", login.Principal.DepartmentScope)
+	}
+	if CanAccessDepartment(login.Principal, fact.DepartmentHQAQ) || HasPermission(login.Principal, PermissionManageDepartmentDocuments) {
+		t.Fatal("campus-wide read scope granted an administrative capability")
+	}
+}
+
 type memoryStore struct {
 	mu     sync.RWMutex
 	user   User

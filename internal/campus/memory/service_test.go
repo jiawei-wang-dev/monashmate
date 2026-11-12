@@ -20,6 +20,25 @@ func (s *storeStub) Save(_ context.Context, value Record) error {
 	return nil
 }
 
+func (s *storeStub) Get(_ context.Context, id string) (Record, error) {
+	for _, value := range s.saved {
+		if value.ID == id {
+			return value, nil
+		}
+	}
+	return Record{}, ErrNotFound
+}
+
+func (s *storeStub) Delete(_ context.Context, id, userID string) error {
+	for index, value := range s.saved {
+		if value.ID == id && value.UserID == userID {
+			s.saved = append(s.saved[:index], s.saved[index+1:]...)
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
 func (s *storeStub) List(_ context.Context, kind Type, userID string, departments []string, limit int) ([]Record, error) {
 	values := append([]Record(nil), s.items[kind]...)
 	if len(values) > limit {

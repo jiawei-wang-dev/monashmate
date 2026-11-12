@@ -128,7 +128,7 @@ func buildFinalResult(state CampusGraphState) CampusFinalResult {
 			Issues: []VerificationIssue{{Code: "CLARIFICATION_REQUIRED", Message: "required input is missing", Blocking: true}}}
 	case state.Intent.Decision == DecisionFallback:
 		result.Outcome = OutcomeFallback
-		result.Answer = "我目前无法把这个问题安全地路由到有权限的校园部门，请补充具体业务或部门信息。"
+		result.Answer = "Which campus service or department is your question about?"
 		result.Verification = VerificationResult{Outcome: VerificationFail, Passed: false, Score: 0,
 			Issues: []VerificationIssue{{Code: "NO_LEGAL_ROUTE", Message: "no authorized department route", Blocking: true}}}
 	case state.Verification.Outcome == VerificationPass:
@@ -141,7 +141,7 @@ func buildFinalResult(state CampusGraphState) CampusFinalResult {
 		result.Answer = appendMissingDisclosure(result.Answer, state.Coverage.Missing)
 	case state.Verification.Outcome == VerificationHITL:
 		result.Outcome = OutcomeHITL
-		result.Answer = "现有证据不足以安全完成自动回答，已生成需要人工复核的结构化结果。"
+		result.Answer = "The available sources do not support an answer. This question needs human review."
 		result.HITL = &HITLResult{Reason: state.Verification.RetryReason,
 			RelevantEvidenceIDs: validUsedEvidence(state.AnswerDraft.UsedEvidenceIDs, state.AggregatedEvidence.CitationAllowlist),
 			MissingRequirements: append([]string(nil), state.Coverage.Missing...),
@@ -149,10 +149,10 @@ func buildFinalResult(state CampusGraphState) CampusFinalResult {
 			DepartmentResults:   append([]department.DepartmentResult(nil), state.DepartmentResults...), Trace: sanitizeTrace(state.TraceMetadata)}
 	default:
 		result.Outcome = OutcomeFailed
-		result.Answer = "当前无法生成通过事实校验的回答，请稍后重试或联系人工支持。"
+		result.Answer = "I could not verify an answer. Try again later or contact campus support."
 	}
 	if strings.TrimSpace(result.Answer) == "" {
-		result.Answer = "当前没有足够的已验证信息可供回答。"
+		result.Answer = "I could not find enough verified information to answer."
 	}
 	result.Trace.Verification = result.Verification
 	result.Trace.FinalOutcome = result.Outcome
@@ -282,7 +282,7 @@ func appendMissingDisclosure(answer string, missing []string) string {
 	if strings.TrimSpace(answer) != "" {
 		answer += "\n"
 	}
-	return answer + "尚无法确认：" + strings.Join(missing, "、") + "。"
+	return answer + "Still to confirm: " + strings.Join(missing, ", ") + "."
 }
 
 func stringSet(values []string) map[string]struct{} {

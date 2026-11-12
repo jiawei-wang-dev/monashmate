@@ -72,6 +72,9 @@ const (
 	EventSynthesisCompleted  BusinessEventType = "synthesis.completed"
 	EventVerifyCompleted     BusinessEventType = "verify.completed"
 	EventFinalizeCompleted   BusinessEventType = "finalize.completed"
+	EventFeedbackCopy        BusinessEventType = "feedback.copy"
+	EventFeedbackFollowUp    BusinessEventType = "feedback.follow_up"
+	EventFeedbackAbandon     BusinessEventType = "feedback.abandon"
 )
 
 type BusinessTraceEvent struct {

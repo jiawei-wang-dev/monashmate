@@ -42,13 +42,13 @@ func (DeterministicModels) Plan(_ context.Context, input RouteModelInput) (Route
 		id       fact.DepartmentID
 		keywords []string
 	}{
-		{fact.DepartmentJWC, []string{"dept_jwc", "教务", "course", "enrol", "withdraw", "退课", "选课"}},
-		{fact.DepartmentXSC, []string{"dept_xsc", "学生处", "student affairs", "奖学金"}},
+		{fact.DepartmentJWC, []string{"dept_jwc", "教务", "graduate research milestone", "course", "enrol", "withdraw", "退课", "选课"}},
+		{fact.DepartmentXSC, []string{"dept_xsc", "学生处", "student affairs", "counselling", "counseling", "奖学金"}},
 		{fact.DepartmentCWC, []string{"dept_cwc", "财务", "refund", "tuition", "退费", "学费"}},
 		{fact.DepartmentRSC, []string{"dept_rsc", "人事", "staff", "human resource"}},
 		{fact.DepartmentYJSY, []string{"dept_yjsy", "研究生院", "graduate school"}},
 		{fact.DepartmentZFXY, []string{"dept_zfxy", "中法", "sino-french", "开题"}},
-		{fact.DepartmentHQAQ, []string{"dept_hqaq", "后勤", "安全", "宿舍", "emergency", "报修"}},
+		{fact.DepartmentHQAQ, []string{"dept_hqaq", "后勤", "安全", "宿舍", "emergency", "residence", "accommodation", "报修"}},
 	}
 	if len(departments) == 0 {
 		for _, rule := range rules {

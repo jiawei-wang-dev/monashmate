@@ -48,6 +48,9 @@ func TestCampusCompatibilityLoginAndMeMatchFixtures(t *testing.T) {
 		} `json:"data"`
 	}
 	readMigrationJSON(t, fixturePath(t, "auth_login_response.json"), &loginFixture)
+	loginFixture.Data.User["campus_role"] = "student"
+	loginFixture.Data.User["department_ids"] = []any{}
+	loginFixture.Data.User["global_scope"] = true
 	if loginBody.Code != loginFixture.Code || loginBody.Message != loginFixture.Message ||
 		!reflect.DeepEqual(loginBody.Data.User, loginFixture.Data.User) || loginBody.Data.Token == "" {
 		t.Fatalf("login response = %#v, fixture = %#v", loginBody, loginFixture)
@@ -64,6 +67,10 @@ func TestCampusCompatibilityLoginAndMeMatchFixtures(t *testing.T) {
 	var meActual, meExpected map[string]any
 	decodeRecorderJSON(t, meRecorder, &meActual)
 	readMigrationJSON(t, fixturePath(t, "auth_me_response.json"), &meExpected)
+	expectedUser := meExpected["data"].(map[string]any)
+	expectedUser["campus_role"] = "system_admin"
+	expectedUser["department_ids"] = []any{}
+	expectedUser["global_scope"] = true
 	if !reflect.DeepEqual(meActual, meExpected) {
 		t.Fatalf("me response = %#v, fixture = %#v", meActual, meExpected)
 	}

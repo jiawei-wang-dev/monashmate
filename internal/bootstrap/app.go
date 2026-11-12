@@ -14,12 +14,15 @@ import (
 	applicationchat "github.com/jiawei-wang-dev/WatchOps-Lite/internal/application/chat"
 	campusadmin "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/admin"
 	campusauth "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/conversation"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/document/chunker"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/document/parser"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
 	campusgraph "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/graph"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/ingestion"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/learning"
+	campusmemory "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/memory"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/portal"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/readiness"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/config"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/eval"
@@ -37,6 +40,7 @@ import (
 	retrievalmetrics "github.com/jiawei-wang-dev/WatchOps-Lite/internal/retrieval/metrics"
 	retrievaltraces "github.com/jiawei-wang-dev/WatchOps-Lite/internal/retrieval/traces"
 	httptransport "github.com/jiawei-wang-dev/WatchOps-Lite/internal/transport/http"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/transport/http/handler"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -275,6 +279,11 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		}
 		return nil, err
 	}
+	campusConversations, err := conversation.New(redisClient, cfg.Session.TTL.Value())
+	if err != nil {
+		_ = redisClient.Close()
+		return nil, err
+	}
 
 	var mysqlClient *mysqlplatform.Client
 	feedbackStore := feedback.Store(feedback.UnavailableStore{})
@@ -287,6 +296,9 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	var campusLearningService *learning.Service
 	var campusReviewService *learning.ReviewService
 	var campusHITLService *learning.HITLService
+	var campusChatRuntime *campusgraph.Runtime
+	var campusMemoryService *campusmemory.Service
+	var campusPortalService *portal.Service
 	// MySQL is optional for the demo path: unavailable stores preserve public API
 	// behavior while surfacing degraded feedback/eval/memory capability.
 	if cfg.MySQL.Enabled {
@@ -306,6 +318,10 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 			return nil, err
 		}
 		mysqlClient = client
+		campusPortalService, err = portal.New(client.DB(), cfg)
+		if err != nil {
+			return nil, err
+		}
 		campusFactStore, err := fact.NewMySQLStore(client.DB())
 		if err != nil {
 			_ = client.Close()
@@ -444,6 +460,14 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		}
 		feedbackStore = mysqlFeedbackStore
 		evalStore = mysqlEvalStore
+		if campusAuthService != nil && elasticsearchClient != nil && embeddingProvider != nil {
+			campusRuntime, runtimeErr := buildCampusRuntime(context.Background(), cfg, client.DB(), redisClient,
+				elasticsearchClient, campusFactService, campusLearningService, embeddingProvider)
+			if runtimeErr != nil {
+				return nil, fmt.Errorf("build campus chat runtime: %w", runtimeErr)
+			}
+			campusChatRuntime, campusMemoryService = campusRuntime.Runtime, campusRuntime.Memory
+		}
 
 		// Schema readiness should not prevent the observability demo from
 		// starting; request-time stores still return structured unavailable
@@ -586,25 +610,36 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		}},
 	}
 	campusReadiness := readiness.New(cfg, campusgraph.DefaultStrategyVersions(), readinessProbes...)
+	var chatExecutor handler.CampusChatExecutor
+	if campusChatRuntime != nil {
+		chatExecutor = campusChatRuntime
+	}
 	router := httptransport.NewRouter(
 		logger,
 		cfg.Telemetry.ServiceName,
 		httptransport.RouterDependencies{
-			Chat:                   chatService,
-			MultiAgent:             multiAgentService,
-			Knowledge:              knowledgeService,
-			Feedback:               feedbackService,
-			Eval:                   evalService,
-			Metrics:                metricsHandler,
-			CampusAuth:             campusAuthService,
-			Departments:            campusFactService,
-			CampusDocuments:        campusDocumentService,
-			CampusMaxDocumentBytes: cfg.CampusIngestion.MaxDocumentBytes,
-			CampusFeedback:         campusLearningService,
-			CampusFeedbackCutover:  false,
-			CampusReview:           campusReviewService,
-			CampusHITL:             campusHITLService,
-			CampusReadiness:        campusReadiness,
+			Chat:                       chatService,
+			MultiAgent:                 multiAgentService,
+			Knowledge:                  knowledgeService,
+			Feedback:                   feedbackService,
+			Eval:                       evalService,
+			Metrics:                    metricsHandler,
+			CampusAuth:                 campusAuthService,
+			Departments:                campusFactService,
+			CampusDocuments:            campusDocumentService,
+			CampusMaxDocumentBytes:     cfg.CampusIngestion.MaxDocumentBytes,
+			CampusFeedback:             campusLearningService,
+			CampusFeedbackCutover:      campusLearningService != nil && campusAuthService != nil,
+			CampusReview:               campusReviewService,
+			CampusHITL:                 campusHITLService,
+			CampusHITLRecorder:         campusHITLService,
+			CampusChat:                 chatExecutor,
+			CampusOnly:                 strings.EqualFold(strings.TrimSpace(cfg.CampusRelease.Mode), "campus"),
+			CampusConversation:         campusConversations,
+			CampusConversationRecorder: campusConversations,
+			CampusMemory:               campusMemoryService,
+			CampusPortal:               campusPortalService,
+			CampusReadiness:            campusReadiness,
 		},
 	)
 

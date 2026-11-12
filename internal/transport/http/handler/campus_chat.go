@@ -28,14 +28,23 @@ type CampusHITLRecorder interface {
 	CreateFromResult(context.Context, auth.Principal, graph.CampusFinalResult) (learning.HITLCase, error)
 }
 
+type CampusConversationRecorder interface {
+	Append(context.Context, string, string, string, any) error
+}
+
 type CampusChat struct {
 	executor CampusChatExecutor
 	hitl     CampusHITLRecorder
+	history  CampusConversationRecorder
 	now      func() time.Time
 }
 
-func NewCampusChat(executor CampusChatExecutor, hitl CampusHITLRecorder) *CampusChat {
-	return &CampusChat{executor: executor, hitl: hitl, now: func() time.Time { return time.Now().UTC() }}
+func NewCampusChat(executor CampusChatExecutor, hitl CampusHITLRecorder, history ...CampusConversationRecorder) *CampusChat {
+	handler := &CampusChat{executor: executor, hitl: hitl, now: func() time.Time { return time.Now().UTC() }}
+	if len(history) > 0 {
+		handler.history = history[0]
+	}
+	return handler
 }
 
 func (h *CampusChat) Handle(c *gin.Context) {
@@ -105,9 +114,16 @@ func (h *CampusChat) Handle(c *gin.Context) {
 			compat.Error(c, http.StatusServiceUnavailable, "human review unavailable")
 			return
 		}
-		result.Answer = "当前请求需要人工确认"
+		result.Answer = "This question has been referred for human review."
 	}
-	compat.Success(c, http.StatusOK, compat.MapCampusChatResult(result))
+	mapped := compat.MapCampusChatResult(result)
+	if h.history != nil {
+		if err := h.history.Append(c.Request.Context(), principal.UserID, request.SessionID, request.Query, mapped); err != nil {
+			compat.Error(c, http.StatusServiceUnavailable, "conversation history unavailable")
+			return
+		}
+	}
+	compat.Success(c, http.StatusOK, mapped)
 }
 
 func newTransportID(prefix string) string {

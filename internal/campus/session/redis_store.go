@@ -110,11 +110,14 @@ func (s *RedisStore) Clear(ctx context.Context, sessionID, userID string) error 
 	key := focusKey(sessionID)
 	return s.client.Watch(ctx, func(tx *redis.Tx) error {
 		owner, err := tx.HGet(ctx, key, ownerField).Result()
-		if errors.Is(err, redis.Nil) || owner != userID {
+		if errors.Is(err, redis.Nil) {
 			return ErrNotFound
 		}
 		if err != nil {
 			return fmt.Errorf("%w: read focus owner", ErrUnavailable)
+		}
+		if owner != userID {
+			return ErrNotFound
 		}
 		_, err = tx.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
 			pipe.Del(ctx, key)

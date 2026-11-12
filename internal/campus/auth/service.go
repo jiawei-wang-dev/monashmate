@@ -74,12 +74,16 @@ func (s *Service) principalForUser(ctx context.Context, user User) (Principal, e
 		return Principal{}, err
 	}
 	isSystemAdmin := user.Role == RoleSystemAdmin
+	// Campus policies are student-readable across departments. Global here is
+	// only the knowledge-retrieval scope: role policy still prevents students
+	// from managing documents or entering any admin route.
+	globalKnowledgeScope := isSystemAdmin || user.Role == RoleStudent
 	return Principal{
 		UserID:          user.ID,
 		Username:        user.Username,
 		DisplayName:     user.DisplayName,
 		Role:            user.Role,
-		DepartmentScope: NewDepartmentScope(isSystemAdmin, departments),
+		DepartmentScope: NewDepartmentScope(globalKnowledgeScope, departments),
 		IsSystemAdmin:   isSystemAdmin,
 	}, nil
 }

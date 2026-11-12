@@ -66,9 +66,9 @@ func buildClarification(intent IntentResult) *Clarification {
 		return nil
 	}
 	if len(intent.MissingSlots) == 0 {
-		return &Clarification{Question: "请补充您想查询的校园业务、部门或文件名称。"}
+		return &Clarification{Question: "Which campus service, department or document are you asking about?"}
 	}
-	return &Clarification{Question: fmt.Sprintf("请补充以下必要信息：%s。", strings.Join(intent.MissingSlots, "、")),
+	return &Clarification{Question: fmt.Sprintf("Please provide these details: %s.", strings.Join(intent.MissingSlots, ", ")),
 		MissingSlots: append([]string(nil), intent.MissingSlots...)}
 }
 

@@ -167,6 +167,32 @@ func TestCompatibilityFeedbackResolvesOwnedTraceServerSide(t *testing.T) {
 	}
 }
 
+func TestCompatibilitySignalAppendsOwnedTraceEvent(t *testing.T) {
+	store := newMemoryStore()
+	trace := sampleTrace()
+	trace.Start.TraceID, trace.Start.UserID, trace.Start.SessionID, trace.Start.Query = "trace-owned", "owner", "session", "question"
+	store.traces[trace.Start.TraceID] = trace
+	service, err := NewService(store, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal := auth.Principal{UserID: "owner", Role: auth.RoleStudent, DepartmentScope: auth.NewDepartmentScope(true, nil)}
+	for _, signal := range []string{"copy", "follow_up", "abandon"} {
+		received, signalErr := service.CreateCompatibilitySignal(context.Background(), principal, CompatibilityFeedbackInput{
+			SessionID: "session", Query: "question", Signal: signal})
+		if signalErr != nil || received != signal {
+			t.Fatalf("signal=%q received=%q err=%v", signal, received, signalErr)
+		}
+	}
+	if got := len(store.events[trace.Start.TraceID]); got != 3 {
+		t.Fatalf("events=%d want=3", got)
+	}
+	if _, err := service.CreateCompatibilitySignal(context.Background(), principal, CompatibilityFeedbackInput{
+		SessionID: "session", Query: "question", Signal: "unknown"}); err != ErrInvalidArgument {
+		t.Fatalf("invalid signal error=%v", err)
+	}
+}
+
 func newTestService(t *testing.T) (*Service, *memoryStore) {
 	t.Helper()
 	store := newMemoryStore()

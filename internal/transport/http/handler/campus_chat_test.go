@@ -73,7 +73,7 @@ func TestCampusChatUsesAuthenticatedScopeAndSanitizesHITL(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
 		t.Fatal(err)
 	}
-	if envelope.Data["answer"] != "当前请求需要人工确认" || envelope.Data["hitl"] != nil || envelope.Data["trace_id"] != nil {
+	if envelope.Data["answer"] != "This question has been referred for human review." || envelope.Data["hitl"] != nil || envelope.Data["trace_id"] != nil {
 		t.Fatalf("unsafe HITL response=%s", response.Body.String())
 	}
 }

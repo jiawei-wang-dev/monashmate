@@ -61,9 +61,24 @@ func (s *Service) GetDocument(ctx context.Context, principal auth.Principal, id 
 }
 
 type UploadCommand struct {
+	DocumentID   string
+	VersionLabel string
 	DepartmentID fact.DepartmentID
 	Filename     string
 	Content      io.Reader
+}
+
+func (s *Service) ListDocumentVersions(ctx context.Context, principal auth.Principal, id string) ([]fact.DocumentVersion, error) {
+	if _, err := s.GetDocument(ctx, principal, id); err != nil {
+		return nil, err
+	}
+	store, ok := s.facts.(interface {
+		ListDocumentVersions(context.Context, string) ([]fact.DocumentVersion, error)
+	})
+	if !ok {
+		return nil, fact.ErrUnavailable
+	}
+	return store.ListDocumentVersions(ctx, strings.TrimSpace(id))
 }
 
 func (s *Service) Upload(ctx context.Context, principal auth.Principal, command UploadCommand) (ingestion.Result, error) {
@@ -75,9 +90,37 @@ func (s *Service) Upload(ctx context.Context, principal auth.Principal, command 
 	if filename == "" || title == "" || command.Content == nil {
 		return ingestion.Result{}, ErrInvalidArgument
 	}
-	return s.ingest.IngestDocument(ctx, ingestion.Command{CreateDocument: true, DepartmentID: command.DepartmentID,
+	createDocument := strings.TrimSpace(command.DocumentID) == ""
+	versionLabel := "1.0"
+	supersedes := ""
+	if !createDocument {
+		versionLabel = strings.TrimSpace(command.VersionLabel)
+		if versionLabel == "" {
+			return ingestion.Result{}, ErrInvalidArgument
+		}
+		document, err := s.GetDocument(ctx, principal, command.DocumentID)
+		if err != nil {
+			return ingestion.Result{}, err
+		}
+		if document.Document.DepartmentID != command.DepartmentID {
+			return ingestion.Result{}, auth.ErrForbidden
+		}
+		versions, err := s.ListDocumentVersions(ctx, principal, command.DocumentID)
+		if err != nil {
+			return ingestion.Result{}, err
+		}
+		for _, version := range versions {
+			if version.Version == versionLabel {
+				return ingestion.Result{}, ErrInvalidArgument
+			}
+			if version.Status == fact.VersionActive {
+				supersedes = version.ID
+			}
+		}
+	}
+	return s.ingest.IngestDocument(ctx, ingestion.Command{CreateDocument: createDocument, DocumentID: strings.TrimSpace(command.DocumentID), DepartmentID: command.DepartmentID,
 		Title: title, DocumentType: strings.TrimPrefix(strings.ToLower(filepath.Ext(filename)), "."), SourceType: "upload",
-		VersionLabel: "1.0", SourceFilename: filename, Content: command.Content})
+		VersionLabel: versionLabel, SupersedesVersionID: supersedes, SourceFilename: filename, Content: command.Content})
 }
 
 func (s *Service) GetJob(ctx context.Context, principal auth.Principal, id string) (fact.IngestionJob, error) {

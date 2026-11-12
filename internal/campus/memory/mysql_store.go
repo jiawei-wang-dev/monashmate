@@ -39,6 +39,35 @@ func (s *MySQLStore) Save(ctx context.Context, value Record) error {
 	return nil
 }
 
+func (s *MySQLStore) Get(ctx context.Context, id string) (Record, error) {
+	row := s.db.QueryRowContext(ctx, `SELECT id, memory_type, COALESCE(user_id, ''), scope_type, COALESCE(department_id, ''),
+		COALESCE(memory_key, ''), content, provenance, metadata, importance, confidence, occurred_at, created_at, updated_at
+		FROM campus_memories WHERE id = ?`, id)
+	value, err := scanRecord(row.Scan)
+	if err == sql.ErrNoRows {
+		return Record{}, ErrNotFound
+	}
+	if err != nil {
+		return Record{}, fmt.Errorf("%w: get memory: %v", ErrUnavailable, err)
+	}
+	return value, nil
+}
+
+func (s *MySQLStore) Delete(ctx context.Context, id, userID string) error {
+	result, err := s.db.ExecContext(ctx, `DELETE FROM campus_memories WHERE id = ? AND user_id = ? AND memory_type = 'user'`, id, userID)
+	if err != nil {
+		return fmt.Errorf("%w: delete memory: %v", ErrUnavailable, err)
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("%w: delete memory result: %v", ErrUnavailable, err)
+	}
+	if count == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (s *MySQLStore) List(ctx context.Context, kind Type, userID string, departments []string, limit int) ([]Record, error) {
 	var builder strings.Builder
 	builder.WriteString(`SELECT id, memory_type, COALESCE(user_id, ''), scope_type, COALESCE(department_id, ''),
@@ -94,6 +123,26 @@ func (s *MySQLStore) List(ctx context.Context, kind Type, userID string, departm
 func mustJSON(value any) []byte {
 	encoded, _ := json.Marshal(value)
 	return encoded
+}
+
+func scanRecord(scan func(...any) error) (Record, error) {
+	var value Record
+	var provenance, metadata []byte
+	var occurred sql.NullTime
+	if err := scan(&value.ID, &value.Type, &value.UserID, &value.Scope, &value.DepartmentID, &value.Key,
+		&value.Content, &provenance, &metadata, &value.Importance, &value.Confidence, &occurred, &value.CreatedAt, &value.UpdatedAt); err != nil {
+		return Record{}, err
+	}
+	if err := json.Unmarshal(provenance, &value.Provenance); err != nil {
+		return Record{}, err
+	}
+	if err := json.Unmarshal(metadata, &value.Metadata); err != nil {
+		return Record{}, err
+	}
+	if occurred.Valid {
+		value.OccurredAt = &occurred.Time
+	}
+	return value, nil
 }
 
 func placeholders(count int) string {
