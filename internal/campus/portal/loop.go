@@ -30,7 +30,9 @@ func (s *Service) CandidateRegression(ctx context.Context, principal auth.Princi
 	}
 	var runID string
 	err = s.db.QueryRowContext(ctx, `SELECT id FROM campus_regression_runs
-		WHERE candidate_id=? AND status='completed' ORDER BY completed_at DESC,id DESC LIMIT 1`, id).Scan(&runID)
+		WHERE candidate_id=? AND (status IN ('completed','failed') OR (status='running' AND started_at>?))
+		ORDER BY (suite_name=? AND status='completed' AND passed AND improvements>0 AND regressions=0) DESC,
+		started_at DESC,id DESC LIMIT 1`, id, time.Now().UTC().Add(-releaseRunTimeout), learning.ReleaseSuite).Scan(&runID)
 	if err == sql.ErrNoRows {
 		return map[string]any{"candidate": candidate}, nil
 	}
@@ -41,7 +43,8 @@ func (s *Service) CandidateRegression(ctx context.Context, principal auth.Princi
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"candidate": candidate, "run": run, "results": results}, nil
+	return map[string]any{"candidate": candidate, "run": run, "results": results,
+		"release_eligible": run.CandidateVersion == candidate.Version && learning.ReleaseEligible(run)}, nil
 }
 
 func (s *Service) FeedbackDetail(ctx context.Context, principal auth.Principal, id string) (map[string]any, error) {
@@ -94,7 +97,7 @@ func (s *Service) loopActivity(ctx context.Context) (map[string][]loopRecord, er
 		{"feedback", `SELECT f.id,t.query_text,f.feedback_type,f.comment,f.created_at
 			FROM campus_feedback f JOIN campus_business_traces t ON t.id=f.trace_id ORDER BY f.created_at DESC,f.id LIMIT 6`},
 		{"replays", `SELECT id,input_query,status,suite_name,created_at
-			FROM campus_replay_cases ORDER BY created_at DESC,id LIMIT 6`},
+			FROM campus_replay_cases WHERE suite_name='admin-feedback' ORDER BY created_at DESC,id LIMIT 6`},
 		{"candidates", `SELECT id,description,status,version,created_at
 			FROM campus_strategy_candidates ORDER BY created_at DESC,id LIMIT 6`},
 	} {

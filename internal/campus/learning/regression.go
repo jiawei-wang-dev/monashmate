@@ -2,6 +2,8 @@ package learning
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -35,6 +37,19 @@ func (s *Service) RunRegression(ctx context.Context, request RegressionRequest) 
 	if err != nil {
 		return RegressionRun{}, nil, err
 	}
+	formal := request.SuiteName == ReleaseSuite
+	if formal {
+		if request.SuiteVersion != ReleaseSuiteVersion || request.CaseID != "" || len(request.CaseIDs) != 0 {
+			return RegressionRun{}, nil, fmt.Errorf("%w: release regression must run the complete versioned suite", ErrInvalidArgument)
+		}
+		if err := ValidateReleaseCases(cases); err != nil {
+			return RegressionRun{}, nil, err
+		}
+		request.Policy.RequireCandidatePass = true
+		request.Policy.CitationMustNotDrop = true
+		request.Policy.CoverageMustNotDrop = true
+		request.Policy.MaxScopeViolations = 0
+	}
 	if request.CaseID != "" || len(request.CaseIDs) > 0 {
 		wanted := make(map[string]bool, len(request.CaseIDs)+1)
 		for _, id := range request.CaseIDs {
@@ -66,12 +81,35 @@ func (s *Service) RunRegression(ctx context.Context, request RegressionRequest) 
 		CandidateVersion: strings.TrimSpace(request.CandidateVersion), ModelConfig: cloneMap(request.ModelConfig),
 		Policy: request.Policy, Status: "running", TotalCases: len(cases), Passed: false,
 		Metrics: map[string]float64{}, Latency: map[string]int64{}, StartedAt: started}
+	if formal {
+		encoded, err := json.Marshal(cases)
+		if err != nil {
+			return RegressionRun{}, nil, err
+		}
+		run.ModelConfig["release_suite_sha256"] = fmt.Sprintf("%x", sha256.Sum256(encoded))
+	}
 	if err := s.store.CreateRegressionRun(ctx, run); err != nil {
 		return RegressionRun{}, nil, err
 	}
+	defer func() {
+		if run.CompletedAt != nil {
+			return
+		}
+		finished := s.now()
+		run.Status, run.CompletedAt = "failed", &finished
+		cleanup, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = s.store.CompleteRegressionRun(cleanup, run)
+	}()
 	results := make([]RegressionResult, 0, len(cases))
 	baselineLatency, candidateLatency := int64(0), int64(0)
 	for _, replayCase := range cases {
+		if err := ctx.Err(); err != nil {
+			return RegressionRun{}, nil, err
+		}
+		if formal {
+			replayCase.AsOf = started
+		}
 		baseline, baselineErr := s.RunReplay(ctx, request.Baseline, replayCase)
 		candidate, candidateErr := s.RunReplay(ctx, request.Candidate, replayCase)
 		if baselineErr != nil {
@@ -81,6 +119,10 @@ func (s *Service) RunRegression(ctx context.Context, request RegressionRequest) 
 			candidate = failedReplay(replayCase.ID, "candidate_execution_failed")
 		}
 		comparison, reasons := compareReplay(baseline, candidate, request.Policy)
+		if formal && baselineErr != nil {
+			comparison = ComparisonRegression
+			reasons = append(reasons, "baseline_execution_failed")
+		}
 		resultID, idErr := s.newID("regcase_")
 		if idErr != nil {
 			return RegressionRun{}, nil, idErr
@@ -107,12 +149,16 @@ func (s *Service) RunRegression(ctx context.Context, request RegressionRequest) 
 	completed := s.now()
 	run.Status, run.Passed, run.CompletedAt = "completed", run.Regressions == 0, &completed
 	run.Metrics = regressionMetrics(results)
+	if formal {
+		run.Metrics["release_suite_validated"] = 1
+	}
 	run.Latency = map[string]int64{"baseline_total_ms": baselineLatency, "candidate_total_ms": candidateLatency,
 		"baseline_average_ms": baselineLatency / int64(len(results)), "candidate_average_ms": candidateLatency / int64(len(results))}
 	if err := s.store.CompleteRegressionRun(ctx, run); err != nil {
+		run.CompletedAt = nil
 		return RegressionRun{}, nil, err
 	}
-	if run.Passed && run.CandidateID != "" {
+	if ReleaseEligible(run) && run.CandidateID != "" {
 		if err := s.store.UpdateCandidateStatus(ctx, run.CandidateID, CandidateReviewReady, completed); err != nil {
 			return RegressionRun{}, nil, err
 		}

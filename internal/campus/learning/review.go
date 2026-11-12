@@ -66,7 +66,7 @@ func (s *ReviewService) Approve(ctx context.Context, principal auth.Principal, c
 	if err != nil {
 		return ReleaseCandidate{}, err
 	}
-	if candidate.Status != CandidateReviewReady || run.CandidateID != candidate.ID || run.Status != "completed" || !run.Passed || run.Regressions != 0 {
+	if candidate.Status != CandidateReviewReady || run.CandidateID != candidate.ID || run.CandidateVersion != candidate.Version || !ReleaseEligible(run) {
 		return ReleaseCandidate{}, ErrReviewConflict
 	}
 	id, err := s.newID("rel_")

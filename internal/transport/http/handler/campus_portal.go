@@ -41,6 +41,10 @@ func (h *CampusPortal) LoopAction(c *gin.Context) {
 	}
 	result, err := service.Workbench(c.Request.Context(), principal, input)
 	if err != nil {
+		if input.Action == "release_regression" && errors.Is(err, learning.ErrInvalidArgument) {
+			compat.Error(c, http.StatusBadRequest, "The candidate is not runnable or the complete release suite is not installed.")
+			return
+		}
 		campusLearningError(c, err)
 		return
 	}

@@ -249,6 +249,18 @@ func evaluateReplay(value ReplayCase, output graph.CampusFinalResult, duration t
 	if expected.CoverageComplete != nil {
 		check(result.CoverageComplete == *expected.CoverageComplete, "coverage_mismatch")
 	}
+	if expected.PermissionDenied {
+		denied := false
+		if output.Route != nil && len(value.StructuredInput.RequestedDepartments) == 1 {
+			for _, rejection := range output.Route.Rejected {
+				if rejection.DepartmentID == value.StructuredInput.RequestedDepartments[0] &&
+					(rejection.Reason == "knowledge_permission_denied" || rejection.Reason == "principal_scope_denied") {
+					denied = true
+				}
+			}
+		}
+		check(denied && len(output.Citations) == 0 && len(output.DepartmentIDs) == 0, "permission_denial_not_enforced")
+	}
 	check(result.CitationValid, "citation_invalid")
 	check(result.ScopeViolations == 0, "scope_violation")
 	return result

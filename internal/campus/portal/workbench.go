@@ -2,6 +2,7 @@ package portal
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -10,7 +11,10 @@ import (
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/learning"
 )
 
-const excerptStrategy = "campus:evidence-excerpts-v1"
+const (
+	excerptStrategy   = "campus:evidence-excerpts-v1"
+	releaseRunTimeout = 8 * time.Minute
+)
 
 type WorkbenchAction struct {
 	Action      string   `json:"action"`
@@ -56,27 +60,54 @@ func (s *Service) Workbench(ctx context.Context, principal auth.Principal, input
 		return service.CreateCandidateFromFeedback(ctx, principal, input.ID, "evidence-excerpts-v1", excerptStrategy, "Compare ranked policy excerpts with model-generated answers")
 	case "inspect_replay", "approve_replay":
 		return s.reviewReplay(ctx, store, input)
-	case "regression":
+	case "regression", "release_regression":
 		if !s.regressionMu.TryLock() {
 			return nil, learning.ErrReviewConflict
 		}
-		defer s.regressionMu.Unlock()
+		ownsLock := true
+		defer func() {
+			if ownsLock {
+				s.regressionMu.Unlock()
+			}
+		}()
 		candidate, err := store.GetCandidate(ctx, input.ID)
 		if err != nil {
 			return nil, err
 		}
-		if s.replay == nil || candidate.ConfigurationRef != excerptStrategy || candidate.Status != learning.CandidatePending ||
-			input.ReplayID == "" || strings.HasPrefix(candidate.ID, "autocand_") {
+		if s.replay == nil || candidate.ConfigurationRef != excerptStrategy || (candidate.Status != learning.CandidatePending &&
+			!(input.Action == "release_regression" && candidate.Status == learning.CandidateReviewReady)) ||
+			(input.Action == "regression" && (input.ReplayID == "" || strings.HasPrefix(candidate.ID, "autocand_"))) {
 			return nil, learning.ErrInvalidArgument
 		}
-		ctx, cancel := context.WithTimeout(ctx, 55*time.Second)
-		defer cancel()
-		run, results, err := service.RunRegression(ctx, learning.RegressionRequest{
+		request := learning.RegressionRequest{
 			SuiteName: "admin-feedback", SuiteVersion: "v1", CaseID: input.ReplayID, BaselineVersion: "current",
 			CandidateID: candidate.ID, CandidateVersion: candidate.Version, Baseline: s.replay, Candidate: excerptReplay{s.replay},
 			Policy: learning.GuardrailPolicy{RequireCandidatePass: true, NoCorrectnessRegression: true,
 				CitationMustNotDrop: true, CoverageMustNotDrop: true, MaxLatencyIncreaseMS: 3000},
-		})
+		}
+		if input.Action == "release_regression" {
+			cases, err := store.ListReplayCases(ctx, learning.ReleaseSuite, learning.ReplayApproved)
+			if err != nil {
+				return nil, err
+			}
+			if err := learning.ValidateReleaseCases(cases); err != nil {
+				return nil, err
+			}
+			request.SuiteName, request.SuiteVersion, request.CaseID = learning.ReleaseSuite, learning.ReleaseSuiteVersion, ""
+			ownsLock = false
+			go func() {
+				defer s.regressionMu.Unlock()
+				runCtx, cancel := context.WithTimeout(context.Background(), releaseRunTimeout)
+				defer cancel()
+				if _, _, err := service.RunRegression(runCtx, request); err != nil {
+					slog.Warn("Campus release regression did not complete", "candidate", candidate.ID)
+				}
+			}()
+			return map[string]string{"status": "queued"}, nil
+		}
+		ctx, cancel := context.WithTimeout(ctx, 55*time.Second)
+		defer cancel()
+		run, results, err := service.RunRegression(ctx, request)
 		return map[string]any{"run": run, "results": results}, err
 	case "classify":
 		if input.Reason != "routing" && input.Reason != "retrieval" && input.Reason != "answer" && input.Reason != "knowledge" {

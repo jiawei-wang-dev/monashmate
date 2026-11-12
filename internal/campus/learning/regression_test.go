@@ -60,7 +60,7 @@ func TestRegressionPersistsImprovementRegressionAndGuardrails(t *testing.T) {
 	}
 }
 
-func TestRegressionMarksPassingCandidateReviewReadyButNeverActive(t *testing.T) {
+func TestDiagnosticRegressionDoesNotPromoteCandidate(t *testing.T) {
 	service, store := newTestService(t)
 	now := time.Now().UTC()
 	store.candidates["candidate-2"] = StrategyCandidate{ID: "candidate-2", Status: CandidatePending}
@@ -72,7 +72,7 @@ func TestRegressionMarksPassingCandidateReviewReadyButNeverActive(t *testing.T) 
 	if err != nil || !run.Passed {
 		t.Fatalf("run/error = %#v / %v", run, err)
 	}
-	if store.candidates["candidate-2"].Status != CandidateReviewReady {
+	if store.candidates["candidate-2"].Status != CandidatePending {
 		t.Fatalf("candidate = %#v", store.candidates["candidate-2"])
 	}
 }

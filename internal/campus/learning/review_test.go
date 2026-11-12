@@ -40,7 +40,7 @@ func TestReviewServiceRequiresPassingRegressionAndSystemAdmin(t *testing.T) {
 	store := &reviewStoreStub{candidate: StrategyCandidate{ID: "candidate", Type: CandidateRetrieval,
 		Version: "v2", ConfigurationRef: "config:v2", Status: CandidateReviewReady},
 		run: RegressionRun{ID: "run", CandidateID: "candidate", CandidateVersion: "v2", Status: "completed",
-			Passed: true, Regressions: 0, ModelConfig: map[string]string{"model": "provider-model"}}}
+			Passed: true, SuiteName: ReleaseSuite, SuiteVersion: ReleaseSuiteVersion, Improvements: 1, Policy: GuardrailPolicy{RequireCandidatePass: true}, Metrics: map[string]float64{"candidate_pass_rate": 1, "release_suite_validated": 1}, ModelConfig: map[string]string{"model": "provider-model"}}}
 	service, err := NewReviewService(store)
 	if err != nil {
 		t.Fatal(err)

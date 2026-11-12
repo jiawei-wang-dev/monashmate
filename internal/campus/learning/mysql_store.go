@@ -260,7 +260,11 @@ func (s *MySQLStore) CreateCandidate(ctx context.Context, value StrategyCandidat
 }
 
 func (s *MySQLStore) UpdateCandidateStatus(ctx context.Context, id string, status CandidateStatus, at time.Time) error {
-	result, err := s.db.ExecContext(ctx, `UPDATE campus_strategy_candidates SET status = ?, updated_at = ? WHERE id = ?`, status, at, id)
+	query := `UPDATE campus_strategy_candidates SET status = ?, updated_at = ? WHERE id = ?`
+	if status == CandidateReviewReady {
+		query += " AND status IN ('candidate','review_ready')"
+	}
+	result, err := s.db.ExecContext(ctx, query, status, at, id)
 	return wrapUpdateError(result, err, "update strategy candidate")
 }
 
@@ -300,6 +304,9 @@ func (s *MySQLStore) ListCandidates(ctx context.Context, status CandidateStatus)
 }
 
 func (s *MySQLStore) ApproveCandidate(ctx context.Context, candidate StrategyCandidate, run RegressionRun, release ReleaseCandidate) error {
+	if !ReleaseEligible(run) || run.CandidateVersion != candidate.Version {
+		return ErrReviewConflict
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("%w: begin candidate approval: %v", ErrUnavailable, err)

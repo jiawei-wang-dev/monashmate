@@ -184,6 +184,7 @@ const (
 )
 
 type ReplayExpectations struct {
+	PermissionDenied bool                      `json:"permission_denied,omitempty"`
 	Intent           graph.IntentType          `json:"intent,omitempty"`
 	Departments      []fact.DepartmentID       `json:"departments,omitempty"`
 	Requirements     []string                  `json:"requirements,omitempty"`
