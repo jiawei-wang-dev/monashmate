@@ -52,6 +52,7 @@ func TestRealModelGatesFailClosedWithoutCredentials(t *testing.T) {
 	cfg := config.Default()
 	cfg.Embedding.Enabled = true
 	cfg.Embedding.BaseURL, cfg.Embedding.Model, cfg.Embedding.APIKeyEnv = "https://provider.test/v1", "embed", "EMBED_KEY"
+	cfg.Rerank.Enabled = true
 	cfg.Rerank.Provider, cfg.Rerank.BaseURL, cfg.Rerank.Model, cfg.Rerank.APIKeyEnv = "external", "https://provider.test/v1", "rerank", "RERANK_KEY"
 	cfg.LLM.Enabled = true
 	cfg.LLM.BaseURL, cfg.LLM.Model, cfg.LLM.APIKeyEnv = "https://provider.test/v1", "chat", "LLM_KEY"

@@ -21,12 +21,16 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server && \
     CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/index-worker ./cmd/index-worker && \
-    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/campus-retention ./cmd/campus-retention
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/campus-retention ./cmd/campus-retention && \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/campus-storage-release ./cmd/campus-storage-release && \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/campus-release-suite ./cmd/campus-release-suite
 
 FROM parser-runtime AS runtime
 COPY --from=builder /out/server /usr/local/bin/server
 COPY --from=builder /out/index-worker /usr/local/bin/index-worker
 COPY --from=builder /out/campus-retention /usr/local/bin/campus-retention
+COPY --from=builder /out/campus-storage-release /usr/local/bin/campus-storage-release
+COPY --from=builder /out/campus-release-suite /usr/local/bin/campus-release-suite
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD ["python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
 ENTRYPOINT ["/usr/local/bin/server"]

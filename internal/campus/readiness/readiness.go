@@ -19,8 +19,9 @@ var ErrNotReady = errors.New("campus production runtime is not ready")
 type GateState string
 
 const (
-	GatePass    GateState = "PASS"
-	GateBlocked GateState = "BLOCKED"
+	GatePass          GateState = "PASS"
+	GateBlocked       GateState = "BLOCKED"
+	GateNotApplicable GateState = "NOT_APPLICABLE"
 )
 
 type GateResult struct {
@@ -33,13 +34,15 @@ type GateResult struct {
 }
 
 type Report struct {
-	Ready       bool          `json:"ready"`
-	LegacyReady bool          `json:"legacy_ready"`
-	CampusReady bool          `json:"campus_ready"`
-	ServingMode string        `json:"serving_mode"`
-	KillSwitch  bool          `json:"kill_switch"`
-	Checks      []CheckResult `json:"checks"`
-	Gates       []GateResult  `json:"real_model_gates"`
+	Ready               bool          `json:"ready"`
+	LegacyReady         bool          `json:"legacy_ready"`
+	CampusReady         bool          `json:"campus_ready"`
+	ServingMode         string        `json:"serving_mode"`
+	KillSwitch          bool          `json:"kill_switch"`
+	Checks              []CheckResult `json:"checks"`
+	InfrastructureReady bool          `json:"infrastructure_ready"`
+	ModelReleaseReady   bool          `json:"model_release_ready"`
+	Gates               []GateResult  `json:"real_model_gates"`
 }
 
 type CheckResult struct {
@@ -67,14 +70,19 @@ func (p ProbeFunc) Check(ctx context.Context) error {
 }
 
 type Validator struct {
-	config   config.Config
-	getenv   func(string) string
-	probes   []Probe
-	versions graph.StrategyVersions
+	config            config.Config
+	getenv            func(string) string
+	probes            []Probe
+	versions          graph.StrategyVersions
+	embeddingEvidence *EmbeddingGateEvidence
 }
 
 func New(cfg config.Config, versions graph.StrategyVersions, probes ...Probe) *Validator {
 	return &Validator{config: cfg, getenv: os.Getenv, probes: append([]Probe(nil), probes...), versions: versions}
+}
+
+func (v *Validator) SetEmbeddingEvidence(evidence *EmbeddingGateEvidence) {
+	v.embeddingEvidence = evidence
 }
 
 func (v *Validator) Check(ctx context.Context) Report {
@@ -95,9 +103,22 @@ func (v *Validator) Check(ctx context.Context) Report {
 		ready = ready && item.Ready
 	}
 	legacyReady := checkReady(checks, "redis") && checkReady(checks, "redis_ping")
-	return Report{Ready: ready, CampusReady: ready, LegacyReady: legacyReady,
+	gates := AssessRealModelGatesWithEvidence(v.config, v.getenv, v.embeddingEvidence)
+	infrastructureReady := true
+	for _, item := range checks {
+		switch item.Name {
+		case "embedding_provider", "department_llm", "global_llm":
+		default:
+			infrastructureReady = infrastructureReady && item.Ready
+		}
+	}
+	modelReleaseReady := ready
+	for _, gate := range gates {
+		modelReleaseReady = modelReleaseReady && (gate.State == GatePass || gate.State == GateNotApplicable)
+	}
+	return Report{InfrastructureReady: infrastructureReady, ModelReleaseReady: modelReleaseReady, Ready: ready, CampusReady: ready, LegacyReady: legacyReady,
 		ServingMode: strings.ToLower(strings.TrimSpace(v.config.CampusRelease.Mode)),
-		KillSwitch:  v.config.CampusRelease.KillSwitch, Checks: checks, Gates: AssessRealModelGates(v.config, v.getenv)}
+		KillSwitch:  v.config.CampusRelease.KillSwitch, Checks: checks, Gates: gates}
 }
 
 func checkReady(checks []CheckResult, name string) bool {
@@ -146,7 +167,9 @@ func AssessRealModelGatesWithEvidence(cfg config.Config, getenv func(string) str
 		embedding.Reason = "real provider, index rebuild, and controlled retrieval evaluation passed"
 	}
 	reranker := GateResult{Name: "external_reranker", Provider: cfg.Rerank.Provider, Model: cfg.Rerank.Model}
-	if reason := validateReranker(cfg.Rerank, getenv); reason != "" {
+	if !cfg.Rerank.Enabled || !strings.EqualFold(cfg.Rerank.Provider, "external") {
+		reranker.State, reranker.Reason = GateNotApplicable, "external reranking is not in use"
+	} else if reason := validateReranker(cfg.Rerank, getenv); reason != "" {
 		reranker.State, reranker.Reason = GateBlocked, reason
 	} else {
 		reranker.State, reranker.Reason = GateBlocked, "provider configured but real controlled evaluation has not been executed"

@@ -84,6 +84,9 @@ func runWorker(ctx context.Context, cfg config.Config, logger *slog.Logger) erro
 	if err := mysqlClient.Ping(startupCtx); err != nil {
 		return fmt.Errorf("MySQL is not ready: %w", err)
 	}
+	if err := mysqlClient.VerifySchema(startupCtx); err != nil {
+		return fmt.Errorf("verify MySQL schema; run campus-storage-release -apply-migrations first: %w", err)
+	}
 	redisClient := redis.NewClient(&redis.Options{
 		Addr: cfg.Redis.Address, Username: cfg.Redis.Username, Password: cfg.Redis.Password, DB: cfg.Redis.DB,
 		DialTimeout: cfg.Redis.DialTimeout.Value(), ReadTimeout: cfg.Redis.ReadTimeout.Value(),
@@ -132,15 +135,13 @@ func runWorker(ctx context.Context, cfg config.Config, logger *slog.Logger) erro
 		if err != nil {
 			return err
 		}
-		if err := indexStore.EnsureIndex(startupCtx); err != nil {
+		if err := indexStore.VerifyMapping(startupCtx); err != nil {
 			return err
 		}
 		if err := readiness.CheckIndexKeys(startupCtx, esClient, cfg.CampusPublishing.IndexName); err != nil {
-			return fmt.Errorf("validate Campus index before MySQL migrations: %w", err)
+			return fmt.Errorf("validate Campus index before worker startup: %w", err)
 		}
-		if err := mysqlClient.EnsureSchema(startupCtx); err != nil {
-			return fmt.Errorf("ensure MySQL schema: %w", err)
-		}
+
 		factStore, err := fact.NewMySQLStore(mysqlClient.DB())
 		if err != nil {
 			return err

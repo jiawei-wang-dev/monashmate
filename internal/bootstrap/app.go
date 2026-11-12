@@ -479,8 +479,12 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		if strictCampus && elasticsearchClient != nil {
 			if err := readiness.CheckIndexKeys(mysqlContext, elasticsearchClient, cfg.CampusPublishing.IndexName); err != nil {
 				cancel()
-				return nil, fmt.Errorf("validate Campus index before MySQL migrations: %w", err)
+				return nil, fmt.Errorf("validate Campus index before startup: %w", err)
 			}
+		}
+		schemaCheck := client.EnsureSchema
+		if strictCampus {
+			schemaCheck = client.VerifySchema
 		}
 		if err := client.Ping(mysqlContext); err != nil {
 			if strictCampus {
@@ -488,10 +492,10 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 				return nil, fmt.Errorf("Campus MySQL unavailable: %w", err)
 			}
 			logger.Warn("MySQL is not ready; startup will continue", "error", err)
-		} else if err := client.EnsureSchema(mysqlContext); err != nil {
+		} else if err := schemaCheck(mysqlContext); err != nil {
 			if strictCampus {
 				cancel()
-				return nil, fmt.Errorf("Campus MySQL migrations failed: %w", err)
+				return nil, fmt.Errorf("Campus MySQL schema verification failed; run campus-storage-release -apply-migrations first: %w", err)
 			}
 			logger.Warn("MySQL application schema is not ready; startup will continue", "error", err)
 		}
@@ -633,6 +637,14 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		}},
 	}
 	campusReadiness := readiness.New(cfg, campusgraph.DefaultStrategyVersions(), readinessProbes...)
+	if path := strings.TrimSpace(os.Getenv("WATCHOPS_CAMPUS_EMBEDDING_REPORT")); path != "" {
+		evidence, err := readiness.ReadEmbeddingGateReport(path)
+		if err != nil {
+			logger.Warn("Campus embedding release evidence could not be read")
+		} else {
+			campusReadiness.SetEmbeddingEvidence(evidence)
+		}
+	}
 	var chatExecutor handler.CampusChatExecutor
 	if campusChatRuntime != nil {
 		chatExecutor = campusChatRuntime

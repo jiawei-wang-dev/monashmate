@@ -1,7 +1,10 @@
 package readiness
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
+	"os"
 	"strings"
 	"time"
 
@@ -34,6 +37,27 @@ type EmbeddingGateMetric struct {
 	RecallAt5 float64  `json:"recall_at_5"`
 	MRR       float64  `json:"mrr"`
 	NDCGAt5   *float64 `json:"ndcg_at_5,omitempty"`
+}
+
+// ReadEmbeddingGateReport reads the controlled evaluation artifact, not a
+// provider credential. The caller chooses the trusted deployment artifact.
+func ReadEmbeddingGateReport(path string) (*EmbeddingGateEvidence, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	var report struct {
+		EmbeddingGate *EmbeddingGateEvidence `json:"embedding_gate"`
+	}
+	dec := json.NewDecoder(io.LimitReader(file, 4<<20))
+	if err := dec.Decode(&report); err != nil {
+		return nil, err
+	}
+	if report.EmbeddingGate == nil || dec.Decode(new(any)) != io.EOF {
+		return nil, fmt.Errorf("expected a controlled embedding evaluation report")
+	}
+	return report.EmbeddingGate, nil
 }
 
 func validateEmbeddingEvidence(cfg config.Config, evidence *EmbeddingGateEvidence) string {

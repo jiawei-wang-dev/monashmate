@@ -41,3 +41,27 @@ func TestCheckIndexKeys(t *testing.T) {
 		})
 	}
 }
+
+func TestReconcileActiveChunkIdentity(t *testing.T) {
+	chunk := activeChunk{ID: "chunk", Department: "academic-affairs", Document: "doc", Version: "v2", Hash: "hash"}
+	for _, tt := range []struct {
+		name, result string
+		pass         bool
+	}{
+		{"matching", `{"docs":[{"_id":"chunk","found":true,"_source":{"chunk_id":"chunk","department_id":"academic-affairs","document_id":"doc","version_id":"v2","content_hash":"hash"}}]}`, true},
+		{"wrong-hash", `{"docs":[{"_id":"chunk","found":true,"_source":{"chunk_id":"chunk","department_id":"academic-affairs","document_id":"doc","version_id":"v2","content_hash":"old"}}]}`, false},
+		{"missing", `{"docs":[{"_id":"chunk","found":false}]}`, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			executor := countExecutor(func(_ context.Context, req es.Request) (*http.Response, error) {
+				if req.Method != http.MethodPost || !strings.HasPrefix(req.Path, "/campus-test/_mget?realtime=false") {
+					t.Fatalf("unexpected request: %s %s", req.Method, req.Path)
+				}
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(tt.result))}, nil
+			})
+			if err := matchActiveChunks(context.Background(), executor, "campus-test", []activeChunk{chunk}); (err == nil) != tt.pass {
+				t.Fatalf("got %v", err)
+			}
+		})
+	}
+}

@@ -24,20 +24,11 @@ func main() {
 	}
 	var evidence *readiness.EmbeddingGateEvidence
 	if *embeddingReportPath != "" {
-		file, openErr := os.Open(*embeddingReportPath)
-		if openErr != nil {
-			fmt.Fprintln(os.Stderr, "open embedding report:", openErr)
+		evidence, err = readiness.ReadEmbeddingGateReport(*embeddingReportPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "cannot load controlled embedding report")
 			os.Exit(1)
 		}
-		defer file.Close()
-		var report struct {
-			EmbeddingGate readiness.EmbeddingGateEvidence `json:"embedding_gate"`
-		}
-		if decodeErr := json.NewDecoder(file).Decode(&report); decodeErr != nil {
-			fmt.Fprintln(os.Stderr, "decode embedding report:", decodeErr)
-			os.Exit(1)
-		}
-		evidence = &report.EmbeddingGate
 	}
 	results := readiness.AssessRealModelGatesWithEvidence(cfg, os.Getenv, evidence)
 	encoder := json.NewEncoder(os.Stdout)
@@ -47,7 +38,7 @@ func main() {
 		os.Exit(1)
 	}
 	for _, result := range results {
-		if result.State != readiness.GatePass {
+		if result.State != readiness.GatePass && result.State != readiness.GateNotApplicable {
 			os.Exit(2)
 		}
 	}

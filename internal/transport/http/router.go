@@ -56,7 +56,9 @@ func NewRouter(logger *slog.Logger, serviceName string, dependencies RouterDepen
 
 	healthHandler := handler.NewHealth(serviceName)
 	router.GET("/healthz", healthHandler.Handle)
-	router.GET("/readyz", handler.NewCampusReadiness(dependencies.CampusReadiness).Handle)
+	readinessHandler := handler.NewCampusReadiness(dependencies.CampusReadiness)
+	router.GET("/readyz", readinessHandler.Handle)
+	router.GET("/releasez", readinessHandler.Release)
 	if !dependencies.CampusOnly {
 		router.GET("/", serveConsoleIndex)
 		router.GET("/web/*filepath", serveConsoleAsset)

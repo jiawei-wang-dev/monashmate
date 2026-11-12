@@ -193,7 +193,11 @@ type CampusReadiness struct{ executor CampusReadinessExecutor }
 func NewCampusReadiness(executor CampusReadinessExecutor) *CampusReadiness {
 	return &CampusReadiness{executor: executor}
 }
-func (h *CampusReadiness) Handle(c *gin.Context) {
+func (h *CampusReadiness) Handle(c *gin.Context) { h.respond(c, false) }
+
+func (h *CampusReadiness) Release(c *gin.Context) { h.respond(c, true) }
+
+func (h *CampusReadiness) respond(c *gin.Context, requireModelEvidence bool) {
 	if h.executor == nil {
 		c.JSON(http.StatusServiceUnavailable, readiness.Report{Ready: false})
 		return
@@ -203,7 +207,7 @@ func (h *CampusReadiness) Handle(c *gin.Context) {
 		runtimemetrics.SetReadinessCheck(check.Name, check.Ready)
 	}
 	status := http.StatusOK
-	if !report.Ready {
+	if !report.Ready || (requireModelEvidence && !report.ModelReleaseReady) {
 		status = http.StatusServiceUnavailable
 	}
 	c.JSON(status, report)

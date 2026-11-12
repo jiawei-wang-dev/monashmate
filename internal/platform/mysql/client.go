@@ -77,6 +77,10 @@ func (c *Client) Ping(ctx context.Context) error {
 	return c.db.PingContext(ctx)
 }
 
+func (c *Client) VerifySchema(ctx context.Context) error {
+	return mysqlmigrations.Verify(ctx, c.db)
+}
+
 func (c *Client) EnsureSchema(ctx context.Context) error {
 	for _, statement := range SchemaStatements {
 		if _, err := c.db.ExecContext(ctx, statement); err != nil {
