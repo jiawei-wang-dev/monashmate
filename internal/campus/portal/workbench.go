@@ -13,11 +13,13 @@ import (
 const excerptStrategy = "campus:evidence-excerpts-v1"
 
 type WorkbenchAction struct {
-	Action   string `json:"action"`
-	ID       string `json:"id"`
-	ReplayID string `json:"replay_id"`
-	RunID    string `json:"run_id"`
-	Reason   string `json:"reason"`
+	Action      string   `json:"action"`
+	ID          string   `json:"id"`
+	ReplayID    string   `json:"replay_id"`
+	RunID       string   `json:"run_id"`
+	Reason      string   `json:"reason"`
+	Outcome     string   `json:"outcome"`
+	DocumentIDs []string `json:"document_ids"`
 }
 
 type excerptReplay struct{ baseline learning.GraphExecutor }
@@ -52,17 +54,8 @@ func (s *Service) Workbench(ctx context.Context, principal auth.Principal, input
 	switch input.Action {
 	case "propose_excerpts":
 		return service.CreateCandidateFromFeedback(ctx, principal, input.ID, "evidence-excerpts-v1", excerptStrategy, "Compare ranked policy excerpts with model-generated answers")
-	case "approve_replay":
-		cases, err := store.ListReplayCases(ctx, "admin-feedback", learning.ReplayCandidate)
-		if err != nil {
-			return nil, err
-		}
-		for _, item := range cases {
-			if item.ID == input.ID {
-				return map[string]string{"id": input.ID}, service.UpdateReplayStatus(ctx, principal, input.ID, learning.ReplayApproved)
-			}
-		}
-		return nil, learning.ErrInvalidArgument
+	case "inspect_replay", "approve_replay":
+		return s.reviewReplay(ctx, store, input)
 	case "regression":
 		if !s.regressionMu.TryLock() {
 			return nil, learning.ErrReviewConflict
