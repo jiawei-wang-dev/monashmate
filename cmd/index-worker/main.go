@@ -14,6 +14,7 @@ import (
 
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/publishing"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/readiness"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/config"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/observability"
 	metrics "github.com/jiawei-wang-dev/WatchOps-Lite/internal/observability/metrics"
@@ -83,10 +84,6 @@ func runWorker(ctx context.Context, cfg config.Config, logger *slog.Logger) erro
 	if err := mysqlClient.Ping(startupCtx); err != nil {
 		return fmt.Errorf("MySQL is not ready: %w", err)
 	}
-	if err := mysqlClient.EnsureSchema(startupCtx); err != nil {
-		return fmt.Errorf("ensure MySQL schema: %w", err)
-	}
-
 	redisClient := redis.NewClient(&redis.Options{
 		Addr: cfg.Redis.Address, Username: cfg.Redis.Username, Password: cfg.Redis.Password, DB: cfg.Redis.DB,
 		DialTimeout: cfg.Redis.DialTimeout.Value(), ReadTimeout: cfg.Redis.ReadTimeout.Value(),
@@ -137,6 +134,12 @@ func runWorker(ctx context.Context, cfg config.Config, logger *slog.Logger) erro
 		}
 		if err := indexStore.EnsureIndex(startupCtx); err != nil {
 			return err
+		}
+		if err := readiness.CheckIndexKeys(startupCtx, esClient, cfg.CampusPublishing.IndexName); err != nil {
+			return fmt.Errorf("validate Campus index before MySQL migrations: %w", err)
+		}
+		if err := mysqlClient.EnsureSchema(startupCtx); err != nil {
+			return fmt.Errorf("ensure MySQL schema: %w", err)
 		}
 		factStore, err := fact.NewMySQLStore(mysqlClient.DB())
 		if err != nil {
