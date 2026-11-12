@@ -82,7 +82,12 @@ func NewRuntime(
 	if config.StrategyVersions == (StrategyVersions{}) {
 		config.StrategyVersions = DefaultStrategyVersions()
 	}
-	runtime := &Runtime{intentModel: intentModel, routeModel: routeModel, synthesis: synthesis, judge: judge,
+	config.Timeout = min(config.Timeout, 25*time.Second)
+	if judge != nil {
+		judge = &boundedJudge{model: judge}
+	}
+	runtime := &Runtime{intentModel: &boundedIntent{model: intentModel}, routeModel: &boundedRoute{model: routeModel},
+		synthesis: &boundedSynthesis{model: synthesis}, judge: judge,
 		sessions: sessions, memory: memoryService, fanout: fanout, context: contextAssembler, configs: configs,
 		episodic: episodic, config: config}
 	runtime.runner, runtime.compileErr = runtime.compile(ctx)
@@ -105,9 +110,11 @@ func (r *Runtime) Run(ctx context.Context, request Request) (result CampusFinalR
 	if request.TraceMetadata == nil {
 		request.TraceMetadata = map[string]string{}
 	}
+	runContext, cancel := context.WithTimeout(ctx, r.config.Timeout)
+	defer cancel()
 	if r.config.BusinessTrace != nil && request.ExecutionMode != ExecutionModeReplay {
 		subject := sha256.Sum256([]byte(request.Principal.UserID))
-		traceID, err := r.config.BusinessTrace.Start(ctx, BusinessTraceStart{RequestID: request.RequestID,
+		traceID, err := r.config.BusinessTrace.Start(runContext, BusinessTraceStart{RequestID: request.RequestID,
 			ResponseID: request.ResponseID, SessionID: request.SessionID, UserID: request.Principal.UserID,
 			Query: strings.TrimSpace(request.RawQuery), StructuredInput: cloneStructured(request.StructuredInput),
 			Principal: PrincipalSnapshot{SubjectHash: fmt.Sprintf("%x", subject[:12]), Role: string(request.Principal.Role),
@@ -123,8 +130,6 @@ func (r *Runtime) Run(ctx context.Context, request Request) (result CampusFinalR
 			metrics.ObserveCampusBusinessTraceWrite("start", true)
 		}
 	}
-	runContext, cancel := context.WithTimeout(ctx, r.config.Timeout)
-	defer cancel()
 	runContext, span := observability.StartSpan(runContext, "campus.global.run",
 		attribute.Int("query_length", len(request.RawQuery)))
 	defer func() {
@@ -152,6 +157,9 @@ func (r *Runtime) Run(ctx context.Context, request Request) (result CampusFinalR
 		span.End()
 	}()
 	result, resultErr = r.runner.Invoke(runContext, request)
+	if resultErr != nil && runContext.Err() != nil {
+		resultErr = errors.Join(resultErr, runContext.Err())
+	}
 	if resultErr != nil && result.Outcome == "" {
 		errorCode := traceErrorCode(resultErr)
 		metadata := cloneStrings(request.TraceMetadata)
@@ -331,7 +339,7 @@ func (r *Runtime) intentNode(ctx context.Context, request Request) (nodeSignal, 
 		SessionSlots: cloneStrings(focus.Slots), PendingQuestion: focus.PendingClarification}
 	modelCtx, cancelModel := context.WithTimeout(ctx, 5*time.Second)
 	proposal, err := r.intentModel.Recognize(modelCtx, input)
-	timedOut := modelCtx.Err() == context.DeadlineExceeded
+	timedOut := errors.Is(err, context.DeadlineExceeded) || modelCtx.Err() == context.DeadlineExceeded
 	cancelModel()
 	if timedOut && ctx.Err() == nil && (len(detectCampusDepartments(input.Query)) > 0 ||
 		len(input.Structured.RequestedDepartments) > 0 || input.PendingQuestion != "") {

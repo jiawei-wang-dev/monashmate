@@ -212,6 +212,7 @@ type Citation struct {
 	ChunkIndex    int                 `json:"chunk_index"`
 	SectionPath   []string            `json:"section_path,omitempty"`
 	Snippet       string              `json:"snippet"`
+	SourceURL     string              `json:"source_url,omitempty"`
 }
 
 type CampusFinalResult struct {

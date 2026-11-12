@@ -25,6 +25,7 @@ type CampusChatCitation struct {
 	ChunkIndex    int      `json:"chunk_index"`
 	SectionPath   []string `json:"section_path"`
 	Snippet       string   `json:"snippet"`
+	SourceURL     string   `json:"source_url,omitempty"`
 }
 
 type CampusChatVerification struct {
@@ -51,7 +52,8 @@ func MapCampusChatResult(result campusgraph.CampusFinalResult) CampusChatResult 
 	for _, citation := range result.Citations {
 		mapped.Citations = append(mapped.Citations, CampusChatCitation{DocumentID: citation.DocumentID,
 			DocumentTitle: citation.DocumentTitle, DepartmentID: string(citation.DepartmentID),
-			ChunkIndex: citation.ChunkIndex, SectionPath: append([]string(nil), citation.SectionPath...), Snippet: citation.Snippet})
+			ChunkIndex: citation.ChunkIndex, SectionPath: append([]string(nil), citation.SectionPath...), Snippet: citation.Snippet,
+			SourceURL: citation.SourceURL})
 	}
 	for _, departmentID := range result.DepartmentIDs {
 		mapped.DepartmentIDs = append(mapped.DepartmentIDs, string(departmentID))

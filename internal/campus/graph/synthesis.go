@@ -2,6 +2,7 @@ package campusgraph
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -29,7 +30,7 @@ func (r *Runtime) synthesisNode(ctx context.Context, _ nodeSignal) (nodeSignal, 
 	}
 	modelCtx, cancelModel := context.WithTimeout(ctx, 8*time.Second)
 	draft, generateErr := r.synthesis.Generate(modelCtx, input)
-	timedOut := modelCtx.Err() == context.DeadlineExceeded
+	timedOut := errors.Is(generateErr, context.DeadlineExceeded) || modelCtx.Err() == context.DeadlineExceeded
 	cancelModel()
 	if timedOut && ctx.Err() == nil {
 		fallback, err := (DeterministicModels{}).Generate(ctx, input)

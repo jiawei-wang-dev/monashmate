@@ -15,6 +15,7 @@ import (
 
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/document/chunker"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/document/parser"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/document/sourceinfo"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/observability"
 	"go.opentelemetry.io/otel/attribute"
@@ -183,13 +184,28 @@ func (s *Service) IngestDocument(ctx context.Context, command Command) (result R
 		}
 	}
 	chunks := make([]fact.Chunk, 0, len(drafts))
+	var source sourceinfo.Info
+	if strings.EqualFold(path.Ext(filename), ".md") {
+		source = sourceinfo.Read(string(content))
+	}
 	for _, draft := range drafts {
+		metadata := cloneMetadata(draft.Metadata)
+		if source.URL != "" {
+			metadata["source_url"] = source.URL
+			metadata["authority"] = "monash_public_reference"
+			if source.ReviewedAt != "" {
+				metadata["reviewed_at"] = source.ReviewedAt
+			}
+			if source.CampusScope != "" {
+				metadata["campus_scope"] = source.CampusScope
+			}
+		}
 		chunks = append(chunks, fact.Chunk{
 			ID: chunker.StableChunkID(versionID, draft.ChunkIndex, draft.ContentHash), DocumentID: documentID,
 			VersionID: versionID, DepartmentID: command.DepartmentID, ChunkIndex: draft.ChunkIndex,
 			Title: draft.Title, Content: draft.Content, SectionPath: append([]string(nil), draft.SectionPath...),
 			PageStart: draft.PageStart, PageEnd: draft.PageEnd, ContentHash: draft.ContentHash,
-			CharCount: draft.CharCount, Metadata: cloneMetadata(draft.Metadata), CreatedAt: now,
+			CharCount: draft.CharCount, Metadata: metadata, CreatedAt: now,
 		})
 	}
 	s.logger.Info("campus document chunked", "document_id", documentID, "version_id", versionID,

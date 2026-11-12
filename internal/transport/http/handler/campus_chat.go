@@ -89,6 +89,8 @@ func (h *CampusChat) Handle(c *gin.Context) {
 	if err != nil {
 		if errors.Is(err, graph.ErrInvalidInput) {
 			compat.Error(c, http.StatusBadRequest, "invalid request")
+		} else if errors.Is(err, context.DeadlineExceeded) {
+			compat.Error(c, http.StatusGatewayTimeout, "The request timed out. Please try again.")
 		} else {
 			compat.Error(c, http.StatusServiceUnavailable, "campus chat unavailable")
 		}
