@@ -473,9 +473,24 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		// starting; request-time stores still return structured unavailable
 		// errors when durable state cannot be reached.
 		mysqlContext, cancel := context.WithTimeout(context.Background(), cfg.MySQL.RequestTimeout.Value())
+		strictCampus := strings.EqualFold(cfg.CampusRelease.Mode, "campus") || strings.EqualFold(cfg.CampusRelease.Mode, "gray")
+		if strictCampus && elasticsearchClient != nil {
+			if err := readiness.CheckIndexKeys(mysqlContext, elasticsearchClient, cfg.CampusPublishing.IndexName); err != nil {
+				cancel()
+				return nil, fmt.Errorf("validate Campus index before MySQL migrations: %w", err)
+			}
+		}
 		if err := client.Ping(mysqlContext); err != nil {
+			if strictCampus {
+				cancel()
+				return nil, fmt.Errorf("Campus MySQL unavailable: %w", err)
+			}
 			logger.Warn("MySQL is not ready; startup will continue", "error", err)
 		} else if err := client.EnsureSchema(mysqlContext); err != nil {
+			if strictCampus {
+				cancel()
+				return nil, fmt.Errorf("Campus MySQL migrations failed: %w", err)
+			}
 			logger.Warn("MySQL application schema is not ready; startup will continue", "error", err)
 		}
 		cancel()
@@ -573,6 +588,12 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		return nil, err
 	}
 	readinessProbes := []readiness.Probe{
+		readiness.ProbeFunc{ProbeName: "campus_storage_pair", Run: func(ctx context.Context) error {
+			if mysqlClient == nil || elasticsearchClient == nil {
+				return errors.New("Campus storage unavailable")
+			}
+			return readiness.CheckStoragePair(ctx, mysqlClient.DB(), elasticsearchClient, cfg.CampusPublishing.IndexName)
+		}},
 		readiness.ProbeFunc{ProbeName: "mysql_ping", Run: func(ctx context.Context) error {
 			if mysqlClient == nil {
 				return errors.New("MySQL client unavailable")
