@@ -1,7 +1,7 @@
 [
   {
     "id": "transcript",
-    "dept_id": "dept_jwc",
+    "dept_id": "academic-affairs",
     "query": "How can I order an academic transcript?",
     "relevant_files": [
       "Academic Transcripts.md"
@@ -9,7 +9,7 @@
   },
   {
     "id": "library",
-    "dept_id": "dept_xsc",
+    "dept_id": "student-support",
     "query": "Can I borrow books from the library?",
     "relevant_files": [
       "Borrowing from Monash Library.md"
@@ -17,7 +17,7 @@
   },
   {
     "id": "refund",
-    "dept_id": "dept_cwc",
+    "dept_id": "student-finance",
     "query": "Can I get a refund for overpaid course fees?",
     "relevant_files": [
       "Student Fee Refunds.md"
@@ -25,7 +25,7 @@
   },
   {
     "id": "payslip",
-    "dept_id": "dept_rsc",
+    "dept_id": "human-resources",
     "query": "Where can I view my payslips and request leave?",
     "relevant_files": [
       "Employee Self Service.md"
@@ -33,7 +33,7 @@
   },
   {
     "id": "modules",
-    "dept_id": "dept_yjsy",
+    "dept_id": "graduate-research",
     "query": "What compulsory modules must graduate research students complete?",
     "relevant_files": [
       "Graduate Research Compulsory Modules.md"
@@ -41,7 +41,7 @@
   },
   {
     "id": "exchange",
-    "dept_id": "dept_zfxy",
+    "dept_id": "monash-abroad",
     "query": "What are the eligibility requirements for semester exchange?",
     "relevant_files": [
       "Exchange Eligibility Requirements.md"
@@ -49,7 +49,7 @@
   },
   {
     "id": "maintenance",
-    "dept_id": "dept_hqaq",
+    "dept_id": "campus-safety-and-accommodation",
     "query": "How do I request urgent accommodation maintenance?",
     "relevant_files": [
       "Accommodation Maintenance Requests.md"
