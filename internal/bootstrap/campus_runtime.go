@@ -119,9 +119,10 @@ func buildCampusRuntime(
 			// The graph performs bounded intent and synthesis calls. Its deadline
 			// must exceed the configured single-provider timeout so a successful
 			// response is not cancelled by the composition root first.
-			Timeout:            cfg.LLM.RequestTimeout.Value() + 30*time.Second,
-			RetryBudget:        campusgraph.GlobalRetryBudget{MaxSynthesisRetries: 1, MaxDepartmentRetries: 1},
-			VerificationPolicy: campusgraph.VerificationPolicy{HITLOnConflict: true, HITLOnHighRiskMissing: true, HITLOnSemanticUncertain: true},
+			Timeout:                      cfg.LLM.RequestTimeout.Value() + 30*time.Second,
+			PreferCorroboratedTopicRoute: true,
+			RetryBudget:                  campusgraph.GlobalRetryBudget{MaxSynthesisRetries: 1, MaxDepartmentRetries: 1},
+			VerificationPolicy:           campusgraph.VerificationPolicy{HITLOnConflict: true, HITLOnHighRiskMissing: true, HITLOnSemanticUncertain: true},
 			MemoryLimits: memory.Query{EpisodicLimit: cfg.CampusMemory.MaxEpisodicCandidates,
 				UserLimit: cfg.CampusMemory.MaxUserMemoryCandidates, OrganizationLimit: cfg.CampusMemory.MaxOrganizationCandidates},
 			BusinessTrace: learningService, StrategyVersions: campusgraph.DefaultStrategyVersions(), TraceRetention: 30 * 24 * time.Hour,

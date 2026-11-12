@@ -71,10 +71,6 @@ func (DeterministicModels) Plan(_ context.Context, input RouteModelInput) (Route
 }
 
 func (DeterministicModels) Generate(_ context.Context, input SynthesisInput) (AnswerDraft, error) {
-	items := make(map[evidence.EvidenceID]string, len(input.Context.Evidence))
-	for _, item := range input.Context.Evidence {
-		items[evidence.EvidenceID(item.ID)] = item.Content
-	}
 	draft := AnswerDraft{Claims: []Claim{}, UsedEvidenceIDs: []evidence.EvidenceID{},
 		MissingRequirements: append([]string(nil), input.Context.Coverage.Missing...), Confidence: .8}
 	for _, requirement := range input.Requirements {
@@ -82,8 +78,22 @@ func (DeterministicModels) Generate(_ context.Context, input SynthesisInput) (An
 		if len(ids) == 0 {
 			continue
 		}
-		id := ids[0]
-		text := strings.TrimSpace(items[id])
+		var id evidence.EvidenceID
+		var text string
+		for _, item := range input.Context.Evidence {
+			candidate := evidence.EvidenceID(item.ID)
+			for _, eligible := range ids {
+				if eligible == candidate {
+					if content := strings.TrimSpace(item.Content); content != "" {
+						id, text = candidate, content
+					}
+					break
+				}
+			}
+			if id != "" {
+				break
+			}
+		}
 		if text == "" {
 			continue
 		}

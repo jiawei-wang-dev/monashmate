@@ -34,6 +34,10 @@ func (r *Runtime) routeNode(ctx context.Context, _ nodeSignal) (nodeSignal, erro
 		return nodeSignal{}, err
 	}
 	proposal := explicitRouteProposal(snapshot.StructuredInput.RequestedDepartments)
+	if len(proposal.Departments) == 0 && r.config.PreferCorroboratedTopicRoute &&
+		snapshot.ExecutionMode == ExecutionModeOnline {
+		proposal = corroboratedKnowledgeRoute(snapshot.RawQuery, snapshot.Intent)
+	}
 	if len(proposal.Departments) == 0 {
 		var err error
 		proposal, err = r.routeModel.Plan(ctx, RouteModelInput{Query: snapshot.RawQuery, Intent: snapshot.Intent,
@@ -77,6 +81,19 @@ func (r *Runtime) routeNode(ctx context.Context, _ nodeSignal) (nodeSignal, erro
 			Payload: RouteEventPayload{Route: state.Route, Requirements: append([]evidence.CoverageRequirement(nil), requirements...)}})
 		return nil
 	})
+}
+
+func corroboratedKnowledgeRoute(query string, intent IntentResult) RouteProposal {
+	if intent.Type != IntentKnowledgeQuery || intent.Decision != DecisionProceed || intent.Confidence < 0.75 {
+		return RouteProposal{}
+	}
+	topics := detectCampusDepartments(query)
+	if len(topics) != 1 || len(intent.Entities.Departments) != 1 || topics[0] != intent.Entities.Departments[0] {
+		return RouteProposal{}
+	}
+	return RouteProposal{Departments: topics, Confidence: intent.Confidence,
+		Requirements: ensureRequestedDepartmentRequirements(nil, topics),
+		Reasons:      []string{"single_department_topic_and_intent_agree"}}
 }
 
 // explicitRouteProposal avoids a redundant semantic-planning call when the

@@ -387,15 +387,16 @@ type GlobalRetryBudget struct {
 }
 
 type Config struct {
-	Timeout            time.Duration
-	IntentConfidence   IntentConfidencePolicy
-	RetryBudget        GlobalRetryBudget
-	VerificationPolicy VerificationPolicy
-	MemoryLimits       memory.Query
-	BusinessTrace      BusinessTraceRecorder
-	StrategyVersions   StrategyVersions
-	TraceRetention     time.Duration
-	Now                func() time.Time
+	PreferCorroboratedTopicRoute bool
+	Timeout                      time.Duration
+	IntentConfidence             IntentConfidencePolicy
+	RetryBudget                  GlobalRetryBudget
+	VerificationPolicy           VerificationPolicy
+	MemoryLimits                 memory.Query
+	BusinessTrace                BusinessTraceRecorder
+	StrategyVersions             StrategyVersions
+	TraceRetention               time.Duration
+	Now                          func() time.Time
 }
 
 type IntentConfidencePolicy struct {
