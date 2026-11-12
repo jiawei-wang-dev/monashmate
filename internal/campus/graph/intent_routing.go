@@ -14,13 +14,13 @@ var campusDepartmentKeywords = []struct {
 	id       fact.DepartmentID
 	keywords []string
 }{
-	{fact.DepartmentJWC, []string{"dept_jwc", "教务处", "教务", "选课", "退课"}},
-	{fact.DepartmentXSC, []string{"dept_xsc", "学生处", "奖学金", "学生事务"}},
-	{fact.DepartmentCWC, []string{"dept_cwc", "财务处", "财务", "学费", "退费"}},
-	{fact.DepartmentRSC, []string{"dept_rsc", "人事处", "人事"}},
-	{fact.DepartmentYJSY, []string{"dept_yjsy", "研究生院", "研究生"}},
-	{fact.DepartmentZFXY, []string{"dept_zfxy", "中法学院", "中法", "开题答辩"}},
-	{fact.DepartmentHQAQ, []string{"dept_hqaq", "后勤与安全保卫部", "后勤", "安保", "宿舍", "防汛", "暴雨"}},
+	{fact.DepartmentJWC, []string{"dept_jwc", "教务处", "教务", "选课", "退课", "academic transcript", "final assessment", "census date", "special consideration"}},
+	{fact.DepartmentXSC, []string{"dept_xsc", "学生处", "奖学金", "学生事务", "library", "student complaint", "disability support", "counselling"}},
+	{fact.DepartmentCWC, []string{"dept_cwc", "财务处", "财务", "学费", "退费", "refund", "course fees", "tuition fees", "ssaf"}},
+	{fact.DepartmentRSC, []string{"dept_rsc", "人事处", "人事", "payslip", "pay slip", "employee self service", "hybrid work"}},
+	{fact.DepartmentYJSY, []string{"dept_yjsy", "研究生院", "研究生", "graduate research", "thesis submission"}},
+	{fact.DepartmentZFXY, []string{"dept_zfxy", "中法学院", "中法", "开题答辩", "monash abroad", "semester exchange", "study abroad", "os-help"}},
+	{fact.DepartmentHQAQ, []string{"dept_hqaq", "后勤与安全保卫部", "后勤", "安保", "宿舍", "防汛", "暴雨", "campus emergency", "campus security", "accommodation", "severe weather"}},
 }
 
 func enrichIntentProposal(query string, proposal IntentProposal) IntentProposal {
