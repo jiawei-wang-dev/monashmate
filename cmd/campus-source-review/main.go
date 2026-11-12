@@ -15,8 +15,19 @@ func main() {
 	dir := flag.String("dir", "testdata/monash-preview-en", "directory of Markdown references")
 	checkLinks := flag.Bool("check-links", false, "check official URLs over HTTPS")
 	maxAge := flag.Int("max-age-days", 90, "days between content reviews")
+	active := flag.Bool("active-mysql", false, "report metadata from active MySQL policy versions instead of local files")
 	flag.Parse()
-	if err := review(*dir, *checkLinks, *maxAge); err != nil {
+	var err error
+	if *active {
+		if *checkLinks {
+			err = fmt.Errorf("active MySQL review is read-only and offline; run link checks on reviewed source files")
+		} else {
+			err = reviewActive(*maxAge)
+		}
+	} else {
+		err = review(*dir, *checkLinks, *maxAge)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -38,7 +49,6 @@ func review(dir string, checkLinks bool, maxAge int) error {
 	}}
 	checked := make(map[string]string)
 	now := time.Now().UTC()
-	cutoff := now.AddDate(0, 0, -maxAge)
 	for _, file := range files {
 		if !file.Type().IsRegular() || filepath.Ext(file.Name()) != ".md" || file.Name() == "README.md" {
 			continue
@@ -48,16 +58,7 @@ func review(dir string, checkLinks bool, maxAge int) error {
 			return err
 		}
 		info := sourceinfo.Read(string(body))
-		status := "current"
-		date, err := time.Parse(time.DateOnly, info.ReviewedAt)
-		switch {
-		case info.URL == "":
-			status = "missing_source"
-		case err != nil || date.After(now):
-			status = "needs_review"
-		case date.Before(cutoff.Truncate(24 * time.Hour)):
-			status = "review_overdue"
-		}
+		status := info.ReviewStatus(now, maxAge)
 		link := "unchecked"
 		if checkLinks && info.URL != "" {
 			link = checked[info.URL]

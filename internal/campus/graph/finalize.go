@@ -212,10 +212,11 @@ func renderVerifiedAnswer(draft AnswerDraft, allowlist evidence.CitationAllowlis
 }
 
 func citationFromEvidence(display string, item evidence.GovernedEvidence) Citation {
+	source := citationSource(item)
 	return Citation{DisplayID: display, EvidenceID: item.ID, DocumentID: item.DocumentID,
 		DocumentTitle: item.Title, DepartmentID: item.DepartmentID, ChunkIndex: metadataInt(item.Metadata, "chunk_index"),
 		SectionPath: append([]string(nil), item.SectionPath...), Snippet: truncateRunes(item.Content, 280),
-		SourceURL: citationSourceURL(item)}
+		SourceURL: source.URL, ReviewedAt: source.ReviewedAt, CampusScope: source.CampusScope, Authority: source.Authority}
 }
 
 func metadataInt(metadata map[string]any, key string) int {

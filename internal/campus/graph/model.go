@@ -214,6 +214,9 @@ type Citation struct {
 	SectionPath   []string            `json:"section_path,omitempty"`
 	Snippet       string              `json:"snippet"`
 	SourceURL     string              `json:"source_url,omitempty"`
+	ReviewedAt    string              `json:"reviewed_at,omitempty"`
+	CampusScope   string              `json:"campus_scope,omitempty"`
+	Authority     string              `json:"authority,omitempty"`
 }
 
 type CampusFinalResult struct {

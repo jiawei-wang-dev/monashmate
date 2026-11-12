@@ -10,6 +10,7 @@ type Info struct {
 	URL         string
 	ReviewedAt  string
 	CampusScope string
+	Authority   string
 }
 
 func MonashURL(value string) string {
@@ -43,7 +44,25 @@ func Read(content string) Info {
 			}
 		case "campus scope":
 			info.CampusScope = value
+		case "authority":
+			info.Authority = value
 		}
 	}
 	return info
+}
+
+// ReviewStatus is an editorial signal. It never changes Fact Plane validity.
+func (i Info) ReviewStatus(asOf time.Time, maxAgeDays int) string {
+	if MonashURL(i.URL) == "" {
+		return "missing_source"
+	}
+	date, err := time.Parse(time.DateOnly, i.ReviewedAt)
+	today := asOf.UTC().Truncate(24 * time.Hour)
+	if err != nil || date.After(today) {
+		return "needs_review"
+	}
+	if date.Before(today.AddDate(0, 0, -maxAgeDays)) {
+		return "review_overdue"
+	}
+	return "current"
 }
