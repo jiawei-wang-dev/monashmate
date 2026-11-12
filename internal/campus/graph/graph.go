@@ -326,9 +326,17 @@ func (r *Runtime) intentNode(ctx context.Context, request Request) (nodeSignal, 
 			degraded, degradedReason = true, "session_unavailable"
 		}
 	}
-	proposal, err := r.intentModel.Recognize(ctx, IntentModelInput{Query: request.RawQuery,
+	input := IntentModelInput{Query: request.RawQuery,
 		Structured: request.StructuredInput, SessionIntent: focus.CurrentIntent,
-		SessionSlots: cloneStrings(focus.Slots), PendingQuestion: focus.PendingClarification})
+		SessionSlots: cloneStrings(focus.Slots), PendingQuestion: focus.PendingClarification}
+	modelCtx, cancelModel := context.WithTimeout(ctx, 5*time.Second)
+	proposal, err := r.intentModel.Recognize(modelCtx, input)
+	timedOut := modelCtx.Err() == context.DeadlineExceeded
+	cancelModel()
+	if timedOut && ctx.Err() == nil && (len(detectCampusDepartments(input.Query)) > 0 ||
+		len(input.Structured.RequestedDepartments) > 0 || input.PendingQuestion != "") {
+		proposal, err = (DeterministicModels{}).Recognize(ctx, input)
+	}
 	if err != nil || !validIntentType(proposal.Type) {
 		proposal = IntentProposal{Type: IntentFallback, Confidence: 0, ReasonCode: "invalid_intent_model_output"}
 	}

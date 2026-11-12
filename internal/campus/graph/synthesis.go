@@ -27,7 +27,17 @@ func (r *Runtime) synthesisNode(ctx context.Context, _ nodeSignal) (nodeSignal, 
 	if err != nil {
 		return nodeSignal{}, err
 	}
-	draft, generateErr := r.synthesis.Generate(ctx, input)
+	modelCtx, cancelModel := context.WithTimeout(ctx, 8*time.Second)
+	draft, generateErr := r.synthesis.Generate(modelCtx, input)
+	timedOut := modelCtx.Err() == context.DeadlineExceeded
+	cancelModel()
+	if timedOut && ctx.Err() == nil {
+		fallback, err := (DeterministicModels{}).Generate(ctx, input)
+		if err == nil && len(fallback.Claims) > 0 {
+			draft, generateErr = fallback, nil
+			draft.Warnings = append(draft.Warnings, "Answer generation timed out; showing policy excerpts.")
+		}
+	}
 	failure := ""
 	if generateErr != nil {
 		if ctx.Err() != nil {
