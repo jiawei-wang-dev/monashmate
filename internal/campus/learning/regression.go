@@ -20,6 +20,7 @@ type RegressionRequest struct {
 	Baseline         GraphExecutor
 	Candidate        GraphExecutor
 	CaseID           string
+	CaseIDs          []string
 }
 
 func (s *Service) RunRegression(ctx context.Context, request RegressionRequest) (RegressionRun, []RegressionResult, error) {
@@ -34,12 +35,22 @@ func (s *Service) RunRegression(ctx context.Context, request RegressionRequest) 
 	if err != nil {
 		return RegressionRun{}, nil, err
 	}
-	if request.CaseID != "" {
+	if request.CaseID != "" || len(request.CaseIDs) > 0 {
+		wanted := make(map[string]bool, len(request.CaseIDs)+1)
+		for _, id := range request.CaseIDs {
+			wanted[id] = true
+		}
+		if request.CaseID != "" {
+			wanted[request.CaseID] = true
+		}
 		selected := cases[:0]
 		for _, item := range cases {
-			if item.ID == request.CaseID {
+			if wanted[item.ID] {
 				selected = append(selected, item)
 			}
+		}
+		if len(selected) != len(wanted) {
+			return RegressionRun{}, nil, fmt.Errorf("%w: selected replay cases must all be approved", ErrInvalidArgument)
 		}
 		cases = selected
 	}

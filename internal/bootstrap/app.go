@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -45,6 +46,7 @@ import (
 )
 
 type App struct {
+	learningAutomation  *portal.Service
 	server              *http.Server
 	logger              *slog.Logger
 	redisClient         *redis.Client
@@ -638,6 +640,11 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 			campusPortalService.SetReplayExecutor(campusChatRuntime)
 		}
 	}
+	var learningAutomation *portal.Service
+	if campusChatRuntime != nil && campusPortalService != nil && os.Getenv("WATCHOPS_CAMPUS_LEARNING_AUTOMATION") == "true" {
+		learningAutomation = campusPortalService
+		learningAutomation.EnableLearningAutomation()
+	}
 	router := httptransport.NewRouter(
 		logger,
 		cfg.Telemetry.ServiceName,
@@ -682,6 +689,7 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		elasticsearchClient: elasticsearchClient,
 		mysqlClient:         mysqlClient,
 		shutdownTimeout:     cfg.Server.ShutdownTimeout.Value(),
+		learningAutomation:  learningAutomation,
 	}, nil
 }
 
@@ -701,6 +709,18 @@ func (a *App) Run(ctx context.Context) error {
 			}
 		}
 	}()
+	if a.learningAutomation != nil {
+		workerCtx, stop := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			a.learningAutomation.RunLearningAutomation(workerCtx, a.logger)
+		}()
+		defer func() {
+			stop()
+			<-done
+		}()
+	}
 
 	serverError := make(chan error, 1)
 	go func() {

@@ -18,10 +18,15 @@ import (
 // console. Every value is derived from authoritative Campus tables or runtime
 // configuration; absent concepts are represented by empty collections.
 type Service struct {
-	db           *sql.DB
-	cfg          config.Config
-	replay       learning.GraphExecutor
-	regressionMu sync.Mutex
+	db                *sql.DB
+	cfg               config.Config
+	replay            learning.GraphExecutor
+	regressionMu      sync.Mutex
+	automationEnabled bool
+}
+
+func (s *Service) EnableLearningAutomation() {
+	s.automationEnabled = true
 }
 
 func (s *Service) SetReplayExecutor(executor learning.GraphExecutor) {
@@ -94,6 +99,7 @@ func (s *Service) Dashboard(ctx context.Context, principal auth.Principal) (map[
 			return nil, err
 		}
 		result["loop_activity"] = activity
+		result["learning_automation"] = map[string]any{"enabled": s.automationEnabled, "feedback_threshold": automationThreshold, "interval_minutes": int(automationInterval.Minutes())}
 	}
 	return result, nil
 }

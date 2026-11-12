@@ -72,7 +72,8 @@ func (s *Service) Workbench(ctx context.Context, principal auth.Principal, input
 		if err != nil {
 			return nil, err
 		}
-		if s.replay == nil || candidate.ConfigurationRef != excerptStrategy || candidate.Status != learning.CandidatePending || input.ReplayID == "" {
+		if s.replay == nil || candidate.ConfigurationRef != excerptStrategy || candidate.Status != learning.CandidatePending ||
+			input.ReplayID == "" || strings.HasPrefix(candidate.ID, "autocand_") {
 			return nil, learning.ErrInvalidArgument
 		}
 		ctx, cancel := context.WithTimeout(ctx, 55*time.Second)
