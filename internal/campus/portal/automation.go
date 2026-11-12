@@ -37,9 +37,11 @@ func (s *Service) RunLearningAutomation(ctx context.Context, logger *slog.Logger
 	}
 }
 
+// Only generation gaps can propose the allowlisted excerpt strategy.
 type feedbackCluster struct {
-	department, feedbackID string
-	count                  int
+	department  string
+	feedbackIDs []string
+	count       int
 }
 
 func (s *Service) learningTick(ctx context.Context) error {
@@ -93,7 +95,7 @@ func (s *Service) learningTick(ctx context.Context) error {
 		id := fmt.Sprintf("autocand_%x", hash[:16])
 		candidate, err := store.GetCandidate(ctx, id)
 		if errors.Is(err, learning.ErrNotFound) {
-			candidate = learning.StrategyCandidate{ID: id, SourceFeedbackID: cluster.feedbackID,
+			candidate = learning.StrategyCandidate{ID: id, SourceFeedbackID: cluster.feedbackIDs[0],
 				Type: learning.CandidateSynthesisVerify, Version: "evidence-excerpts-v1",
 				ConfigurationRef: excerptStrategy, Status: learning.CandidatePending, CreatedAt: now, UpdatedAt: now,
 				Description: fmt.Sprintf("Automatic evidence-excerpt proposal for %s (%d feedback traces)", cluster.department, cluster.count)}
@@ -103,8 +105,10 @@ func (s *Service) learningTick(ctx context.Context) error {
 		} else if err != nil {
 			return err
 		}
-		if err := s.ensureReplayDraft(ctx, store, service, cluster.feedbackID); err != nil {
-			return err
+		for _, feedbackID := range cluster.feedbackIDs {
+			if err := s.ensureReplayDraft(ctx, store, service, feedbackID); err != nil {
+				return err
+			}
 		}
 		if candidate.Status != learning.CandidatePending {
 			continue
@@ -114,7 +118,7 @@ func (s *Service) learningTick(ctx context.Context) error {
 			continue
 		}
 		var completed int
-		if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM campus_regression_runs WHERE candidate_id=? AND status='completed'", id).Scan(&completed); err != nil {
+		if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM campus_regression_runs WHERE candidate_id=? AND suite_name='admin-feedback' AND status='completed'", id).Scan(&completed); err != nil {
 			return err
 		}
 		if completed != 0 {
@@ -147,25 +151,37 @@ func (s *Service) ensureReplayDraft(ctx context.Context, store *learning.MySQLSt
 }
 
 func (s *Service) feedbackClusters(ctx context.Context, since time.Time) ([]feedbackCluster, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT
-		JSON_UNQUOTE(JSON_EXTRACT(t.route_summary,'$.department_ids[0]')), MIN(f.id), COUNT(DISTINCT f.trace_id)
+	rows, err := s.db.QueryContext(ctx, `WITH distinct_traces AS (
+		SELECT JSON_UNQUOTE(JSON_EXTRACT(t.route_summary,'$.department_ids[0]')) AS department,
+		f.trace_id, MIN(f.id) AS feedback_id, MAX(f.created_at) AS submitted_at
 		FROM campus_feedback f JOIN campus_feedback_attributions a ON a.feedback_id=f.id
 		JOIN campus_business_traces t ON t.id=f.trace_id
 		WHERE f.feedback_type='not_helpful' AND a.is_primary=TRUE AND a.gap_type='generation_gap'
 		AND f.created_at>=? AND JSON_LENGTH(JSON_EXTRACT(t.route_summary,'$.department_ids'))=1
-		GROUP BY JSON_UNQUOTE(JSON_EXTRACT(t.route_summary,'$.department_ids[0]'))
-		HAVING COUNT(DISTINCT f.trace_id)>=? ORDER BY COUNT(DISTINCT f.trace_id) DESC, 1`, since, automationThreshold)
+		GROUP BY department,f.trace_id
+	), ranked AS (
+		SELECT department,feedback_id,COUNT(*) OVER (PARTITION BY department) AS trace_count,
+		ROW_NUMBER() OVER (PARTITION BY department ORDER BY submitted_at DESC,feedback_id) AS position
+		FROM distinct_traces
+	)
+	SELECT department,feedback_id,trace_count FROM ranked WHERE trace_count>=? AND position<=?
+	ORDER BY trace_count DESC,department,position`, since, automationThreshold, automationCaseLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var clusters []feedbackCluster
 	for rows.Next() {
-		var cluster feedbackCluster
-		if err := rows.Scan(&cluster.department, &cluster.feedbackID, &cluster.count); err != nil {
+		var department, feedbackID string
+		var count int
+		if err := rows.Scan(&department, &feedbackID, &count); err != nil {
 			return nil, err
 		}
-		clusters = append(clusters, cluster)
+		if len(clusters) == 0 || clusters[len(clusters)-1].department != department {
+			clusters = append(clusters, feedbackCluster{department: department, count: count})
+		}
+		cluster := &clusters[len(clusters)-1]
+		cluster.feedbackIDs = append(cluster.feedbackIDs, feedbackID)
 	}
 	return clusters, rows.Err()
 }
