@@ -5,10 +5,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
 	campusgraph "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/graph"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/learning"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/config"
 )
 
@@ -16,8 +18,14 @@ import (
 // console. Every value is derived from authoritative Campus tables or runtime
 // configuration; absent concepts are represented by empty collections.
 type Service struct {
-	db  *sql.DB
-	cfg config.Config
+	db           *sql.DB
+	cfg          config.Config
+	replay       learning.GraphExecutor
+	regressionMu sync.Mutex
+}
+
+func (s *Service) SetReplayExecutor(executor learning.GraphExecutor) {
+	s.replay = executor
 }
 
 func New(db *sql.DB, cfg config.Config) (*Service, error) {

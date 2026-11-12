@@ -10,6 +10,13 @@ import (
 	graph "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/graph"
 )
 
+func TestRegressionRequiresCandidateExpectationsWhenConfigured(t *testing.T) {
+	comparison, reasons := compareReplay(ReplayResult{}, ReplayResult{}, GuardrailPolicy{RequireCandidatePass: true})
+	if comparison != ComparisonRegression || !hasReason(reasons, "candidate_expectations_failed") {
+		t.Fatalf("two failing results must not pass the workbench gate: %s %v", comparison, reasons)
+	}
+}
+
 func TestRegressionPersistsImprovementRegressionAndGuardrails(t *testing.T) {
 	service, store := newTestService(t)
 	now := time.Now().UTC()

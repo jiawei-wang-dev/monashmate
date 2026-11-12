@@ -215,6 +215,7 @@ type ReplayCase struct {
 }
 
 type ReplayResult struct {
+	Answer           string                    `json:"answer,omitempty"`
 	CaseID           string                    `json:"case_id"`
 	Passed           bool                      `json:"passed"`
 	FailureReasons   []string                  `json:"failure_reasons"`
@@ -243,6 +244,7 @@ const (
 )
 
 type GuardrailPolicy struct {
+	RequireCandidatePass    bool  `json:"require_candidate_pass,omitempty"`
 	NoCorrectnessRegression bool  `json:"no_correctness_regression"`
 	CitationMustNotDrop     bool  `json:"citation_must_not_drop"`
 	CoverageMustNotDrop     bool  `json:"coverage_must_not_drop"`

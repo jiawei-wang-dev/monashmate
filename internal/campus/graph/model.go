@@ -62,8 +62,9 @@ type Request struct {
 }
 
 type ReplaySnapshot struct {
-	SessionFocus     *session.Focus     `json:"session_focus,omitempty"`
-	MemoryCandidates []memory.Candidate `json:"memory_candidates,omitempty"`
+	UseEvidenceExcerpts bool               `json:"-"`
+	SessionFocus        *session.Focus     `json:"session_focus,omitempty"`
+	MemoryCandidates    []memory.Candidate `json:"memory_candidates,omitempty"`
 }
 
 type IntentProposal struct {

@@ -141,7 +141,7 @@ func buildFinalResult(state CampusGraphState) CampusFinalResult {
 		result.Answer = appendMissingDisclosure(result.Answer, state.Coverage.Missing)
 	case state.Verification.Outcome == VerificationHITL:
 		result.Outcome = OutcomeHITL
-		result.Answer = "The available sources do not support an answer. This question needs human review."
+		result.Answer = "This question has been referred for human review."
 		result.HITL = &HITLResult{Reason: state.Verification.RetryReason,
 			RelevantEvidenceIDs: validUsedEvidence(state.AnswerDraft.UsedEvidenceIDs, state.AggregatedEvidence.CitationAllowlist),
 			MissingRequirements: append([]string(nil), state.Coverage.Missing...),

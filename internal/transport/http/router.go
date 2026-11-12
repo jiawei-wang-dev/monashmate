@@ -164,6 +164,7 @@ func NewRouter(logger *slog.Logger, serviceName string, dependencies RouterDepen
 		adminGlobal.GET("/learning/feedback/:id", portal.LoopFeedback)
 		adminGlobal.POST("/learning/feedback/:id/replay", portal.LoopFeedback)
 		adminGlobal.GET("/learning/candidates/:id", portal.LoopCandidate)
+		adminGlobal.POST("/learning/actions", portal.LoopAction)
 		adminGlobal.GET("/hitl/:id/trace", portal.HITLTrace)
 		adminGlobal.GET("/hitl/:id/evidence/:evidence_id", portal.HITLEvidence)
 	}

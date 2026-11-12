@@ -191,7 +191,7 @@ func replayPrincipal(trace BusinessTrace) auth.Principal {
 }
 
 func evaluateReplay(value ReplayCase, output graph.CampusFinalResult, duration time.Duration) ReplayResult {
-	result := ReplayResult{CaseID: value.ID, Passed: true, FailureReasons: []string{}, Intent: output.IntentType,
+	result := ReplayResult{CaseID: value.ID, Answer: output.Answer, Passed: true, FailureReasons: []string{}, Intent: output.IntentType,
 		Departments: append([]fact.DepartmentID(nil), output.DepartmentIDs...), Outcome: output.Outcome,
 		Verification: output.Verification.Outcome, CoverageComplete: output.Trace.Coverage.Complete,
 		CitationValid: true, ToolCalls: output.Trace.ToolCalls, LatencyMS: duration.Milliseconds()}

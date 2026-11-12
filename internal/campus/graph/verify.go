@@ -232,7 +232,11 @@ func (r *Runtime) retrySynthesisNode(ctx context.Context, _ nodeSignal) (nodeSig
 			return nodeSignal{}, err
 		}
 		started := time.Now()
-		draft, generateErr := r.synthesis.Generate(ctx, input)
+		generator, err := r.replaySynthesisModel(ctx)
+		if err != nil {
+			return nodeSignal{}, err
+		}
+		draft, generateErr := generator.Generate(ctx, input)
 		failure := ""
 		if generateErr != nil {
 			if ctx.Err() != nil {

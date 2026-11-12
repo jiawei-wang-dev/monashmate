@@ -60,7 +60,13 @@ func (s *Service) FeedbackDetail(ctx context.Context, principal auth.Principal, 
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"feedback": feedback, "attributions": attribution, "trace": trace}, nil
+	var classification string
+	err = s.db.QueryRowContext(ctx, `SELECT reason FROM campus_learning_notes
+		WHERE target_id=? AND action='classify' ORDER BY id DESC LIMIT 1`, id).Scan(&classification)
+	if err != nil && err != sql.ErrNoRows {
+		return nil, err
+	}
+	return map[string]any{"feedback": feedback, "attributions": attribution, "trace": trace, "classification": classification}, nil
 }
 
 func (s *Service) ReplayFromFeedback(ctx context.Context, principal auth.Principal, id string) (learning.ReplayCase, error) {

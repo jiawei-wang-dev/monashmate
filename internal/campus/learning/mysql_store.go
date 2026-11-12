@@ -334,6 +334,9 @@ func (s *MySQLStore) ApproveCandidate(ctx context.Context, candidate StrategyCan
 	if affected, _ := result.RowsAffected(); affected != 1 {
 		return ErrReviewConflict
 	}
+	if err := saveDecisionNote(ctx, tx, candidate.ID, "approve"); err != nil {
+		return wrapStoreError(err, "save approval reason")
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("%w: commit candidate approval: %v", ErrUnavailable, err)
 	}
@@ -341,7 +344,12 @@ func (s *MySQLStore) ApproveCandidate(ctx context.Context, candidate StrategyCan
 }
 
 func (s *MySQLStore) RejectCandidate(ctx context.Context, id string, at time.Time) error {
-	result, err := s.db.ExecContext(ctx, `UPDATE campus_strategy_candidates SET status = ?, updated_at = ?
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return wrapStoreError(err, "begin strategy rejection")
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `UPDATE campus_strategy_candidates SET status = ?, updated_at = ?
 		WHERE id = ? AND status = ?`, CandidateRejected, at, id, CandidateReviewReady)
 	if err != nil {
 		return wrapStoreError(err, "reject strategy candidate")
@@ -349,7 +357,10 @@ func (s *MySQLStore) RejectCandidate(ctx context.Context, id string, at time.Tim
 	if affected, _ := result.RowsAffected(); affected != 1 {
 		return ErrReviewConflict
 	}
-	return nil
+	if err := saveDecisionNote(ctx, tx, id, "reject"); err != nil {
+		return wrapStoreError(err, "save rejection reason")
+	}
+	return tx.Commit()
 }
 
 func (s *MySQLStore) GetReleaseCandidate(ctx context.Context, id string) (ReleaseCandidate, error) {

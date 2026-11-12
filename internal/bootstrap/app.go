@@ -634,6 +634,9 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 	var chatExecutor handler.CampusChatExecutor
 	if campusChatRuntime != nil {
 		chatExecutor = campusChatRuntime
+		if campusPortalService != nil {
+			campusPortalService.SetReplayExecutor(campusChatRuntime)
+		}
 	}
 	router := httptransport.NewRouter(
 		logger,

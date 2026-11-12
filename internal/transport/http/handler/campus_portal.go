@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/learning"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/portal"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/transport/http/compat"
 )
 
@@ -18,6 +19,32 @@ type CampusPortalExecutor interface {
 	Insights(context.Context, auth.Principal) (map[string]any, error)
 	HITLEvidence(context.Context, auth.Principal, string, string) (map[string]any, error)
 	HITLTrace(context.Context, auth.Principal, string) (map[string]any, error)
+}
+
+func (h *CampusPortal) LoopAction(c *gin.Context) {
+	principal, ok := campusPrincipal(c)
+	if !ok {
+		return
+	}
+	service, ok := h.service.(interface {
+		Workbench(context.Context, auth.Principal, portal.WorkbenchAction) (any, error)
+	})
+	if !ok {
+		compat.Error(c, http.StatusServiceUnavailable, "learning workspace unavailable")
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 8192)
+	var input portal.WorkbenchAction
+	if err := c.ShouldBindJSON(&input); err != nil {
+		compat.Error(c, http.StatusBadRequest, "invalid request")
+		return
+	}
+	result, err := service.Workbench(c.Request.Context(), principal, input)
+	if err != nil {
+		campusLearningError(c, err)
+		return
+	}
+	compat.Success(c, http.StatusOK, result)
 }
 
 type campusLoopExecutor interface {

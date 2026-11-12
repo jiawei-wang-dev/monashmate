@@ -29,7 +29,12 @@ func (r *Runtime) synthesisNode(ctx context.Context, _ nodeSignal) (nodeSignal, 
 		return nodeSignal{}, err
 	}
 	modelCtx, cancelModel := context.WithTimeout(ctx, 8*time.Second)
-	draft, generateErr := r.synthesis.Generate(modelCtx, input)
+	generator, err := r.replaySynthesisModel(ctx)
+	if err != nil {
+		cancelModel()
+		return nodeSignal{}, err
+	}
+	draft, generateErr := generator.Generate(modelCtx, input)
 	timedOut := errors.Is(generateErr, context.DeadlineExceeded) || modelCtx.Err() == context.DeadlineExceeded
 	cancelModel()
 	if timedOut && ctx.Err() == nil {
@@ -62,6 +67,17 @@ func (r *Runtime) synthesisNode(ctx context.Context, _ nodeSignal) (nodeSignal, 
 			Payload: synthesisEventPayload(draft, failure != "")})
 		return nil
 	})
+}
+
+func (r *Runtime) replaySynthesisModel(ctx context.Context) (SynthesisModel, error) {
+	generator := r.synthesis
+	err := compose.ProcessState[*CampusGraphState](ctx, func(_ context.Context, state *CampusGraphState) error {
+		if state.ExecutionMode == ExecutionModeReplay && state.Replay != nil && state.Replay.UseEvidenceExcerpts {
+			generator = DeterministicModels{}
+		}
+		return nil
+	})
+	return generator, err
 }
 
 func synthesisEventPayload(draft AnswerDraft, failed bool) SynthesisEventPayload {

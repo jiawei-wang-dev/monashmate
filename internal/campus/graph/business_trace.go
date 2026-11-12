@@ -144,6 +144,7 @@ type SynthesisEventPayload struct {
 }
 
 type FinalizeEventPayload struct {
+	Answer         string                         `json:"answer,omitempty"`
 	Outcome        FinalOutcome                   `json:"outcome"`
 	DisplayMapping map[string]evidence.EvidenceID `json:"display_mapping"`
 	EvidenceIDs    []evidence.EvidenceID          `json:"evidence_ids"`
@@ -217,7 +218,7 @@ func buildBusinessSnapshot(state CampusGraphState, result CampusFinalResult, tot
 		Skills: append([]string(nil), state.ResolvedSkills...)}
 	return BusinessTraceSnapshot{Intent: state.Intent, Route: state.Route, DepartmentRuns: departmentRuns,
 		Evidence: evidenceItems, Coverage: state.Coverage, Context: contextSummary, Synthesis: state.AnswerDraft,
-		Verification: state.Verification, Finalize: FinalizeEventPayload{Outcome: result.Outcome,
+		Verification: state.Verification, Finalize: FinalizeEventPayload{Outcome: result.Outcome, Answer: result.Answer,
 			DisplayMapping: display, EvidenceIDs: finalEvidence}, Degraded: state.DegradedFlags,
 		Latency: LatencySummary{TotalMS: total.Milliseconds(), NodesMS: latencies}, StrategyVersions: versions}
 }

@@ -19,6 +19,7 @@ type RegressionRequest struct {
 	Policy           GuardrailPolicy
 	Baseline         GraphExecutor
 	Candidate        GraphExecutor
+	CaseID           string
 }
 
 func (s *Service) RunRegression(ctx context.Context, request RegressionRequest) (RegressionRun, []RegressionResult, error) {
@@ -32,6 +33,15 @@ func (s *Service) RunRegression(ctx context.Context, request RegressionRequest) 
 	cases, err := s.store.ListReplayCases(ctx, request.SuiteName, ReplayApproved)
 	if err != nil {
 		return RegressionRun{}, nil, err
+	}
+	if request.CaseID != "" {
+		selected := cases[:0]
+		for _, item := range cases {
+			if item.ID == request.CaseID {
+				selected = append(selected, item)
+			}
+		}
+		cases = selected
 	}
 	if len(cases) == 0 {
 		return RegressionRun{}, nil, fmt.Errorf("%w: regression suite has no approved cases", ErrInvalidArgument)
@@ -102,6 +112,9 @@ func (s *Service) RunRegression(ctx context.Context, request RegressionRequest) 
 
 func compareReplay(baseline, candidate ReplayResult, policy GuardrailPolicy) (Comparison, []string) {
 	reasons := []string{}
+	if policy.RequireCandidatePass && !candidate.Passed {
+		reasons = append(reasons, "candidate_expectations_failed")
+	}
 	if policy.NoCorrectnessRegression && baseline.Passed && !candidate.Passed {
 		reasons = append(reasons, "correctness_regression")
 	}
