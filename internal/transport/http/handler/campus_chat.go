@@ -64,7 +64,7 @@ func (h *CampusChat) Handle(c *gin.Context) {
 	}
 	departments := make([]fact.DepartmentID, 0, len(request.DeptIDs))
 	for _, raw := range request.DeptIDs {
-		departmentID := fact.DepartmentID(strings.TrimSpace(raw))
+		departmentID := fact.ResolveDepartmentKey(raw)
 		if departmentID == "" || len(departmentID) > 64 {
 			compat.Error(c, http.StatusBadRequest, "invalid request")
 			return

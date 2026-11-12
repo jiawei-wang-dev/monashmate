@@ -87,6 +87,7 @@ type compatibilityDepartment struct {
 	ID         string   `json:"_id"`
 	Name       string   `json:"name"`
 	NameEN     string   `json:"name_en,omitempty"`
+	ServiceKey string   `json:"service_key,omitempty"`
 	Category   string   `json:"category,omitempty"`
 	AdminUsers []string `json:"admin_users,omitempty"`
 }
@@ -116,6 +117,7 @@ func (h *Campus) ListDepartments(c *gin.Context) {
 	for _, department := range departments {
 		response = append(response, compatibilityDepartment{
 			ID: string(department.ID), Name: department.Name,
+			ServiceKey: fact.DepartmentServiceKey(department.ID),
 			NameEN: compatibilityDepartmentEnglishNames[department.ID], Category: department.Category,
 		})
 	}
@@ -188,7 +190,7 @@ var compatibilityDepartmentEnglishNames = map[fact.DepartmentID]string{
 	fact.DepartmentCWC:  "Finance",
 	fact.DepartmentRSC:  "Human Resources",
 	fact.DepartmentYJSY: "Graduate School",
-	fact.DepartmentZFXY: "Sino-French Institute",
+	fact.DepartmentZFXY: "Monash Abroad",
 	fact.DepartmentHQAQ: "Logistics & Security",
 }
 

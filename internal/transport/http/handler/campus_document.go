@@ -71,7 +71,7 @@ func (h *CampusDocument) List(c *gin.Context) {
 	if !ok {
 		return
 	}
-	values, err := h.executor.ListDocuments(c.Request.Context(), principal, fact.DepartmentID(strings.TrimSpace(c.Query("dept_id"))), fact.VersionStatus(strings.TrimSpace(c.Query("status"))))
+	values, err := h.executor.ListDocuments(c.Request.Context(), principal, fact.ResolveDepartmentKey(c.Query("dept_id")), fact.VersionStatus(strings.TrimSpace(c.Query("status"))))
 	if err != nil {
 		campusDocumentError(c, err)
 		return
@@ -124,7 +124,7 @@ func (h *CampusDocument) Upload(c *gin.Context) {
 		return
 	}
 	defer stream.Close()
-	result, err := h.executor.Upload(c.Request.Context(), principal, campusadmin.UploadCommand{DepartmentID: fact.DepartmentID(strings.TrimSpace(c.PostForm("dept_id"))), Filename: file.Filename, Content: stream})
+	result, err := h.executor.Upload(c.Request.Context(), principal, campusadmin.UploadCommand{DepartmentID: fact.ResolveDepartmentKey(c.PostForm("dept_id")), Filename: file.Filename, Content: stream})
 	if err != nil {
 		campusDocumentError(c, err)
 		return
