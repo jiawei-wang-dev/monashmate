@@ -59,8 +59,8 @@ func TestMissingEvidenceForAcceptedDepartmentRemainsLimited(t *testing.T) {
 	if result.Outcome != OutcomeLimited || result.Verification.Outcome != VerificationLimited {
 		t.Fatalf("outcome/verification = %q/%#v", result.Outcome, result.Verification)
 	}
-	if len(result.Trace.Coverage.Missing) != 1 || result.Trace.Coverage.Missing[0] != "answer_dept_zfxy" &&
-		result.Trace.Coverage.Missing[0] != "answer_dept_hqaq" {
+	if len(result.Trace.Coverage.Missing) != 1 || result.Trace.Coverage.Missing[0] != "answer_"+string(fact.DepartmentZFXY) &&
+		result.Trace.Coverage.Missing[0] != "answer_"+string(fact.DepartmentHQAQ) {
 		t.Fatalf("missing coverage = %#v", result.Trace.Coverage.Missing)
 	}
 }

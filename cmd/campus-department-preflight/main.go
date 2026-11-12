@@ -63,13 +63,14 @@ func run() error {
 			(SELECT COUNT(*) FROM campus_documents WHERE department_id=?),
 			(SELECT COUNT(*) FROM campus_chunks WHERE department_id=?),
 			(SELECT COUNT(*) FROM campus_user_department_scopes WHERE department_id=?)`,
-			department.ID, key, department.ID, department.ID, department.ID).
+			fact.LegacyDepartmentKey(department.ID), key, fact.LegacyDepartmentKey(department.ID),
+			fact.LegacyDepartmentKey(department.ID), fact.LegacyDepartmentKey(department.ID)).
 			Scan(&oldCount, &newCount, &documents, &chunks, &scopes)
 		if err != nil {
 			return err
 		}
 		fmt.Printf("%s -> %s: old=%d new=%d documents=%d chunks=%d scopes=%d\n",
-			department.ID, key, oldCount, newCount, documents, chunks, scopes)
+			fact.LegacyDepartmentKey(department.ID), key, oldCount, newCount, documents, chunks, scopes)
 		if oldCount != 1 || newCount != 0 {
 			return fmt.Errorf("unexpected source or destination for %s", department.ID)
 		}

@@ -24,8 +24,8 @@ func TestListReturnsOrderedCampusMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
-	if len(migrations) != 7 {
-		t.Fatalf("migration count = %d, want 7", len(migrations))
+	if len(migrations) != 9 {
+		t.Fatalf("migration count = %d, want 9", len(migrations))
 	}
 	if migrations[0].Version != "0001_campus_fact_plane.up.sql" ||
 		migrations[1].Version != "0002_seed_campus_departments.up.sql" ||
@@ -118,10 +118,20 @@ func TestDepartmentSeedMatchesFrozenDomain(t *testing.T) {
 		t.Fatalf("List() error = %v", err)
 	}
 	seed := strings.Join(migrations[1].Statements, "\n")
+	conversion := strings.Join(migrations[8].Statements, "\n")
 	for _, department := range fact.FrozenDepartments() {
-		tuple := fmt.Sprintf("('%s', '%s', '%s'", department.ID, department.Name, department.Category)
+		name := department.Name
+		if department.ID == fact.DepartmentZFXY {
+			name = "中法学院"
+		}
+		legacy := fact.LegacyDepartmentKey(department.ID)
+		tuple := fmt.Sprintf("('%s', '%s', '%s'", legacy, name, department.Category)
 		if !strings.Contains(seed, tuple) {
 			t.Errorf("seed migration is missing %s", tuple)
+		}
+		pair := fmt.Sprintf("('%s', '%s')", legacy, department.ID)
+		if !strings.Contains(conversion, pair) {
+			t.Errorf("key migration is missing %s", pair)
 		}
 	}
 }
@@ -183,7 +193,7 @@ func TestApplyFromCleanDatabaseAndRepeat(t *testing.T) {
 		WHERE table_schema = DATABASE() AND table_name = 'phase1_legacy_sentinel'`).Scan(&sentinelCount); err != nil {
 		t.Fatalf("count legacy sentinel: %v", err)
 	}
-	if migrationCount != 7 || departmentCount != len(fact.FrozenDepartments()) || sentinelCount != 1 {
+	if migrationCount != 9 || departmentCount != len(fact.FrozenDepartments()) || sentinelCount != 1 {
 		t.Fatalf("migrations=%d departments=%d sentinel=%d", migrationCount, departmentCount, sentinelCount)
 	}
 	testCampusForeignKeys(t, ctx, db)

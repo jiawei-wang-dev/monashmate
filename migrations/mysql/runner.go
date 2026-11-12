@@ -97,6 +97,24 @@ func Apply(ctx context.Context, db *sql.DB) error {
 		if count > 0 {
 			continue
 		}
+		if migration.Version == "0009_department_service_keys.up.sql" {
+			if err := applyDepartmentKeys(ctx, connection, migration); err != nil {
+				return err
+			}
+			continue
+		}
+		if migration.Version == "0008_department_chunk_cascade.up.sql" {
+			var applied int
+			if err := connection.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
+				WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='campus_chunks'
+				AND CONSTRAINT_NAME='fk_campus_chunks_document_department_cascade'
+				AND UPDATE_RULE='CASCADE' AND DELETE_RULE='RESTRICT'`).Scan(&applied); err != nil {
+				return err
+			}
+			if applied == 1 {
+				migration.Statements = nil
+			}
+		}
 		for index, statement := range migration.Statements {
 			if _, err := connection.ExecContext(ctx, statement); err != nil {
 				return fmt.Errorf("apply MySQL migration %s statement %d: %w", migration.Version, index+1, err)
@@ -111,6 +129,28 @@ func Apply(ctx context.Context, db *sql.DB) error {
 		}
 	}
 	return nil
+}
+
+func applyDepartmentKeys(ctx context.Context, connection *sql.Conn, migration Migration) error {
+	tx, err := connection.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		_ = tx.Rollback()
+		_, _ = connection.ExecContext(cleanup, "DROP TEMPORARY TABLE IF EXISTS department_key_map")
+	}()
+	for index, statement := range migration.Statements {
+		if _, err := tx.ExecContext(ctx, statement); err != nil {
+			return fmt.Errorf("apply MySQL migration %s statement %d: %w", migration.Version, index+1, err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO schema_migrations (version, applied_at) VALUES (?, UTC_TIMESTAMP(6))", migration.Version); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func splitStatements(source string) []string {

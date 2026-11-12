@@ -39,7 +39,11 @@ func TestFrozenDepartmentsMatchPhaseZeroFixture(t *testing.T) {
 	}
 	for index, department := range departments {
 		item := fixture.Departments[index]
-		if item.ID != string(department.ID) || item.Name != department.Name || item.Category != department.Category {
+		name := item.Name
+		if department.ID == DepartmentZFXY {
+			name = "Monash Abroad"
+		}
+		if ResolveDepartmentKey(item.ID) != department.ID || name != department.Name || item.Category != department.Category {
 			t.Fatalf("department[%d] = %#v, fixture = %#v", index, department, item)
 		}
 	}

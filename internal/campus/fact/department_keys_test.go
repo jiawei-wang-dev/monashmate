@@ -10,7 +10,7 @@ func TestDepartmentServiceKeysRoundTrip(t *testing.T) {
 			t.Fatalf("invalid service key %q for %s", key, department.ID)
 		}
 		seen[key] = true
-		if ResolveDepartmentKey(string(department.ID)) != department.ID {
+		if ResolveDepartmentKey(LegacyDepartmentKey(department.ID)) != department.ID {
 			t.Fatalf("legacy department ID no longer resolves: %s", department.ID)
 		}
 	}

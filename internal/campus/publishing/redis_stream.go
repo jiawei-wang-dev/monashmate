@@ -162,7 +162,7 @@ func decodeMessage(message redis.XMessage) (StreamMessage, error) {
 		EventType:    stringValue(message.Values, "event_type"),
 		VersionID:    stringValue(message.Values, "version_id"),
 		DocumentID:   stringValue(message.Values, "document_id"),
-		DepartmentID: fact.DepartmentID(stringValue(message.Values, "department_id")),
+		DepartmentID: fact.ResolveDepartmentKey(stringValue(message.Values, "department_id")),
 		TraceID:      stringValue(message.Values, "trace_id"),
 	}
 	attempt, err := strconv.Atoi(stringValue(message.Values, "attempt"))

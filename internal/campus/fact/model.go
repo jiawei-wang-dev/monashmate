@@ -25,13 +25,13 @@ var (
 type DepartmentID string
 
 const (
-	DepartmentJWC  DepartmentID = "dept_jwc"
-	DepartmentXSC  DepartmentID = "dept_xsc"
-	DepartmentCWC  DepartmentID = "dept_cwc"
-	DepartmentRSC  DepartmentID = "dept_rsc"
-	DepartmentYJSY DepartmentID = "dept_yjsy"
-	DepartmentZFXY DepartmentID = "dept_zfxy"
-	DepartmentHQAQ DepartmentID = "dept_hqaq"
+	DepartmentJWC  DepartmentID = "academic-affairs"
+	DepartmentXSC  DepartmentID = "student-support"
+	DepartmentCWC  DepartmentID = "student-finance"
+	DepartmentRSC  DepartmentID = "human-resources"
+	DepartmentYJSY DepartmentID = "graduate-research"
+	DepartmentZFXY DepartmentID = "monash-abroad"
+	DepartmentHQAQ DepartmentID = "campus-safety-and-accommodation"
 )
 
 var frozenDepartments = []Department{
@@ -40,7 +40,7 @@ var frozenDepartments = []Department{
 	{ID: DepartmentCWC, Name: "财务处", Category: "finance"},
 	{ID: DepartmentRSC, Name: "人事处", Category: "admin"},
 	{ID: DepartmentYJSY, Name: "研究生院", Category: "academic"},
-	{ID: DepartmentZFXY, Name: "中法学院", Category: "academic"},
+	{ID: DepartmentZFXY, Name: "Monash Abroad", Category: "academic"},
 	{ID: DepartmentHQAQ, Name: "后勤与安全保卫部", Category: "logistics"},
 }
 

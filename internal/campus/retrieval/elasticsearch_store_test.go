@@ -36,7 +36,7 @@ func TestElasticsearchBM25UsesCampusFieldsAndDepartmentFilter(t *testing.T) {
 		t.Fatalf("SearchBM25() results=%#v error=%v", results, err)
 	}
 	body := executor.bodies[0]
-	for _, expected := range []string{`title^3`, `section_path^2`, `content`, `department_id`, `dept_jwc`} {
+	for _, expected := range []string{`title^3`, `section_path^2`, `content`, `department_id`, string(fact.DepartmentJWC)} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("BM25 body lacks %q: %s", expected, body)
 		}
