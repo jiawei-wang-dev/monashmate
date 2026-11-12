@@ -5,10 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	campusgraph "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/graph"
 	"time"
 
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
+	campusgraph "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/graph"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/config"
 )
 
@@ -79,7 +79,15 @@ func (s *Service) Dashboard(ctx context.Context, principal auth.Principal) (map[
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"loop_phase_global": "human_in_loop", "loop_enabled": true, "thresholds": map[string]any{"accuracy": .95, "min_samples": 10}, "departments": departments, "skills": []any{}, "hooks": []any{}, "rules": []any{}, "feedback": map[string]any{"total": feedback, "up": helpful, "down": down, "adoption_rate": ratio(helpful, feedback)}, "trace_count": traces, "pending_review_count": pending, "test_question_count": cases}, nil
+	result := map[string]any{"loop_phase_global": "human_in_loop", "loop_enabled": true, "thresholds": map[string]any{"accuracy": .95, "min_samples": 10}, "departments": departments, "skills": []any{}, "hooks": []any{}, "rules": []any{}, "feedback": map[string]any{"total": feedback, "up": helpful, "down": down, "adoption_rate": ratio(helpful, feedback)}, "trace_count": traces, "pending_review_count": pending, "test_question_count": cases}
+	if principal.IsSystemAdmin {
+		activity, err := s.loopActivity(ctx)
+		if err != nil {
+			return nil, err
+		}
+		result["loop_activity"] = activity
+	}
+	return result, nil
 }
 
 func (s *Service) Agents(ctx context.Context, principal auth.Principal) ([]map[string]any, error) {
@@ -111,7 +119,27 @@ func (s *Service) Insights(ctx context.Context, principal auth.Principal) (map[s
 	if e != nil {
 		return nil, e
 	}
-	memories, e := s.count(ctx, "campus_memories", "")
+	episodic, e := s.count(ctx, "campus_memories", "memory_type='episodic'")
+	if e != nil {
+		return nil, e
+	}
+	user, e := s.count(ctx, "campus_memories", "memory_type='user'")
+	if e != nil {
+		return nil, e
+	}
+	organization, e := s.count(ctx, "campus_memories", "memory_type='organization'")
+	if e != nil {
+		return nil, e
+	}
+	feedback, e := s.count(ctx, "campus_feedback", "")
+	if e != nil {
+		return nil, e
+	}
+	helpful, e := s.count(ctx, "campus_feedback", "feedback_type='helpful'")
+	if e != nil {
+		return nil, e
+	}
+	relations, e := s.count(ctx, "campus_document_relations", "")
 	if e != nil {
 		return nil, e
 	}
@@ -120,6 +148,10 @@ func (s *Service) Insights(ctx context.Context, principal auth.Principal) (map[s
 		return nil, e
 	}
 	candidates, e := s.count(ctx, "campus_strategy_candidates", "status IN ('candidate','review_ready')")
+	if e != nil {
+		return nil, e
+	}
+	proposalCount, e := s.count(ctx, "campus_strategy_candidates", "")
 	if e != nil {
 		return nil, e
 	}
@@ -138,8 +170,8 @@ func (s *Service) Insights(ctx context.Context, principal auth.Principal) (map[s
 		}
 		recent = append(recent, map[string]any{"id": id, "query": q, "latency_ms": latency, "success": status == "completed", "intent": intent, "created_at": at.UTC().Format(time.RFC3339)})
 	}
-	planes := []map[string]any{{"key": "working", "name": "工作记忆", "count": 0, "detail": "Redis 会话焦点", "store": "Redis"}, {"key": "episodic", "name": "情景记忆", "count": memories, "detail": "受治理的历史交互", "store": "MySQL"}, {"key": "user", "name": "用户记忆", "count": memories, "detail": "用户明确授权偏好", "store": "MySQL"}, {"key": "organization", "name": "组织记忆", "count": memories, "detail": "组织级知识", "store": "MySQL"}, {"key": "learning", "name": "学习记忆", "count": traces, "detail": "反馈与策略轨迹", "store": "MySQL"}}
-	return map[string]any{"memory_planes": planes, "fact_plane": map[string]any{"documents": docs, "active_documents": active, "chunks": chunks, "relations": 0, "conflicts": 0}, "governance": map[string]any{"usage_records": traces, "stale_org_memory": 0, "pending_candidates": candidates}, "evolution": map[string]any{"strategy_versions": 1, "executions": traces, "experiments": []any{}, "proposals": []any{}, "treatment": 0, "control": traces}, "signals": map[string]any{"up": 0, "down": 0, "correction": 0, "copy": 0, "follow_up": 0, "abandon": 0}, "recent_traces": recent}, nil
+	planes := []map[string]any{{"key": "episodic", "name": "Conversation memory", "count": episodic, "store": "MySQL"}, {"key": "user", "name": "User preferences", "count": user, "store": "MySQL"}, {"key": "organization", "name": "Organisational memory", "count": organization, "store": "MySQL"}, {"key": "learning", "name": "Feedback and learning", "count": feedback, "store": "MySQL"}}
+	return map[string]any{"memory_planes": planes, "fact_plane": map[string]any{"documents": docs, "active_documents": active, "chunks": chunks, "relations": relations, "conflicts": 0}, "governance": map[string]any{"usage_records": traces, "stale_org_memory": 0, "pending_candidates": candidates}, "evolution": map[string]any{"strategy_versions": 1, "executions": traces, "experiments": []any{}, "proposals": []any{}, "proposal_count": proposalCount, "treatment": 0, "control": 0}, "signals": map[string]any{"up": helpful, "down": feedback - helpful, "correction": 0, "copy": 0, "follow_up": 0, "abandon": 0}, "recent_traces": recent}, nil
 }
 
 func (s *Service) HITLTrace(ctx context.Context, principal auth.Principal, caseID string) (map[string]any, error) {
