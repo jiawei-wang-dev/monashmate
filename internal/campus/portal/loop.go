@@ -2,7 +2,11 @@ package portal
 
 import (
 	"context"
+	"database/sql"
 	"time"
+
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/learning"
 )
 
 type loopRecord struct {
@@ -10,6 +14,72 @@ type loopRecord struct {
 	Title  string `json:"title"`
 	Status string `json:"status"`
 	Detail string `json:"detail"`
+}
+
+func (s *Service) CandidateRegression(ctx context.Context, principal auth.Principal, id string) (map[string]any, error) {
+	if !principal.IsSystemAdmin {
+		return nil, auth.ErrForbidden
+	}
+	store, err := learning.NewMySQLStore(s.db)
+	if err != nil {
+		return nil, err
+	}
+	candidate, err := store.GetCandidate(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	var runID string
+	err = s.db.QueryRowContext(ctx, `SELECT id FROM campus_regression_runs
+		WHERE candidate_id=? AND status='completed' ORDER BY completed_at DESC,id DESC LIMIT 1`, id).Scan(&runID)
+	if err == sql.ErrNoRows {
+		return map[string]any{"candidate": candidate}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	run, results, err := store.GetRegressionRun(ctx, runID)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"candidate": candidate, "run": run, "results": results}, nil
+}
+
+func (s *Service) FeedbackDetail(ctx context.Context, principal auth.Principal, id string) (map[string]any, error) {
+	if !principal.IsSystemAdmin {
+		return nil, auth.ErrForbidden
+	}
+	store, err := learning.NewMySQLStore(s.db)
+	if err != nil {
+		return nil, err
+	}
+	feedback, attribution, err := store.GetFeedback(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	trace, err := store.GetTrace(ctx, feedback.TraceID)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"feedback": feedback, "attributions": attribution, "trace": trace}, nil
+}
+
+func (s *Service) ReplayFromFeedback(ctx context.Context, principal auth.Principal, id string) (learning.ReplayCase, error) {
+	if !principal.IsSystemAdmin {
+		return learning.ReplayCase{}, auth.ErrForbidden
+	}
+	store, err := learning.NewMySQLStore(s.db)
+	if err != nil {
+		return learning.ReplayCase{}, err
+	}
+	feedback, _, err := store.GetFeedback(ctx, id)
+	if err != nil {
+		return learning.ReplayCase{}, err
+	}
+	service, err := learning.NewService(store, nil)
+	if err != nil {
+		return learning.ReplayCase{}, err
+	}
+	return service.CreateReplayFromTrace(ctx, principal, feedback.TraceID, "admin-feedback", learning.ReplayCurrentPolicy)
 }
 
 func (s *Service) loopActivity(ctx context.Context) (map[string][]loopRecord, error) {

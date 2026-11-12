@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/learning"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/transport/http/compat"
 )
 
@@ -17,6 +18,57 @@ type CampusPortalExecutor interface {
 	Insights(context.Context, auth.Principal) (map[string]any, error)
 	HITLEvidence(context.Context, auth.Principal, string, string) (map[string]any, error)
 	HITLTrace(context.Context, auth.Principal, string) (map[string]any, error)
+}
+
+type campusLoopExecutor interface {
+	FeedbackDetail(context.Context, auth.Principal, string) (map[string]any, error)
+	ReplayFromFeedback(context.Context, auth.Principal, string) (learning.ReplayCase, error)
+	CandidateRegression(context.Context, auth.Principal, string) (map[string]any, error)
+}
+
+func (h *CampusPortal) LoopCandidate(c *gin.Context) {
+	principal, ok := campusPrincipal(c)
+	if !ok {
+		return
+	}
+	service, ok := h.service.(campusLoopExecutor)
+	if !ok {
+		compat.Error(c, http.StatusServiceUnavailable, "learning workspace unavailable")
+		return
+	}
+	result, err := service.CandidateRegression(c.Request.Context(), principal, c.Param("id"))
+	if err != nil {
+		campusLearningError(c, err)
+		return
+	}
+	compat.Success(c, http.StatusOK, result)
+}
+
+func (h *CampusPortal) LoopFeedback(c *gin.Context) {
+	principal, ok := campusPrincipal(c)
+	if !ok {
+		return
+	}
+	service, ok := h.service.(campusLoopExecutor)
+	if !ok {
+		compat.Error(c, http.StatusServiceUnavailable, "learning workspace unavailable")
+		return
+	}
+	if c.Request.Method == http.MethodPost {
+		result, err := service.ReplayFromFeedback(c.Request.Context(), principal, c.Param("id"))
+		if err != nil {
+			campusLearningError(c, err)
+			return
+		}
+		compat.Success(c, http.StatusCreated, result)
+		return
+	}
+	result, err := service.FeedbackDetail(c.Request.Context(), principal, c.Param("id"))
+	if err != nil {
+		campusLearningError(c, err)
+		return
+	}
+	compat.Success(c, http.StatusOK, result)
 }
 
 func (h *CampusPortal) HITLTrace(c *gin.Context) {
