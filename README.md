@@ -42,23 +42,65 @@ The screenshots are from the running local preview. The administrator workspace 
 
 When demo mode is enabled in the local frontend and the preview accounts have been seeded in the backend, the sign-in page offers one-click form fill for these accounts.
 
-## Architecture
+## Architecture and design decisions
+
+A campus answer can be wrong even when the retrieved passage looks relevant. The policy might have expired, belong to a department outside the user's scope, or cover only one part of the question. MonashMate addresses those failures at different points in the request, with explicit checks around routing, retrieval, execution, and verification.
 
 ```mermaid
 flowchart LR
     UI["Next.js web app"] --> API["Go / Gin API"]
-    API --> Graph["Eino Campus Graph"]
-    Graph --> Dept["Department-scoped execution"]
-    Dept --> ES["Elasticsearch: BM25 + dense + RRF"]
-    Dept --> SQL["MySQL: active policy and scope validation"]
-    Graph --> Answer["Verified answer, citations or human review"]
-    Graph --> Redis["Redis: session focus"]
-    API --> SQL
-    SQL --> Outbox["Outbox → Redis Stream → index worker"]
-    Outbox --> ES
+    API --> Intent["Eino: intent and route"]
+    Intent --> Memory["Session focus and memory"]
+    Intent --> Dept["Parallel department runners"]
+    Dept --> ES["Shared Elasticsearch index"]
+    Dept --> SQL["MySQL Fact Plane"]
+    Memory --> Context["Context assembly"]
+    Dept --> Context
+    Context --> Verify["Synthesize, verify, finalize"]
+    Verify --> Result["Cited answer, clarification, or review"]
 ```
 
-The graph routes questions to the appropriate departments. Department execution shares the configured campus index, with department filters on retrieval and MySQL validation before a policy excerpt is used as evidence. MySQL holds the authoritative documents, versions, chunks and learning records. The Python parser runs as a document worker.
+| Design decision | Why it matters |
+| --- | --- |
+| **Explicit graph with bounded department ReAct** | Intent and routing can stop early. Department runners handle local tool use with an allowlist, step and call limits, deadlines, repeated-call detection and no-progress stops. The global graph retains control of final synthesis and verification. |
+| **Department runners inside one Go service** | Each department can have its own scope, retrieval settings and execution limits. Bounded parallel fan-out reduces waiting on independent branches, and a timeout in one branch can leave usable evidence from another. The configured campus index is shared. |
+| **Separate authority from search** | MySQL governs documents, versions and effective dates. Elasticsearch ranks candidates. Batch validation checks department scope and active, time-valid versions before candidates become answer evidence. |
+| **Treat evidence as a structured contract** | Retrieval and eligible tool outputs carry provenance. Evidence processing checks eligibility, scores relevance, authority and freshness, and builds a citation allowlist. Verification checks claims and coverage before finalization. |
+| **Budget context by role** | Redis session focus helps resolve follow-ups. Episodic, user and organisational memory can provide context. The assembler applies scope and relevance checks, prioritises the current question and validated evidence, and limits context by character count. |
+| **Separate feedback from release decisions** | Business traces and replay cases make a reported failure reproducible. A diagnostic run can show whether a candidate helps on a case. Release eligibility also requires evidence of improvement on the versioned suite without regressions or scope leakage. |
+
+## How the main workflows work
+
+### Ask, retrieve and verify
+
+1. The API loads the caller's permissions. Intent recognition and routing decide whether to proceed, ask for clarification, or stop. Department selection is checked against the caller's scope.
+2. Each selected department retrieves candidates within its scope. BM25 handles exact wording such as policy names, numbers and clause references. Dense search handles paraphrases. Reciprocal Rank Fusion combines their rankings, with reranking available when configured.
+3. The fact layer validates candidates against MySQL. Department results and memory flow into the context assembler. The global graph synthesizes an answer, verifies its evidence and coverage, and finalizes the result. An incomplete result can be limited or sent for human review.
+
+### Publish a new policy version
+
+```mermaid
+flowchart LR
+    Upload --> Parse["Python parser and Go chunker"]
+    Parse --> Write["MySQL transaction: pending version, chunks, outbox"]
+    Write --> Stream["Redis Stream"]
+    Stream --> Index["Embed, bulk index, and validate chunks"]
+    Index --> Activate["MySQL activation transaction"]
+```
+
+The pending version, chunks and outbox event commit together. The worker validates the Elasticsearch write before requesting activation. Activation checks the candidate's effective and expiry dates and updates the active version transactionally. The previous version can continue serving while the replacement is being indexed. This keeps the publishing pipeline recoverable when embedding or indexing fails.
+
+### Investigate feedback and evaluate a change
+
+A Business Trace records execution and evidence decisions. Feedback can be attributed to an intent, retrieval, knowledge or generation gap. A reviewer can turn it into a replay case, correct the expected outcome and required sources, and compare the baseline with a candidate.
+
+The optional automation currently handles repeated generation gaps in one department and proposes the allowlisted evidence-excerpt strategy. It creates replay drafts and can run a diagnostic comparison once cases are approved. The formal suite covers seven departments plus follow-up context, a cross-department question, clarification and a denied department request. Human approval creates a release review record. Automatic generation of arbitrary skills, rules or hooks and automatic promotion of learned strategies are outside the current workflow.
+
+### Operational checks
+
+- **Runtime readiness** checks whether the configured dependencies can serve requests. **Release readiness** checks for the required real-model evaluation evidence separately.
+- **Storage reconciliation** verifies that current MySQL chunks match the configured Elasticsearch index by department, document, version, chunk identity and content hash.
+- **Prometheus metrics and business traces** help investigate execution and publishing failures. Integration tests and versioned replay fixtures exercise failure paths and permissions.
 
 ## Local development
 
