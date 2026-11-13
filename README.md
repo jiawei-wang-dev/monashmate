@@ -104,6 +104,26 @@ The optional automation currently handles repeated generation gaps in one depart
 - **Storage reconciliation** verifies that current MySQL chunks match the configured Elasticsearch index by department, document, version, chunk identity and content hash.
 - **Prometheus metrics and business traces** help investigate execution and publishing failures. Integration tests and versioned replay fixtures exercise failure paths and permissions.
 
+## Implementation details
+
+| Feature | How it works and why | Code |
+| --- | --- | --- |
+| Sign-in and department access | Login checks a bcrypt password hash and issues an HMAC-signed token. Subsequent requests verify the token and reload the user's status and permissions so account disabling and scope changes can take effect on the next request. | [Auth service](internal/campus/auth/service.go) · [HTTP routes](internal/transport/http/router.go) |
+| Cross-department answers | The global graph creates scoped department tasks. Fan-out has a concurrency limit and an overall deadline. Each runner has its own deadline and tool budget. The graph combines the available evidence and decides how to finalize the answer. | [Graph](internal/campus/graph/graph.go) · [Fan-out](internal/campus/department/fanout.go) · [Department runner](internal/campus/department/runner.go) |
+| Knowledge publishing | Documents, versions, and chunks have separate records. A Redis Stream consumer indexes the version and checks chunk count and IDs before activation. The consumer group can reclaim idle deliveries. Exhausted retries go to a dead-letter stream. | [Ingestion](internal/campus/ingestion/service.go) · [Processor](internal/campus/publishing/processor.go) · [Worker](internal/campus/publishing/worker.go) |
+| Context and verification | Redis session focus supports follow-ups, and MySQL memory supplies additional context. The verifier checks claims, citations, coverage and conflicts, with a controlled synthesis retry path. | [Session store](internal/campus/session/redis_store.go) · [Context assembler](internal/campus/context/assembler.go) · [Verifier](internal/campus/graph/verify.go) |
+| Review and strategy evaluation | Answer reviews track case decisions. Strategy replays track expected outcomes, comparison results and release decisions. The formal release gate requires the complete suite, which keeps a single diagnostic success from qualifying a candidate for release. | [Human review](internal/campus/learning/hitl.go) · [Replay](internal/campus/learning/replay.go) · [Release gate](internal/campus/learning/release_regression.go) |
+
+### Hybrid retrieval order
+
+The Campus service runs BM25 followed by dense retrieval, with a department filter on both. RRF groups candidates by chunk ID and adds `1 / (k + rank)` for each ranking in which a chunk appears. Using ranks lets the two retrievers contribute without comparing their raw scores directly. The checked-in configuration requests up to 20 candidates per retriever, sets `k` to 60, and returns up to five results.
+
+After fusion, batch validation drops invalid candidates and uses MySQL text and metadata to hydrate the survivors. A configured reranker sees only validated candidates. A failed query embedding or an invalid vector dimension returns a retrieval error. The controlled evaluation documents the measured corpus and scope. [Retrieval service](internal/campus/retrieval/service.go) · [Configuration](configs/config.json) · [Controlled evaluation](docs/migration/gate-11a6-post-parser-retrieval-evaluation.md)
+
+### Evaluation and deployment scope
+
+Department agents run within one Go process, with per-task scope and execution limits. Release regression uses the checked-in cases, while retrieval quality has a separate controlled evaluation. Learning automation proposes the predefined evidence-excerpt strategy for human review. [Release cases](testdata/eval/campus_release_v1.json) · [Learning automation](internal/campus/portal/automation.go)
+
 ## Local development
 
 The Go backend is in this repository. The active Next.js frontend is in the companion checkout at `../wenshu-project/web` on `migration/go-gin-eino`. The repository's [release and preview runbook](docs/migration/monashmate-preview-release.md) covers the required MySQL schema, Elasticsearch index, publishing worker, model settings and evaluation workflow. For a full Campus preview, configure a local test database, Redis, Elasticsearch, the parser environment and model credentials, then provision the demo users and load policy documents. Keep credentials in the local environment. See [.env.example](.env.example) for variable names.

@@ -99,6 +99,26 @@ Business Trace 记录一次问答的执行和证据决策。反馈可按意图�
 - 存储发布检查逐条核对 MySQL 当前有效片段与 ES 索引中的部门、文档、版本、片段 ID 和内容哈希。
 - Prometheus 指标、业务 Trace、回放及集成测试用于排查执行和发布失败，并复验权限边界。
 
+## 实现细节与代码入口
+
+| 功能 | 当前实现与设计取舍 | 代码入口 |
+| --- | --- | --- |
+| 登录与部门授权 | 登录时用 bcrypt 校验密码并签发 HMAC 签名令牌。后续请求验签后重新读取用户状态和权限范围，使禁用账号、撤销部门权限能影响下一次请求。前端菜单按角色展示，服务端独立检查权限。 | [鉴权服务](internal/campus/auth/service.go) · [HTTP 路由](internal/transport/http/router.go) |
+| 跨部门问答 | 全局 Graph 按范围构造部门任务，通过并发上限和整体期限控制扇出。部门执行器有自己的超时和工具预算，支持 ReAct；全局流程汇总证据并决定回答、澄清或转人工。 | [Graph](internal/campus/graph/graph.go) · [部门调度](internal/campus/department/fanout.go) · [部门执行](internal/campus/department/runner.go) |
+| 知识库与索引发布 | 文档、版本、片段分别建模。异步发布进程消费 Redis Stream，写入后校验片段数量和 ID，再请求激活。消费组可认领超时未确认消息，失败重试耗尽后进入死信队列。 | [入库](internal/campus/ingestion/service.go) · [发布处理](internal/campus/publishing/processor.go) · [消费与重试](internal/campus/publishing/worker.go) |
+| 会话、证据与验证 | Redis 会话焦点辅助追问，MySQL 记忆补充背景。上下文组装记录取舍，最终引用取自证据白名单。验证器检查主张、引用、覆盖与冲突，并可走受控的重新生成分支。 | [会话存储](internal/campus/session/redis_store.go) · [上下文](internal/campus/context/assembler.go) · [验证](internal/campus/graph/verify.go) |
+| 审核队列与质量改进 | 单条问答审核保存处理状态。策略回放另行保存预期、结果与评审决定。正式发布回归必须覆盖完整套件，避免单条案例通过就获得发布资格。 | [人工复核](internal/campus/learning/hitl.go) · [回放](internal/campus/learning/replay.go) · [发布门槛](internal/campus/learning/release_regression.go) |
+
+### 混合检索的执行顺序
+
+当前 Campus 服务依次执行 BM25 和查询向量检索，两路都带部门过滤。RRF 按片段 ID 合并两路结果，对每路出现的位置累加 `1 / (k + rank)`。这种融合只使用名次，因此无需直接比较量纲不同的 BM25 和向量分数。仓库配置的两路候选上限均为 20，RRF 的 `k` 为 60，最终最多返回 5 条。
+
+融合后，服务批量回查 MySQL，丢弃无效候选，并用 MySQL 的正文和元数据替换搜索索引中的内容。配置启用重排时，重排器只接收这一批已校验候选。向量请求失败或维度不符会使本次检索报错。检索表现可参照受控语料的历史评测及其适用范围。 [检索实现](internal/campus/retrieval/service.go) · [默认配置](configs/config.json) · [受控评测报告](docs/migration/gate-11a6-post-parser-retrieval-evaluation.md)
+
+### 已实现的范围
+
+部门 Agent 在同一 Go 进程内执行，按任务隔离范围和预算。发布回归采用仓库内版本化用例，受控检索评测另有独立报告。自动学习当前使用预定义证据摘录候选，候选通过回归后进入人工审核。 [正式回归用例](testdata/eval/campus_release_v1.json) · [自动学习实现](internal/campus/portal/automation.go)
+
 ## 本地运行
 
 本仓库包含 Go 后端。当前 Next.js 前端位于配套工作区 `../wenshu-project/web` 的 `migration/go-gin-eino` 分支。完整体验需要准备本地测试 MySQL、Redis、Elasticsearch、Python 解析环境、模型凭证、演示账号和政策数据。环境变量见 [示例配置](.env.example)，存储与发布流程见 [预览和发布手册](docs/migration/monashmate-preview-release.md)。
