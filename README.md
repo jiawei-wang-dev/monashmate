@@ -1,5 +1,7 @@
 # MonashMate
 
+English | [简体中文](README.zh-CN.md)
+
 MonashMate is a campus administration assistant that answers questions against versioned policy sources. Students can inspect the evidence behind an answer. Department administrators maintain their own policies, and system administrators handle unresolved cases and evaluate proposed changes to answer quality.
 
 ## Product walkthrough
