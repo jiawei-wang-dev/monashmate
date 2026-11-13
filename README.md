@@ -14,7 +14,9 @@ Ask about a campus process, reopen an earlier conversation, and expand the citat
 
 The shared administrator workspace groups policies by department and supports title, filename and publication filters. Each row distinguishes the effective version from the latest submission. Open version history to inspect or upload a new version.
 
-![Knowledge library showing department groups and publication filters](docs/screenshots/knowledge-library.jpg)
+[![Knowledge library showing all 36 currently effective policies across seven departments](docs/screenshots/knowledge-library.jpg)](docs/screenshots/knowledge-library.jpg)
+
+Open the image at full size to read the entire list.
 
 ### Review queue
 
