@@ -140,6 +140,10 @@ BACKEND_URL=http://127.0.0.1:8085 NEXT_PUBLIC_MONASHMATE_DEMO=true npm run dev -
 
 访问 [本地预览](http://127.0.0.1:3005/)。
 
+![MonashMate 登录页与三个演示账号入口](docs/screenshots/sign-in.png)
+
+在本地演示模式下，点击学生、部门管理员或系统管理员的账号卡片，即可一键填入登录表单，再点击 **Sign in**。
+
 ## 相关资料
 
 - [英文校园政策预览资料](testdata/monash-preview-en/README.md)

@@ -143,7 +143,13 @@ npm ci
 BACKEND_URL=http://127.0.0.1:8085 NEXT_PUBLIC_MONASHMATE_DEMO=true npm run dev -- --hostname 127.0.0.1 --port 3005
 ```
 
-Open [the local preview](http://127.0.0.1:3005/). Use `/readyz` on the Go API to check runtime readiness and `/releasez` to check the separate model release requirements.
+Open [the local preview](http://127.0.0.1:3005/).
+
+![MonashMate sign-in page with three demo account cards](docs/screenshots/sign-in.png)
+
+In local demo mode, click the Student, Department administrator, or System administrator card to autofill the sign-in form, then click **Sign in**.
+
+Use `/readyz` on the Go API to check runtime readiness and `/releasez` to check the separate model release requirements.
 
 ## Development reference
 
