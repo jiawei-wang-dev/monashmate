@@ -13,6 +13,8 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+var ErrInvalidArgument = errors.New("invalid conversation argument")
+
 var ErrNotFound = errors.New("campus conversation not found")
 
 type Summary struct {
@@ -64,14 +66,21 @@ func (s *Service) Append(ctx context.Context, userID, sessionID, query string, r
 	}
 	now := time.Now().UTC()
 	messages, metadata, index := s.keys(userID, sessionID)
-	pipe := s.client.TxPipeline()
-	pipe.RPush(ctx, messages, user, assistant)
-	pipe.HSet(ctx, metadata, "session_id", sessionID, "title", truncate(query, 60), "updated_at", now.Format(time.RFC3339Nano))
-	pipe.Expire(ctx, messages, s.ttl)
-	pipe.Expire(ctx, metadata, s.ttl)
-	pipe.ZAdd(ctx, index, redis.Z{Score: float64(now.UnixMilli()), Member: sessionID})
-	pipe.Expire(ctx, index, s.ttl)
-	_, err = pipe.Exec(ctx)
+	_, err = s.client.Eval(ctx, `
+		if redis.call('HEXISTS',KEYS[2],'total_messages')==0 then
+			redis.call('HSET',KEYS[2],'total_messages',redis.call('LLEN',KEYS[1]))
+		end
+		redis.call('RPUSH',KEYS[1],ARGV[1],ARGV[2])
+		redis.call('LTRIM',KEYS[1],-tonumber(ARGV[7]),-1)
+		redis.call('HINCRBY',KEYS[2],'total_messages',2)
+		redis.call('HSET',KEYS[2],'session_id',ARGV[3],'title',ARGV[4],'updated_at',ARGV[5])
+		redis.call('EXPIRE',KEYS[1],ARGV[6])
+		redis.call('EXPIRE',KEYS[2],ARGV[6])
+		redis.call('ZADD',KEYS[3],ARGV[8],ARGV[3])
+		redis.call('EXPIRE',KEYS[3],ARGV[6])
+		return 1
+	`, []string{messages, metadata, index}, string(user), string(assistant), sessionID, truncate(query, 60), now.Format(time.RFC3339Nano),
+		int64(s.ttl.Seconds()), maxStoredMessages, now.UnixMilli()).Result()
 	return err
 }
 
@@ -111,19 +120,8 @@ func (s *Service) List(ctx context.Context, userID string, limit int64) ([]Summa
 }
 
 func (s *Service) History(ctx context.Context, userID, sessionID string) ([]json.RawMessage, error) {
-	messages, _, _ := s.keys(userID, sessionID)
-	values, err := s.client.LRange(ctx, messages, 0, -1).Result()
-	if err != nil {
-		return nil, err
-	}
-	if len(values) == 0 {
-		return nil, ErrNotFound
-	}
-	result := make([]json.RawMessage, 0, len(values))
-	for _, value := range values {
-		result = append(result, json.RawMessage(value))
-	}
-	return result, nil
+	page, err := s.HistoryPage(ctx, userID, sessionID, 0, maxHistoryPage)
+	return page.Messages, err
 }
 
 func (s *Service) Delete(ctx context.Context, userID, sessionID string) error {

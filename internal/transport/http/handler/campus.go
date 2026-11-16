@@ -121,7 +121,7 @@ func (h *Campus) ListDepartments(c *gin.Context) {
 		response = append(response, compatibilityDepartment{
 			ID: string(department.ID), Name: department.Name,
 			ServiceKey: fact.DepartmentServiceKey(department.ID),
-			NameEN: compatibilityDepartmentEnglishNames[department.ID], Category: department.Category,
+			NameEN:     compatibilityDepartmentEnglishNames[department.ID], Category: department.Category,
 		})
 	}
 	compat.Success(c, http.StatusOK, response)

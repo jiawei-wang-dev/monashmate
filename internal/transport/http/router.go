@@ -69,7 +69,8 @@ func NewRouter(logger *slog.Logger, serviceName string, dependencies RouterDepen
 
 	api := router.Group("/api/v1")
 	campusHandler := handler.NewCampus(dependencies.CampusAuth, dependencies.Departments)
-	api.POST("/auth/login", campusHandler.Login)
+	limits := middleware.NewCampusLimits()
+	api.POST("/auth/login", limits.Login, campusHandler.Login)
 	campusAuthentication := middleware.CampusAuthentication(logger, dependencies.CampusAuth)
 	api.GET("/auth/me", campusAuthentication, campusHandler.Me)
 	api.GET("/departments", campusAuthentication, campusHandler.ListDepartments)
@@ -97,15 +98,16 @@ func NewRouter(logger *slog.Logger, serviceName string, dependencies RouterDepen
 
 	chatHandler := handler.NewChat(dependencies.Chat)
 	if dependencies.CampusChat != nil {
-		api.POST("/chat", campusAuthentication, handler.NewCampusChat(dependencies.CampusChat, dependencies.CampusHITLRecorder, dependencies.CampusConversationRecorder).Handle)
+		api.POST("/chat", campusAuthentication, limits.Chat, handler.NewCampusChat(dependencies.CampusChat, dependencies.CampusHITLRecorder, dependencies.CampusConversationRecorder).Handle)
 		if dependencies.CampusConversation != nil {
 			conversations := handler.NewCampusConversation(dependencies.CampusConversation)
 			api.GET("/chat/sessions", campusAuthentication, conversations.List)
+			api.GET("/chat/:session_id/messages", campusAuthentication, conversations.Messages)
 			api.GET("/chat/:session_id/history", campusAuthentication, conversations.History)
 			api.DELETE("/chat/:session_id", campusAuthentication, conversations.Delete)
 		}
 	} else if dependencies.CampusOnly {
-		api.POST("/chat", campusAuthentication, func(c *gin.Context) {
+		api.POST("/chat", campusAuthentication, limits.Chat, func(c *gin.Context) {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"code": http.StatusServiceUnavailable, "message": "campus chat unavailable"})
 		})
 	} else {

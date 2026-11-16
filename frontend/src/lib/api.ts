@@ -436,6 +436,17 @@ export async function sessionHistory(sessionId: string): Promise<HistoryMessage[
   return request<HistoryMessage[]>(`/api/v1/chat/${sessionId}/history`);
 }
 
+export interface ConversationPage {
+  messages: HistoryMessage[];
+  next_before: number;
+  has_more: boolean;
+  retention_seconds: number;
+  max_messages: number;
+}
+export function conversationPage(sessionId: string, before = 0): Promise<ConversationPage> {
+  return request<ConversationPage>(`/api/v1/chat/${encodeURIComponent(sessionId)}/messages?before=${before}`);
+}
+
 /** 删除某会话（同时清除该用户的工作记忆）。 */
 export async function deleteSession(sessionId: string): Promise<{ cleared: string }> {
   return request<{ cleared: string }>(`/api/v1/chat/${sessionId}`, { method: "DELETE" });
