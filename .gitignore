@@ -14,3 +14,7 @@ configs/config.local.json
 .DS_Store
 __pycache__/
 *.pyc
+
+# Browser test artifacts
+playwright-report/
+test-results/

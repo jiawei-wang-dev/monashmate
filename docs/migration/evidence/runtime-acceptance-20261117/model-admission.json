@@ -1,0 +1,31 @@
+[
+  {
+    "name": "embedding",
+    "state": "BLOCKED",
+    "provider": "openai_compatible",
+    "model": "BAAI/bge-m3",
+    "dimension": 1024,
+    "reason": "provider configured but real controlled evaluation has not been executed"
+  },
+  {
+    "name": "external_reranker",
+    "state": "PASS",
+    "provider": "external",
+    "model": "BAAI/bge-reranker-v2-m3",
+    "reason": "matching controlled real-provider evaluation passed"
+  },
+  {
+    "name": "department_llm",
+    "state": "BLOCKED",
+    "provider": "openai_compatible",
+    "model": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+    "reason": "controlled model evidence is incomplete, failed, or does not match this configuration"
+  },
+  {
+    "name": "global_llm",
+    "state": "BLOCKED",
+    "provider": "openai_compatible",
+    "model": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+    "reason": "controlled model evidence is incomplete, failed, or does not match this configuration"
+  }
+]

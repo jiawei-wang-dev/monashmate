@@ -47,3 +47,12 @@ Local preview: http://127.0.0.1:3005 (API http://127.0.0.1:8085). Existing demo 
 Final real browser acceptance: student chat returned HTTP 200 in 11.404 seconds, official library citation expanded, and the persisted conversation reopened after browser reload. Department administrator navigation remained scoped to Academic Affairs. System administrator policy filtering and feedback classification saving worked against the real cloned services. The preview tab is left open for inspection.
 
 Final controlled spend snapshot: 93 LLM requests and 94 BGE embedding/reranker requests, estimated CNY 0.208039; all earlier attempts remain in the same ledger. Further manual preview questions continue under the original ceiling. Strict admission was executed and correctly blocks incomplete embedding/LLM quality evidence while accepting the complete real reranker report.
+
+## Local Git checkpoints
+
+- Stage 1: `4bdf91a` — Campus external reranker composition and preserved RRF fallback.
+- Stage 2: `036ba61` — complete model-evidence contracts and persistent approved budget.
+- Stage 3: `8b4dbe7` — shared real-runtime evaluator, authoritative citation title, actual model comparison evidence and isolated preview acceptance.
+- Stage 4: browser/API-contract coverage and service-backed CI are committed separately after these checkpoints. Formal admission output is retained in `evidence/runtime-acceptance-20261117/model-admission.json`.
+
+The two pre-existing protected untracked files were not read, changed or staged. No prior tracked changes existed at this task's baseline. Only task-owned changes entered these local commits; no push was performed.

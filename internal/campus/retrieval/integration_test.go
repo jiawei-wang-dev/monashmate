@@ -40,12 +40,14 @@ func TestRealMySQLAndElasticsearchHybridRetrievalValidatesStaleFacts(t *testing.
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	if err := mysqlmigrations.Apply(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	esClient, err := elasticsearchplatform.New(elasticsearchplatform.Config{Addresses: []string{elasticsearchAddress}, RequestTimeout: 5 * time.Second})
+	// Cold shard allocation in shared CI containers can exceed five seconds.
+	// This test-only dependency deadline does not change runtime limits or assertions.
+	esClient, err := elasticsearchplatform.New(elasticsearchplatform.Config{Addresses: []string{elasticsearchAddress}, RequestTimeout: 15 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -30,6 +30,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=moderate
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
       - run: npm run build
         env:
           BACKEND_URL: http://127.0.0.1:8085
@@ -61,7 +63,20 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=30
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.2.6
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: "false"
+          ES_JAVA_OPTS: -Xms512m -Xmx512m
+        ports: ["9200:9200"]
+        options: >-
+          --health-cmd="curl --fail http://localhost:9200/_cluster/health?wait_for_status=yellow"
+          --health-interval=5s
+          --health-timeout=10s
+          --health-retries=30
     env:
+      WATCHOPS_CAMPUS_ES_TEST_URL: http://127.0.0.1:9200
       WATCHOPS_CAMPUS_MYSQL_TEST_DSN: root:ci-disposable-only@tcp(127.0.0.1:3306)/monashmate_automation_test_ci?parseTime=true
       WATCHOPS_CAMPUS_REDIS_TEST_ADDR: 127.0.0.1:6379
     steps:
@@ -80,3 +95,15 @@ jobs:
       - run: go test -count=1 -v ./internal/campus/portal -run '^TestRegressionJobsRecoverAndSerializeWithMySQL$'
         env:
           WATCHOPS_CAMPUS_AUTOMATION_TEST_DSN: root:ci-disposable-only@tcp(127.0.0.1:3306)/monashmate_automation_test_ci_jobs?parseTime=true
+
+      - name: Create isolated publishing and retrieval databases
+        run: |
+          docker exec -e MYSQL_PWD=ci-disposable-only ${{ job.services.mysql.id }} mysql -uroot -e "CREATE DATABASE monashmate_publishing_test_ci; CREATE DATABASE monashmate_retrieval_test_ci;"
+      - name: Verify MySQL to Redis to Elasticsearch publication
+        run: go test -count=1 -v ./internal/campus/publishing -run '^TestReliableCampusPublishingPipelineWithRealDependencies$'
+        env:
+          WATCHOPS_CAMPUS_MYSQL_TEST_DSN: root:ci-disposable-only@tcp(127.0.0.1:3306)/monashmate_publishing_test_ci?parseTime=true
+      - name: Verify authoritative fact filtering against Elasticsearch
+        run: go test -count=1 -v ./internal/campus/retrieval -run '^TestRealMySQLAndElasticsearchHybridRetrievalValidatesStaleFacts$'
+        env:
+          WATCHOPS_CAMPUS_MYSQL_TEST_DSN: root:ci-disposable-only@tcp(127.0.0.1:3306)/monashmate_retrieval_test_ci?parseTime=true

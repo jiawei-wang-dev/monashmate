@@ -1,4 +1,4 @@
-/** 后端 API 类型与调用封装（经 Next.js rewrites 代理到 Python 后端）。 */
+/** 后端 API 类型与调用封装（经 Next.js rewrites 代理到 Go Campus 后端）。 */
 
 // ==================== 类型 ====================
 export interface Citation {

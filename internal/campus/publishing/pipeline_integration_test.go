@@ -43,7 +43,7 @@ func TestReliableCampusPublishingPipelineWithRealDependencies(t *testing.T) {
 	}
 	db.SetMaxOpenConns(10)
 	t.Cleanup(func() { _ = db.Close() })
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatal(err)
@@ -71,7 +71,9 @@ func TestReliableCampusPublishingPipelineWithRealDependencies(t *testing.T) {
 	config.ShutdownTimeout = 10 * time.Second
 	t.Cleanup(func() { _ = redisClient.Del(context.Background(), config.StreamKey, config.DeadLetterKey).Err() })
 
-	esClient, err := elasticsearchplatform.New(elasticsearchplatform.Config{Addresses: []string{elasticsearchAddress}, RequestTimeout: 5 * time.Second})
+	// Cold shard allocation in shared CI containers can exceed five seconds.
+	// This test-only dependency deadline does not change runtime limits or assertions.
+	esClient, err := elasticsearchplatform.New(elasticsearchplatform.Config{Addresses: []string{elasticsearchAddress}, RequestTimeout: 15 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
