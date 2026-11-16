@@ -16,11 +16,27 @@ import (
 func main() {
 	configPath := flag.String("config", "configs/config.json", "configuration file")
 	embeddingReportPath := flag.String("embedding-report", "", "controlled real embedding evaluation report")
+	modelReportPath := flag.String("model-report", "", "controlled model evaluation report")
+	describe := flag.Bool("describe", false, "print configuration hashes for producing evaluation reports")
 	flag.Parse()
 	cfg, err := config.Load(*configPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "load configuration:", err)
 		os.Exit(1)
+	}
+	if *describe {
+		for _, gate := range []string{"department_llm", "global_llm", "external_reranker"} {
+			fmt.Printf("%s %s\n", gate, readiness.ModelConfigurationHash(cfg, gate))
+		}
+		return
+	}
+	var modelEvidence []readiness.ModelEvidence
+	if *modelReportPath != "" {
+		modelEvidence, err = readiness.ReadModelEvidence(*modelReportPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "cannot load controlled model report")
+			os.Exit(1)
+		}
 	}
 	var evidence *readiness.EmbeddingGateEvidence
 	if *embeddingReportPath != "" {
@@ -30,7 +46,7 @@ func main() {
 			os.Exit(1)
 		}
 	}
-	results := readiness.AssessRealModelGatesWithEvidence(cfg, os.Getenv, evidence)
+	results := readiness.AssessWithReports(cfg, os.Getenv, evidence, modelEvidence)
 	encoder := json.NewEncoder(os.Stdout)
 	encoder.SetIndent("", "  ")
 	if err := encoder.Encode(results); err != nil {

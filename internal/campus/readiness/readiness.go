@@ -75,11 +75,14 @@ type Validator struct {
 	probes            []Probe
 	versions          graph.StrategyVersions
 	embeddingEvidence *EmbeddingGateEvidence
+	modelEvidence     []ModelEvidence
 }
 
 func New(cfg config.Config, versions graph.StrategyVersions, probes ...Probe) *Validator {
 	return &Validator{config: cfg, getenv: os.Getenv, probes: append([]Probe(nil), probes...), versions: versions}
 }
+
+func (v *Validator) SetModelEvidence(evidence []ModelEvidence) { v.modelEvidence = evidence }
 
 func (v *Validator) SetEmbeddingEvidence(evidence *EmbeddingGateEvidence) {
 	v.embeddingEvidence = evidence
@@ -103,7 +106,7 @@ func (v *Validator) Check(ctx context.Context) Report {
 		ready = ready && item.Ready
 	}
 	legacyReady := checkReady(checks, "redis") && checkReady(checks, "redis_ping")
-	gates := AssessRealModelGatesWithEvidence(v.config, v.getenv, v.embeddingEvidence)
+	gates := AssessWithReports(v.config, v.getenv, v.embeddingEvidence, v.modelEvidence)
 	infrastructureReady := true
 	for _, item := range checks {
 		switch item.Name {
@@ -112,6 +115,7 @@ func (v *Validator) Check(ctx context.Context) Report {
 			infrastructureReady = infrastructureReady && item.Ready
 		}
 	}
+
 	modelReleaseReady := ready
 	for _, gate := range gates {
 		modelReleaseReady = modelReleaseReady && (gate.State == GatePass || gate.State == GateNotApplicable)

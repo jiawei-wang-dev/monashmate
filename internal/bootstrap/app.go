@@ -645,6 +645,14 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 			campusReadiness.SetEmbeddingEvidence(evidence)
 		}
 	}
+	if path := strings.TrimSpace(os.Getenv("WATCHOPS_CAMPUS_MODEL_REPORT")); path != "" {
+		evidence, err := readiness.ReadModelEvidence(path)
+		if err != nil {
+			logger.Warn("Campus model release evidence could not be read")
+		} else {
+			campusReadiness.SetModelEvidence(evidence)
+		}
+	}
 	var chatExecutor handler.CampusChatExecutor
 	if campusChatRuntime != nil {
 		chatExecutor = campusChatRuntime
