@@ -1,0 +1,30 @@
+{
+  "full_go_tests": {
+    "passed": 1081,
+    "failed": 0,
+    "skipped": 23
+  },
+  "vet": "PASS",
+  "race": "PASS",
+  "gofmt": "PASS",
+  "diff_check": "PASS",
+  "configuration_tests": "PASS",
+  "scope_leakage": 0,
+  "budget": {
+    "budget_micro_cny": 5000000,
+    "max_llm_requests": 200,
+    "spent_micro_cny": 306392,
+    "reserved_micro_cny": 0,
+    "llm_requests": 191,
+    "free_requests": 159,
+    "halted": false
+  },
+  "task_cost_micro_cny": 98353,
+  "task_llm_requests": 98,
+  "task_free_requests": 65,
+  "code_head": "caa4f8bff24e42c97388437c77170861c0e4895e",
+  "complete_real_gate": "BLOCKED",
+  "current_admission": "BLOCKED",
+  "no_qa_changes": true,
+  "no_gate_threshold_changes": true
+}

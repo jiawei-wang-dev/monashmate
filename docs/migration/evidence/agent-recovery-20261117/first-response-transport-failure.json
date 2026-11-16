@@ -1,0 +1,6 @@
+{
+  "kind": "focused_preview_diagnostic_not_gate_evidence",
+  "cases": [],
+  "initial_llm_requests": 172,
+  "error": "RemoteDisconnected"
+}

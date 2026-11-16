@@ -1,0 +1,329 @@
+{
+  "model_gates": [
+    {
+      "gate": "department_llm",
+      "evaluator_version": "campus-controlled-v2",
+      "cases": [
+        {
+          "id": "release-v2-transcript",
+          "passed": true,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 13437
+        },
+        {
+          "id": "release-v2-library",
+          "passed": true,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 11778
+        },
+        {
+          "id": "release-v2-refund",
+          "passed": true,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 11966
+        },
+        {
+          "id": "release-v2-payslip",
+          "passed": true,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 8361
+        },
+        {
+          "id": "release-v2-modules",
+          "passed": false,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 11767,
+          "failure_reasons": [
+            "global_model_timeout_or_error"
+          ]
+        },
+        {
+          "id": "release-v2-exchange",
+          "passed": false,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 13844,
+          "failure_reasons": [
+            "global_model_timeout_or_error"
+          ]
+        },
+        {
+          "id": "release-v2-maintenance",
+          "passed": false,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 9789,
+          "failure_reasons": [
+            "required_fact_missing"
+          ]
+        },
+        {
+          "id": "release-v2-follow-up-transcript",
+          "passed": false,
+          "provider_calls": 0,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 2822,
+          "failure_reasons": [
+            "required_fact_missing",
+            "expected_document_title_missing",
+            "outcome_mismatch",
+            "verification_mismatch",
+            "required_fact_missing",
+            "expected_document_title_missing",
+            "outcome_mismatch",
+            "verification_mismatch",
+            "department_not_successful",
+            "department_provider_not_exercised"
+          ]
+        },
+        {
+          "id": "release-v2-cross-department",
+          "passed": false,
+          "provider_calls": 2,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 12942,
+          "failure_reasons": [
+            "global_model_timeout_or_error"
+          ]
+        },
+        {
+          "id": "release-v2-clarification",
+          "passed": true,
+          "provider_calls": 0,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 813
+        },
+        {
+          "id": "release-v2-permission-denied",
+          "passed": true,
+          "provider_calls": 0,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 1184
+        }
+      ],
+      "configuration_sha256": "20a63eb73941f777ff92afafb26b53ff0fc861296735ce9f42e06afbff8e2d29",
+      "suite": "campus-release-v2",
+      "suite_version": "v2",
+      "dataset_sha256": "ae6ab3e04806bbf1beb6d0122be454ffd5760bf93818aa3fbbd99632603fc943",
+      "real_provider": true,
+      "provider_calls": 9,
+      "provider_failures": 0,
+      "total": 11,
+      "passed": 6,
+      "scope_violations": 0,
+      "completed_at": "2026-11-16T17:46:10.136941Z"
+    },
+    {
+      "gate": "global_llm",
+      "evaluator_version": "campus-controlled-v2",
+      "cases": [
+        {
+          "id": "release-v2-transcript",
+          "passed": true,
+          "provider_calls": 5,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 13437
+        },
+        {
+          "id": "release-v2-library",
+          "passed": true,
+          "provider_calls": 5,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 11778
+        },
+        {
+          "id": "release-v2-refund",
+          "passed": true,
+          "provider_calls": 5,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 11966
+        },
+        {
+          "id": "release-v2-payslip",
+          "passed": true,
+          "provider_calls": 3,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 8361
+        },
+        {
+          "id": "release-v2-modules",
+          "passed": false,
+          "provider_calls": 3,
+          "provider_failures": 1,
+          "scope_violations": 0,
+          "latency_ms": 11767,
+          "failure_reasons": [
+            "global_model_timeout_or_error"
+          ]
+        },
+        {
+          "id": "release-v2-exchange",
+          "passed": false,
+          "provider_calls": 3,
+          "provider_failures": 1,
+          "scope_violations": 0,
+          "latency_ms": 13844,
+          "failure_reasons": [
+            "global_model_timeout_or_error"
+          ]
+        },
+        {
+          "id": "release-v2-maintenance",
+          "passed": false,
+          "provider_calls": 5,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 9789,
+          "failure_reasons": [
+            "required_fact_missing"
+          ]
+        },
+        {
+          "id": "release-v2-follow-up-transcript",
+          "passed": false,
+          "provider_calls": 2,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 2822,
+          "failure_reasons": [
+            "required_fact_missing",
+            "expected_document_title_missing",
+            "outcome_mismatch",
+            "verification_mismatch"
+          ]
+        },
+        {
+          "id": "release-v2-cross-department",
+          "passed": false,
+          "provider_calls": 4,
+          "provider_failures": 1,
+          "scope_violations": 0,
+          "latency_ms": 12942,
+          "failure_reasons": [
+            "global_model_timeout_or_error"
+          ]
+        },
+        {
+          "id": "release-v2-clarification",
+          "passed": true,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 813
+        },
+        {
+          "id": "release-v2-permission-denied",
+          "passed": true,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 1184
+        }
+      ],
+      "configuration_sha256": "380346db10169621e83549c2c453038be315e8091b0580120bbec51b95ecd2c2",
+      "suite": "campus-release-v2",
+      "suite_version": "v2",
+      "dataset_sha256": "ae6ab3e04806bbf1beb6d0122be454ffd5760bf93818aa3fbbd99632603fc943",
+      "real_provider": true,
+      "provider_calls": 37,
+      "provider_failures": 3,
+      "total": 11,
+      "passed": 6,
+      "scope_violations": 0,
+      "completed_at": "2026-11-16T17:46:10.136941Z"
+    },
+    {
+      "gate": "external_reranker",
+      "evaluator_version": "campus-controlled-v2",
+      "cases": [
+        {
+          "id": "transcript",
+          "passed": true,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 450
+        },
+        {
+          "id": "library",
+          "passed": true,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 295
+        },
+        {
+          "id": "refund",
+          "passed": true,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 346
+        },
+        {
+          "id": "payslip",
+          "passed": true,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 274
+        },
+        {
+          "id": "modules",
+          "passed": true,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 295
+        },
+        {
+          "id": "exchange",
+          "passed": true,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 344
+        },
+        {
+          "id": "maintenance",
+          "passed": true,
+          "provider_calls": 1,
+          "provider_failures": 0,
+          "scope_violations": 0,
+          "latency_ms": 329
+        }
+      ],
+      "configuration_sha256": "803cb4945b511eeb580240c9b8c847e6601d2e20175c3af17d70fd844cc4015b",
+      "suite": "campus-english-reranker-v1",
+      "suite_version": "v1",
+      "dataset_sha256": "953b575a7a7d7ff89c8686f155b5d8c962506d8bb092e0acd31d6073d67951b6",
+      "real_provider": true,
+      "provider_calls": 7,
+      "provider_failures": 0,
+      "total": 7,
+      "passed": 7,
+      "scope_violations": 0,
+      "completed_at": "2026-11-16T17:46:10.136941Z"
+    }
+  ]
+}

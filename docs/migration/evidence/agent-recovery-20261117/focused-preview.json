@@ -1,0 +1,816 @@
+{
+  "kind": "focused_preview_diagnostic_not_gate_evidence",
+  "first_turn_history": [
+    {
+      "content": "How can I order an academic transcript?",
+      "role": "user"
+    },
+    {
+      "citations": [
+        {
+          "authority": "monash_public_reference",
+          "chunk_index": 0,
+          "dept_id": "academic-affairs",
+          "doc_id": "doc_ff00e7988d9ebcc786a398e8ba4a6b12",
+          "doc_title": "Academic Transcripts",
+          "section_path": [
+            "Academic transcripts"
+          ],
+          "snippet": "Academic transcripts\nAn academic transcript is the formal record of a student's academic history at Monash. It normally lists unit attempts and grades, and may cover more than one Monash course. Current students can order a digital official transcript through the University's onl",
+          "source_url": "https://www.monash.edu/students/support/connect/official-documents/academic-transcripts"
+        }
+      ],
+      "confidence": 0.95,
+      "content": "Current students can order a digital official transcript through the University's online process, and a free digital transcript is issued on graduation. [E1]\nFormer students should follow the access guidance on the official page for ordering academic transcripts. [E1]\nUnofficial records of results may be viewed through WES, the Student Portal, or the Monash Study app, subject to account access and any encumbrance. [E1]\nAn academic transcript is the formal record of a student's academic history at Monash and normally lists unit attempts and grades, and may cover more than one Monash course. [E1]",
+      "dept_ids": [
+        "academic-affairs"
+      ],
+      "intent_type": "knowledge_query",
+      "query": "How can I order an academic transcript?",
+      "retrieved_count": 5,
+      "role": "assistant",
+      "route": {
+        "confidence": 1,
+        "dept_ids": [
+          "academic-affairs"
+        ],
+        "dept_names": [
+          "教务处"
+        ],
+        "matched_by": "explicit_route_with_policy_validation",
+        "reasons": [
+          "explicit_requested_departments"
+        ]
+      },
+      "session_id": "recovery-context-0854647d9b3c4b62",
+      "verification": {
+        "issues": [],
+        "passed": true,
+        "score": 1
+      }
+    }
+  ],
+  "initial_llm_requests": 179,
+  "cases": [
+    {
+      "id": "release-v2-follow-up-transcript",
+      "query": "Can I get it digitally?",
+      "latency_ms": 14144,
+      "llm_calls": 6,
+      "response": {
+        "session_id": "recovery-context-0854647d9b3c4b62",
+        "answer": "Current students can order a digital official transcript through the University's online process, and a free digital transcript is issued on graduation. [E1]\nAn unofficial record of results may be viewed through WES, the Student Portal, or the Monash Study app, subject to account access and any encumbrance. [E1]\nFormer students should follow the access guidance on the official page for transcript requests. [E1]",
+        "citations": [
+          {
+            "doc_id": "doc_ff00e7988d9ebcc786a398e8ba4a6b12",
+            "doc_title": "Academic Transcripts",
+            "dept_id": "academic-affairs",
+            "chunk_index": 0,
+            "section_path": [
+              "Academic transcripts"
+            ],
+            "snippet": "Academic transcripts\nAn academic transcript is the formal record of a student's academic history at Monash. It normally lists unit attempts and grades, and may cover more than one Monash course. Current students can order a digital official transcript through the University's onl",
+            "source_url": "https://www.monash.edu/students/support/connect/official-documents/academic-transcripts",
+            "authority": "monash_public_reference"
+          }
+        ],
+        "dept_ids": [
+          "academic-affairs"
+        ],
+        "confidence": 0.95,
+        "intent_type": "knowledge_query",
+        "verification": {
+          "passed": true,
+          "score": 1,
+          "issues": []
+        },
+        "retrieved_count": 5,
+        "route": {
+          "dept_ids": [
+            "academic-affairs"
+          ],
+          "dept_names": [
+            "教务处"
+          ],
+          "matched_by": "semantic_route_with_policy_validation",
+          "confidence": 0.9,
+          "reasons": [
+            "conversation_reference_with_policy_validation"
+          ]
+        }
+      }
+    },
+    {
+      "id": "release-v2-cross-department",
+      "query": "How do I order an academic transcript and request a refund for overpaid course fees?",
+      "latency_ms": 12025,
+      "llm_calls": 6,
+      "response": {
+        "session_id": "recovery-cross-be84af55337a4c39",
+        "answer": "Academic transcripts\nAn academic transcript is the formal record of a student's academic history at Monash. It normally lists unit attempts and grades, and may cover more than one Monash course. Current students can order a digital official transcript through the University's online process. A free digital transcript is issued on graduation.\nAn unofficial record of results may be viewed through WES, the Student Portal or the Monash Study app, subject to account access and any encumbrance. Former students should follow the access guidance on the official page. [E1]\nStudent fee refunds\nA student may be eligible for a partial or full refund when an account has been overpaid or holds eligible credit. Enrolment changes made by the relevant census deadline can also affect eligibility. Money owed to the University may be deducted before a refund is paid, and administrative or service fees are generally not refundable. [E2]",
+        "citations": [
+          {
+            "doc_id": "doc_ff00e7988d9ebcc786a398e8ba4a6b12",
+            "doc_title": "Academic Transcripts",
+            "dept_id": "academic-affairs",
+            "chunk_index": 0,
+            "section_path": [
+              "Academic transcripts"
+            ],
+            "snippet": "Academic transcripts\nAn academic transcript is the formal record of a student's academic history at Monash. It normally lists unit attempts and grades, and may cover more than one Monash course. Current students can order a digital official transcript through the University's onl",
+            "source_url": "https://www.monash.edu/students/support/connect/official-documents/academic-transcripts",
+            "authority": "monash_public_reference"
+          },
+          {
+            "doc_id": "doc_111f619408d042e7d0af045ce19b84c8",
+            "doc_title": "Student Fee Refunds",
+            "dept_id": "student-finance",
+            "chunk_index": 0,
+            "section_path": [
+              "Student fee refunds"
+            ],
+            "snippet": "Student fee refunds\nA student may be eligible for a partial or full refund when an account has been overpaid or holds eligible credit. Enrolment changes made by the relevant census deadline can also affect eligibility. Money owed to the University may be deducted before a refund ",
+            "source_url": "https://www.monash.edu/students/admin/fees/refunds-remission-credit/apply-refund",
+            "authority": "monash_public_reference"
+          }
+        ],
+        "dept_ids": [
+          "academic-affairs",
+          "student-finance"
+        ],
+        "confidence": 0.8,
+        "intent_type": "multi_department_query",
+        "verification": {
+          "passed": true,
+          "score": 1,
+          "issues": []
+        },
+        "retrieved_count": 10,
+        "route": {
+          "dept_ids": [
+            "academic-affairs",
+            "student-finance"
+          ],
+          "dept_names": [
+            "教务处",
+            "财务处"
+          ],
+          "matched_by": "explicit_route_with_policy_validation",
+          "confidence": 1,
+          "reasons": [
+            "explicit_requested_departments"
+          ]
+        }
+      }
+    }
+  ],
+  "budget": {
+    "budget_micro_cny": 5000000,
+    "max_llm_requests": 200,
+    "spent_micro_cny": 306392,
+    "reserved_micro_cny": 0,
+    "llm_requests": 191,
+    "free_requests": 159,
+    "halted": false
+  },
+  "business_traces": [
+    {
+      "query": "How do I order an academic transcript and request a refund for overpaid course fees?",
+      "status": "completed",
+      "latency": {
+        "nodes_ms": {
+          "route": 0,
+          "intent": 1317,
+          "memory": 4,
+          "verify": 1014,
+          "context": 0,
+          "synthesis": 7001,
+          "department_fanout": 2624
+        },
+        "total_ms": 12013
+      },
+      "outcome": "answered",
+      "synthesis": {
+        "claims": [
+          {
+            "text": "Academic transcripts\nAn academic transcript is the formal record of a student's academic history at Monash. It normally lists unit attempts and grades, and may cover more than one Monash course. Current students can order a digital official transcript through the University's online process. A free digital transcript is issued on graduation.\nAn unofficial record of results may be viewed through WES, the Student Portal or the Monash Study app, subject to account access and any encumbrance. Former students should follow the access guidance on the official page.",
+            "type": "factual",
+            "claim_id": "claim-answer_academic-affairs",
+            "evidence_ids": [
+              "EV-2aa5235163377647616961c1bd7ddd0a"
+            ],
+            "requirement_keys": [
+              "answer_academic-affairs"
+            ]
+          },
+          {
+            "text": "Student fee refunds\nA student may be eligible for a partial or full refund when an account has been overpaid or holds eligible credit. Enrolment changes made by the relevant census deadline can also affect eligibility. Money owed to the University may be deducted before a refund is paid, and administrative or service fees are generally not refundable.",
+            "type": "factual",
+            "claim_id": "claim-answer_student-finance",
+            "evidence_ids": [
+              "EV-e2b8282b2889fbe077a2334c3b2779a8"
+            ],
+            "requirement_keys": [
+              "answer_student-finance"
+            ]
+          }
+        ],
+        "warnings": [
+          "Answer generation timed out; showing policy excerpts."
+        ],
+        "confidence": 0.8,
+        "answer_text": "Academic transcripts\nAn academic transcript is the formal record of a student's academic history at Monash. It normally lists unit attempts and grades, and may cover more than one Monash course. Current students can order a digital official transcript through the University's online process. A free digital transcript is issued on graduation.\nAn unofficial record of results may be viewed through WES, the Student Portal or the Monash Study app, subject to account access and any encumbrance. Former students should follow the access guidance on the official page.\nStudent fee refunds\nA student may be eligible for a partial or full refund when an account has been overpaid or holds eligible credit. Enrolment changes made by the relevant census deadline can also affect eligibility. Money owed to the University may be deducted before a refund is paid, and administrative or service fees are generally not refundable.",
+        "used_evidence_ids": [
+          "EV-2aa5235163377647616961c1bd7ddd0a",
+          "EV-e2b8282b2889fbe077a2334c3b2779a8"
+        ]
+      },
+      "department": [
+        {
+          "usage": {
+            "steps": 1,
+            "elapsed": 2624151250,
+            "tool_calls": 0,
+            "repeated_calls": 0
+          },
+          "status": "success",
+          "task_id": "req-1794851736506-5:academic-affairs",
+          "duration": 2624151250,
+          "retrieval": {
+            "mode": "hybrid",
+            "candidates": [
+              {
+                "accepted": true,
+                "chunk_id": "chk_f40ff9e09d434e4064ee9e2feed71e1a23e9d57a5d0605286c40eef2c3fd",
+                "bm25_rank": 1,
+                "rrf_score": 0.03252247488101534,
+                "bm25_score": 15.485447,
+                "dense_rank": 2,
+                "version_id": "ver_3301af43a5893da558afbabb9d43d44c",
+                "dense_score": 0.81721187,
+                "document_id": "doc_ff00e7988d9ebcc786a398e8ba4a6b12",
+                "rerank_score": 0.9683554768562316,
+                "department_id": "academic-affairs"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_36ae64358738b92773748181d574816ea36828ca579175f9f4c576db9052",
+                "bm25_rank": 3,
+                "rrf_score": 0.03149801587301587,
+                "bm25_score": 12.272501,
+                "dense_rank": 4,
+                "version_id": "ver_3301af43a5893da558afbabb9d43d44c",
+                "dense_score": 0.79523355,
+                "document_id": "doc_ff00e7988d9ebcc786a398e8ba4a6b12",
+                "rerank_score": 0.04347465932369232,
+                "department_id": "academic-affairs"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_a9fbad292637a776bf0ec9fbbcdad4c3fd9b8c7c28a08392f1a886c7c894",
+                "bm25_rank": 6,
+                "rrf_score": 0.030536130536130537,
+                "bm25_score": 4.2954197,
+                "dense_rank": 5,
+                "version_id": "ver_a162ee6094852c6082764e4a3a52a7ac",
+                "dense_score": 0.7552856,
+                "document_id": "doc_185b096a73480fc2d25e37e523206e83",
+                "rerank_score": 0.000564010173548013,
+                "department_id": "academic-affairs"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_bebea0ca13f0ceefa14ee9005138b6d249e4cfbdfa17a2353a0b4be8890e",
+                "bm25_rank": 5,
+                "rrf_score": 0.02871794871794872,
+                "bm25_score": 6.359953,
+                "dense_rank": 15,
+                "version_id": "ver_4ecf20fcb582ccf52f4d763a83d40c5e",
+                "dense_score": 0.6796572,
+                "document_id": "doc_3aa0d89319681f5531c3d54e2e645727",
+                "rerank_score": 0.00023854876053519547,
+                "department_id": "academic-affairs"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_4be1b4e0fb2f8346d444db75b18d214a4b39ba71b57ee547b4695bd8298f",
+                "rrf_score": 0.014705882352941176,
+                "dense_rank": 8,
+                "version_id": "ver_3ca23525fcf88371800d2992bcf5ab53",
+                "dense_score": 0.72240824,
+                "document_id": "doc_2eefaa95289054d2d6cfa8fec24b3a23",
+                "rerank_score": 0.0001530507579445839,
+                "department_id": "academic-affairs"
+              }
+            ],
+            "result_count": 5,
+            "validated_count": 5
+          },
+          "tool_runs": null,
+          "model_calls": 1,
+          "stop_reason": "coverage_satisfied",
+          "evidence_ids": [
+            "EV-2aa5235163377647616961c1bd7ddd0a",
+            "EV-540ab21b6daf1e8182bafda241256c3b",
+            "EV-68b9508260917150fe4ca2de7b6891dc",
+            "EV-7267eaa30bcd5ddc86c60a56a6b080dd",
+            "EV-b5f4794512f29a1292abb30db11e78f1"
+          ],
+          "requirements": null,
+          "summary_generated": true,
+          "missing_requirements": null,
+          "summary_evidence_ids": [
+            "EV-2aa5235163377647616961c1bd7ddd0a"
+          ]
+        },
+        {
+          "usage": {
+            "steps": 1,
+            "elapsed": 2455068042,
+            "tool_calls": 0,
+            "repeated_calls": 0
+          },
+          "status": "success",
+          "task_id": "req-1794851736506-5:student-finance",
+          "duration": 2455068042,
+          "retrieval": {
+            "mode": "hybrid",
+            "candidates": [
+              {
+                "accepted": true,
+                "chunk_id": "chk_b09cbed1c94eac09471277b819ae60578d69e06659633b27389c06ee4c9d",
+                "bm25_rank": 3,
+                "rrf_score": 0.032266458495966696,
+                "bm25_score": 13.873443,
+                "dense_rank": 1,
+                "version_id": "ver_aacb37575cc88628c4b3167eeabe5bd4",
+                "dense_score": 0.8683157,
+                "document_id": "doc_111f619408d042e7d0af045ce19b84c8",
+                "rerank_score": 0.651854932308197,
+                "department_id": "student-finance"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_305ec6e594fca5576ca18f27ad9d1fa8f42ccac6d2094a7b043004df779f",
+                "bm25_rank": 5,
+                "rrf_score": 0.0315136476426799,
+                "bm25_score": 8.418083,
+                "dense_rank": 2,
+                "version_id": "ver_aacb37575cc88628c4b3167eeabe5bd4",
+                "dense_score": 0.85295486,
+                "document_id": "doc_111f619408d042e7d0af045ce19b84c8",
+                "rerank_score": 0.07545505464076996,
+                "department_id": "student-finance"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_3f7779404cf3a31d2f42bd454f4b6f3bfeb069432273e8f4387ececadadf",
+                "bm25_rank": 7,
+                "rrf_score": 0.03007688828584351,
+                "bm25_score": 2.4451785,
+                "dense_rank": 6,
+                "version_id": "ver_d532038d1362575a1f9e64a29e5c67b5",
+                "dense_score": 0.76817155,
+                "document_id": "doc_840487af4cb02e803b131a077384508f",
+                "rerank_score": 0.001157247694209218,
+                "department_id": "student-finance"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_59c57fa20f59eca12d2be526645c0170459bedc30a9df529fa3ffe6c735c",
+                "bm25_rank": 1,
+                "rrf_score": 0.03177805800756621,
+                "bm25_score": 21.698217,
+                "dense_rank": 5,
+                "version_id": "ver_7ca43c633b9c21825d81869ddbb71c74",
+                "dense_score": 0.78466177,
+                "document_id": "doc_f91a5477d71c87b01b90becc3bb7ea22",
+                "rerank_score": 0.0009427943150512874,
+                "department_id": "student-finance"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_bc1a60550a4c978be201a860816acbf31b22de7d96d41fcbb7b50088c291",
+                "bm25_rank": 6,
+                "rrf_score": 0.03007688828584351,
+                "bm25_score": 3.4678345,
+                "dense_rank": 7,
+                "version_id": "ver_1caa6e5f1b0bbdbd0b7d28f547e1815f",
+                "dense_score": 0.7419631,
+                "document_id": "doc_b9d3a95128d66f1ad2bd40a53cf99afc",
+                "rerank_score": 0.0005543013103306293,
+                "department_id": "student-finance"
+              }
+            ],
+            "result_count": 5,
+            "validated_count": 5
+          },
+          "tool_runs": null,
+          "model_calls": 1,
+          "stop_reason": "coverage_satisfied",
+          "evidence_ids": [
+            "EV-11a7f903ee731281a21370495d1672dd",
+            "EV-405198704119650ab44bf37d9e07438a",
+            "EV-b5803831153e5fee572197f7caa2805e",
+            "EV-ce5a166664c7af31d38faf831d1833cf",
+            "EV-e2b8282b2889fbe077a2334c3b2779a8"
+          ],
+          "requirements": null,
+          "summary_generated": true,
+          "missing_requirements": null,
+          "summary_evidence_ids": [
+            "EV-e2b8282b2889fbe077a2334c3b2779a8"
+          ]
+        }
+      ],
+      "session_id": "recovery-cross-be84af55337a4c39",
+      "strategies": {
+        "route": "campus-route-v4",
+        "intent": "campus-intent-v4",
+        "verify": "campus-verify-v1",
+        "evidence": "campus-evidence-v1",
+        "retrieval": "campus-hybrid-v1",
+        "synthesis": "campus-synthesis-v3",
+        "department_skill": "campus-department-v2"
+      },
+      "verification": {
+        "score": 1,
+        "issues": [],
+        "passed": true,
+        "outcome": "PASS",
+        "supported_claims": [
+          "claim-answer_academic-affairs",
+          "claim-answer_student-finance"
+        ]
+      }
+    },
+    {
+      "query": "Can I get it digitally?",
+      "status": "completed",
+      "latency": {
+        "nodes_ms": {
+          "route": 0,
+          "intent": 1459,
+          "memory": 6,
+          "verify": 1539,
+          "context": 0,
+          "synthesis": 6781,
+          "department_fanout": 4295
+        },
+        "total_ms": 14131
+      },
+      "outcome": "answered",
+      "synthesis": {
+        "claims": [
+          {
+            "text": "Current students can order a digital official transcript through the University's online process, and a free digital transcript is issued on graduation.",
+            "type": "factual",
+            "claim_id": "clm_1",
+            "evidence_ids": [
+              "EV-2aa5235163377647616961c1bd7ddd0a"
+            ],
+            "requirement_keys": [
+              "answer_academic-affairs"
+            ]
+          },
+          {
+            "text": "An unofficial record of results may be viewed through WES, the Student Portal, or the Monash Study app, subject to account access and any encumbrance.",
+            "type": "factual",
+            "claim_id": "clm_2",
+            "evidence_ids": [
+              "EV-2aa5235163377647616961c1bd7ddd0a"
+            ],
+            "requirement_keys": [
+              "answer_academic-affairs"
+            ]
+          },
+          {
+            "text": "Former students should follow the access guidance on the official page for transcript requests.",
+            "type": "factual",
+            "claim_id": "clm_3",
+            "evidence_ids": [
+              "EV-2aa5235163377647616961c1bd7ddd0a"
+            ],
+            "requirement_keys": [
+              "answer_academic-affairs"
+            ]
+          }
+        ],
+        "confidence": 0.95,
+        "answer_text": "",
+        "used_evidence_ids": [
+          "EV-2aa5235163377647616961c1bd7ddd0a"
+        ]
+      },
+      "department": [
+        {
+          "usage": {
+            "steps": 1,
+            "elapsed": 4295819916,
+            "tool_calls": 0,
+            "repeated_calls": 0
+          },
+          "status": "success",
+          "task_id": "req-1794851722358-4:academic-affairs",
+          "duration": 4295819916,
+          "retrieval": {
+            "mode": "hybrid",
+            "candidates": [
+              {
+                "accepted": true,
+                "chunk_id": "chk_f40ff9e09d434e4064ee9e2feed71e1a23e9d57a5d0605286c40eef2c3fd",
+                "bm25_rank": 1,
+                "rrf_score": 0.03252247488101534,
+                "bm25_score": 24.545002,
+                "dense_rank": 2,
+                "version_id": "ver_3301af43a5893da558afbabb9d43d44c",
+                "dense_score": 0.86019367,
+                "document_id": "doc_ff00e7988d9ebcc786a398e8ba4a6b12",
+                "rerank_score": 0.9968373775482178,
+                "department_id": "academic-affairs"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_36ae64358738b92773748181d574816ea36828ca579175f9f4c576db9052",
+                "bm25_rank": 2,
+                "rrf_score": 0.03200204813108039,
+                "bm25_score": 24.545002,
+                "dense_rank": 3,
+                "version_id": "ver_3301af43a5893da558afbabb9d43d44c",
+                "dense_score": 0.8408905,
+                "document_id": "doc_ff00e7988d9ebcc786a398e8ba4a6b12",
+                "rerank_score": 0.023500367999076843,
+                "department_id": "academic-affairs"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_673396dfe7c4c58410c998025dd073f737032752caf6167b2f7af4cef634",
+                "rrf_score": 0.015384615384615384,
+                "dense_rank": 5,
+                "version_id": "ver_a162ee6094852c6082764e4a3a52a7ac",
+                "dense_score": 0.75020427,
+                "document_id": "doc_185b096a73480fc2d25e37e523206e83",
+                "rerank_score": 2.756753565336112e-05,
+                "department_id": "academic-affairs"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_4be1b4e0fb2f8346d444db75b18d214a4b39ba71b57ee547b4695bd8298f",
+                "rrf_score": 0.013888888888888888,
+                "dense_rank": 12,
+                "version_id": "ver_3ca23525fcf88371800d2992bcf5ab53",
+                "dense_score": 0.7200128,
+                "document_id": "doc_2eefaa95289054d2d6cfa8fec24b3a23",
+                "rerank_score": 2.668870729394257e-05,
+                "department_id": "academic-affairs"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_bebea0ca13f0ceefa14ee9005138b6d249e4cfbdfa17a2353a0b4be8890e",
+                "bm25_rank": 5,
+                "rrf_score": 0.02871794871794872,
+                "bm25_score": 4.49193,
+                "dense_rank": 15,
+                "version_id": "ver_4ecf20fcb582ccf52f4d763a83d40c5e",
+                "dense_score": 0.6838918,
+                "document_id": "doc_3aa0d89319681f5531c3d54e2e645727",
+                "rerank_score": 2.510432204871904e-05,
+                "department_id": "academic-affairs"
+              }
+            ],
+            "result_count": 5,
+            "validated_count": 5
+          },
+          "tool_runs": null,
+          "model_calls": 1,
+          "stop_reason": "coverage_satisfied",
+          "evidence_ids": [
+            "EV-2aa5235163377647616961c1bd7ddd0a",
+            "EV-540ab21b6daf1e8182bafda241256c3b",
+            "EV-68b9508260917150fe4ca2de7b6891dc",
+            "EV-b5f4794512f29a1292abb30db11e78f1",
+            "EV-ede8098cb00e72f25d38e8ad076dbef8"
+          ],
+          "requirements": null,
+          "summary_generated": true,
+          "missing_requirements": null,
+          "summary_evidence_ids": [
+            "EV-2aa5235163377647616961c1bd7ddd0a"
+          ]
+        }
+      ],
+      "session_id": "recovery-context-0854647d9b3c4b62",
+      "strategies": {
+        "route": "campus-route-v4",
+        "intent": "campus-intent-v4",
+        "verify": "campus-verify-v1",
+        "evidence": "campus-evidence-v1",
+        "retrieval": "campus-hybrid-v1",
+        "synthesis": "campus-synthesis-v3",
+        "department_skill": "campus-department-v2"
+      },
+      "verification": {
+        "score": 1,
+        "issues": [],
+        "passed": true,
+        "outcome": "PASS",
+        "supported_claims": [
+          "clm_1",
+          "clm_2",
+          "clm_3"
+        ]
+      }
+    },
+    {
+      "query": "How can I order an academic transcript?",
+      "status": "completed",
+      "latency": {
+        "nodes_ms": {
+          "route": 0,
+          "intent": 1681,
+          "memory": 5,
+          "verify": 8570,
+          "context": 0,
+          "synthesis": 5387,
+          "department_fanout": 3261
+        },
+        "total_ms": 18956
+      },
+      "outcome": "answered",
+      "synthesis": {
+        "claims": [
+          {
+            "text": "Current students can order a digital official transcript through the University's online process, and a free digital transcript is issued on graduation.",
+            "type": "factual",
+            "claim_id": "cl-1",
+            "evidence_ids": [
+              "EV-2aa5235163377647616961c1bd7ddd0a"
+            ],
+            "requirement_keys": [
+              "answer_academic-affairs"
+            ]
+          },
+          {
+            "text": "Former students should follow the access guidance on the official page for ordering academic transcripts.",
+            "type": "factual",
+            "claim_id": "cl-2",
+            "evidence_ids": [
+              "EV-2aa5235163377647616961c1bd7ddd0a"
+            ],
+            "requirement_keys": [
+              "answer_academic-affairs"
+            ]
+          },
+          {
+            "text": "Unofficial records of results may be viewed through WES, the Student Portal, or the Monash Study app, subject to account access and any encumbrance.",
+            "type": "factual",
+            "claim_id": "cl-3",
+            "evidence_ids": [
+              "EV-2aa5235163377647616961c1bd7ddd0a"
+            ],
+            "requirement_keys": [
+              "answer_academic-affairs"
+            ]
+          },
+          {
+            "text": "An academic transcript is the formal record of a student's academic history at Monash and normally lists unit attempts and grades, and may cover more than one Monash course.",
+            "type": "factual",
+            "claim_id": "cl-4",
+            "evidence_ids": [
+              "EV-2aa5235163377647616961c1bd7ddd0a"
+            ],
+            "requirement_keys": [
+              "answer_academic-affairs"
+            ]
+          }
+        ],
+        "confidence": 0.95,
+        "answer_text": "",
+        "used_evidence_ids": [
+          "EV-2aa5235163377647616961c1bd7ddd0a"
+        ]
+      },
+      "department": [
+        {
+          "usage": {
+            "steps": 1,
+            "elapsed": 3261391208,
+            "tool_calls": 0,
+            "repeated_calls": 0
+          },
+          "status": "success",
+          "task_id": "req-1794851609942-3:academic-affairs",
+          "duration": 3261391208,
+          "retrieval": {
+            "mode": "hybrid",
+            "candidates": [
+              {
+                "accepted": true,
+                "chunk_id": "chk_f40ff9e09d434e4064ee9e2feed71e1a23e9d57a5d0605286c40eef2c3fd",
+                "bm25_rank": 1,
+                "rrf_score": 0.03252247488101534,
+                "bm25_score": 17.025366,
+                "dense_rank": 2,
+                "version_id": "ver_3301af43a5893da558afbabb9d43d44c",
+                "dense_score": 0.8381939,
+                "document_id": "doc_ff00e7988d9ebcc786a398e8ba4a6b12",
+                "rerank_score": 0.988031268119812,
+                "department_id": "academic-affairs"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_36ae64358738b92773748181d574816ea36828ca579175f9f4c576db9052",
+                "bm25_rank": 3,
+                "rrf_score": 0.031746031746031744,
+                "bm25_score": 12.272501,
+                "dense_rank": 3,
+                "version_id": "ver_3301af43a5893da558afbabb9d43d44c",
+                "dense_score": 0.8132324,
+                "document_id": "doc_ff00e7988d9ebcc786a398e8ba4a6b12",
+                "rerank_score": 0.031001059338450432,
+                "department_id": "academic-affairs"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_a9fbad292637a776bf0ec9fbbcdad4c3fd9b8c7c28a08392f1a886c7c894",
+                "bm25_rank": 6,
+                "rrf_score": 0.030536130536130537,
+                "bm25_score": 4.2954197,
+                "dense_rank": 5,
+                "version_id": "ver_a162ee6094852c6082764e4a3a52a7ac",
+                "dense_score": 0.7627821,
+                "document_id": "doc_185b096a73480fc2d25e37e523206e83",
+                "rerank_score": 0.0003285861457698047,
+                "department_id": "academic-affairs"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_bebea0ca13f0ceefa14ee9005138b6d249e4cfbdfa17a2353a0b4be8890e",
+                "bm25_rank": 5,
+                "rrf_score": 0.02871794871794872,
+                "bm25_score": 7.968981,
+                "dense_rank": 15,
+                "version_id": "ver_4ecf20fcb582ccf52f4d763a83d40c5e",
+                "dense_score": 0.6869383,
+                "document_id": "doc_3aa0d89319681f5531c3d54e2e645727",
+                "rerank_score": 0.0001161980180768296,
+                "department_id": "academic-affairs"
+              },
+              {
+                "accepted": true,
+                "chunk_id": "chk_4be1b4e0fb2f8346d444db75b18d214a4b39ba71b57ee547b4695bd8298f",
+                "rrf_score": 0.014925373134328358,
+                "dense_rank": 7,
+                "version_id": "ver_3ca23525fcf88371800d2992bcf5ab53",
+                "dense_score": 0.7371043,
+                "document_id": "doc_2eefaa95289054d2d6cfa8fec24b3a23",
+                "rerank_score": 7.47743179090321e-05,
+                "department_id": "academic-affairs"
+              }
+            ],
+            "result_count": 5,
+            "validated_count": 5
+          },
+          "tool_runs": null,
+          "model_calls": 1,
+          "stop_reason": "coverage_satisfied",
+          "evidence_ids": [
+            "EV-2aa5235163377647616961c1bd7ddd0a",
+            "EV-540ab21b6daf1e8182bafda241256c3b",
+            "EV-68b9508260917150fe4ca2de7b6891dc",
+            "EV-7267eaa30bcd5ddc86c60a56a6b080dd",
+            "EV-b5f4794512f29a1292abb30db11e78f1"
+          ],
+          "requirements": null,
+          "summary_generated": true,
+          "missing_requirements": null,
+          "summary_evidence_ids": [
+            "EV-2aa5235163377647616961c1bd7ddd0a"
+          ]
+        }
+      ],
+      "session_id": "recovery-context-0854647d9b3c4b62",
+      "strategies": {
+        "route": "campus-route-v4",
+        "intent": "campus-intent-v4",
+        "verify": "campus-verify-v1",
+        "evidence": "campus-evidence-v1",
+        "retrieval": "campus-hybrid-v1",
+        "synthesis": "campus-synthesis-v3",
+        "department_skill": "campus-department-v2"
+      },
+      "verification": {
+        "score": 1,
+        "issues": [],
+        "passed": true,
+        "outcome": "PASS",
+        "supported_claims": [
+          "cl-1",
+          "cl-2",
+          "cl-3",
+          "cl-4"
+        ]
+      }
+    }
+  ]
+}
