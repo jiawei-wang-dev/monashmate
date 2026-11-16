@@ -19,6 +19,8 @@ export default function LoopPanel({ data, refresh, user }: { data: Dashboard; re
   const [selectedReplay, setSelectedReplay] = useState("");
   const [notice, setNotice] = useState("");
   const [review, setReview] = useState<ReplayReview>();
+  const [requiredFacts,setRequiredFacts]=useState("");
+  const [forbiddenClaims,setForbiddenClaims]=useState("");
   const [expectedOutcome, setExpectedOutcome] = useState<"answered" | "needs_human_review">("answered");
   const [requiredDocuments, setRequiredDocuments] = useState<string[]>([]);
   const [progress, setProgress] = useState("");
@@ -95,6 +97,8 @@ export default function LoopPanel({ data, refresh, user }: { data: Dashboard; re
     try {
       const value = await getReplayReview(id);
       setReview(value);
+      setRequiredFacts(value.expectations.required_facts?.join("\n") ?? "");
+      setForbiddenClaims(value.expectations.forbidden_claims?.join("\n") ?? "");
       setExpectedOutcome("answered");
       setRequiredDocuments(value.documents.filter(doc => value.expectations.document_ids?.includes(doc.id)).map(doc => doc.id));
     } catch (cause) {
@@ -201,8 +205,12 @@ export default function LoopPanel({ data, refresh, user }: { data: Dashboard; re
           {" "}{doc.title}
         </label></div>)}
       </fieldset>}
+      <label>Required answer facts (one phrase per line)<textarea value={requiredFacts} maxLength={4000} onChange={e=>setRequiredFacts(e.target.value)}/></label>
+      <label>Forbidden claims (one phrase per line)<textarea value={forbiddenClaims} maxLength={4000} onChange={e=>setForbiddenClaims(e.target.value)}/></label>
       <button type="button" className={styles.btn} disabled={busy || (expectedOutcome === "answered" && !requiredDocuments.length)}
         onClick={() => void workbench({ action: "approve_replay", id: review.id, outcome: expectedOutcome,
+          required_facts: requiredFacts.split("\n").map(s=>s.trim()).filter(Boolean),
+          forbidden_claims: forbiddenClaims.split("\n").map(s=>s.trim()).filter(Boolean),
           document_ids: expectedOutcome === "answered" ? requiredDocuments : [] }, "Replay expectations saved and approved.")}>
         Save expectations and approve
       </button>
@@ -227,9 +235,10 @@ export default function LoopPanel({ data, refresh, user }: { data: Dashboard; re
     </section>}
     {proposal && <section className={styles.card} aria-label="Strategy comparison">
       <div className={styles.cardTitle}><span>{proposal.candidate.description}</span><button type="button" disabled={busy} onClick={() => setProposal(undefined)}>Close</button></div>
+      {proposal.job && <p role="status">Release job {proposal.job.id} · {proposal.job.status} · Attempt {proposal.job.attempts}{proposal.job.error_code ? " · " + proposal.job.error_code : ""}</p>}
       {proposal.run ? <>
-        <p>{proposal.run.suite_name === "campus-release" ? "Formal release regression" : "Diagnostic comparison"} · {proposal.run.status === "completed" ? (proposal.run.passed ? "Passed" : "Failed") : proposal.run.status === "running" ? "Running" : "Interrupted"} · {proposal.run.total_cases} cases · {proposal.run.improvements} improvements · {proposal.run.regressions} regressions</p>
-        {proposal.run.suite_name === "campus-release" && proposal.run.status === "completed" && proposal.run.passed && proposal.run.improvements === 0 && <p>The candidate matched the baseline but did not demonstrate an improvement.</p>}
+        <p>{proposal.run.suite_name.startsWith("campus-release") ? "Formal release regression" : "Diagnostic comparison"} · {proposal.run.status === "completed" ? (proposal.run.passed ? "Passed" : "Failed") : proposal.run.status === "running" ? "Running" : "Interrupted"} · {proposal.run.total_cases} cases · {proposal.run.improvements} improvements · {proposal.run.regressions} regressions</p>
+        {proposal.run.suite_name.startsWith("campus-release") && proposal.run.status === "completed" && proposal.run.passed && proposal.run.improvements === 0 && <p>The candidate matched the baseline but did not demonstrate an improvement.</p>}
         {proposal.results?.map(result => <div key={result.id} className={styles.artifactRow}>
           <div><b>{result.comparison}</b>
             <small>Baseline: {result.baseline.outcome} · {result.baseline.latency_ms} ms · {result.baseline.document_titles?.join(", ") || "No sources"}</small>
@@ -257,7 +266,7 @@ export default function LoopPanel({ data, refresh, user }: { data: Dashboard; re
         <button type="button" disabled={busy || !selectedReplay} onClick={() => void workbench({ action: "regression", id: proposal.candidate.id, replay_id: selectedReplay }, "Diagnostic comparison finished.")}>Run diagnostic comparison</button>
       </>}
       {proposal.candidate.configuration_ref === "campus:evidence-excerpts-v1" && (proposal.candidate.status === "candidate" || (proposal.candidate.status === "review_ready" && !proposal.release_eligible)) && <>
-        <button type="button" disabled={busy || proposal.run?.status === "running"} onClick={() => void workbench({ action: "release_regression", id: proposal.candidate.id }, "Release regression queued. Refresh this comparison to check progress.")}>Run formal release regression</button>
+        <button type="button" disabled={busy || proposal.job?.status === "running" || proposal.job?.status === "queued"} onClick={() => void workbench({ action: "release_regression", id: proposal.candidate.id }, "Release regression queued. Refresh this comparison to check progress.")}>Run formal release regression</button>
         <button type="button" disabled={busy} onClick={() => void openProposal(proposal.candidate.id)}>Refresh comparison</button>
       </>}
       {proposal.candidate.status !== "review_ready" && <p>Release approval requires the complete versioned suite to pass without regressions and demonstrate an improvement.</p>}

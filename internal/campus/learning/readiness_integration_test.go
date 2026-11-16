@@ -69,8 +69,13 @@ func TestReviewAndRetentionWithRealMySQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	completed := now
-	run := RegressionRun{ID: runID, SuiteName: ReleaseSuite, SuiteVersion: ReleaseSuiteVersion, BaselineVersion: "v1", CandidateID: candidateID, CandidateVersion: "v2", ModelConfig: map[string]string{"model": "real-model-id"}, Policy: GuardrailPolicy{RequireCandidatePass: true, NoCorrectnessRegression: true}, Status: "completed", TotalCases: 19, Unchanged: 18, Improvements: 1, Passed: true, Metrics: map[string]float64{"candidate_pass_rate": 1, "release_suite_validated": 1}, Latency: map[string]int64{}, StartedAt: now, CompletedAt: &completed}
+	run := RegressionRun{ID: runID, SuiteName: ReleaseSuite, SuiteVersion: ReleaseSuiteVersion, BaselineVersion: "v1", CandidateID: candidateID, CandidateVersion: "v2", ModelConfig: map[string]string{"model": "real-model-id", "configuration_sha256": strings.Repeat("a", 64)}, Policy: GuardrailPolicy{RequireCandidatePass: true, NoCorrectnessRegression: true}, Status: "completed", TotalCases: 19, Unchanged: 18, Improvements: 1, Passed: true, Metrics: map[string]float64{"candidate_pass_rate": 1, "release_suite_validated": 1}, Latency: map[string]int64{}, StartedAt: now, CompletedAt: &completed}
 	if err := store.CreateRegressionRun(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO campus_regression_jobs
+		(id,candidate_id,configuration_sha256,status,run_id,created_at,updated_at)
+		VALUES (?,?,?,'completed',?,?,?)`, "job_"+candidateID, candidateID, strings.Repeat("a", 64), runID, now, now); err != nil {
 		t.Fatal(err)
 	}
 	admin := auth.Principal{UserID: userID, Role: auth.RoleSystemAdmin, IsSystemAdmin: true}

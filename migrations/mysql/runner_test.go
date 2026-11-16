@@ -24,8 +24,8 @@ func TestListReturnsOrderedCampusMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
-	if len(migrations) != 10 {
-		t.Fatalf("migration count = %d, want 10", len(migrations))
+	if len(migrations) != 11 {
+		t.Fatalf("migration count = %d, want 11", len(migrations))
 	}
 	if migrations[0].Version != "0001_campus_fact_plane.up.sql" ||
 		migrations[1].Version != "0002_seed_campus_departments.up.sql" ||
@@ -193,7 +193,7 @@ func TestApplyFromCleanDatabaseAndRepeat(t *testing.T) {
 		WHERE table_schema = DATABASE() AND table_name = 'phase1_legacy_sentinel'`).Scan(&sentinelCount); err != nil {
 		t.Fatalf("count legacy sentinel: %v", err)
 	}
-	if migrationCount != 10 || departmentCount != len(fact.FrozenDepartments()) || sentinelCount != 1 {
+	if migrationCount != 11 || departmentCount != len(fact.FrozenDepartments()) || sentinelCount != 1 {
 		t.Fatalf("migrations=%d departments=%d sentinel=%d", migrationCount, departmentCount, sentinelCount)
 	}
 	testCampusForeignKeys(t, ctx, db)
@@ -520,6 +520,7 @@ func resetCampusSchema(t *testing.T, ctx context.Context, db *sql.DB) {
 		"DROP TABLE IF EXISTS campus_hitl_cases",
 		"DROP TABLE IF EXISTS campus_release_candidates",
 		"DROP TABLE IF EXISTS campus_regression_results",
+		"DROP TABLE IF EXISTS campus_regression_jobs",
 		"DROP TABLE IF EXISTS campus_regression_runs",
 		"DROP TABLE IF EXISTS campus_strategy_candidates",
 		"DROP TABLE IF EXISTS campus_replay_cases",

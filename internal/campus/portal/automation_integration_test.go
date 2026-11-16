@@ -39,7 +39,8 @@ func TestAutomationThresholdAndRestartWithMySQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	// Include the complete fresh-schema migration and recovery workflow in this budget.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	if err := migrations.Apply(ctx, db); err != nil {
 		t.Fatal(err)
@@ -112,6 +113,22 @@ func TestAutomationThresholdAndRestartWithMySQL(t *testing.T) {
 	tick(newService())
 	if candidates, drafts := count("SELECT COUNT(*) FROM campus_strategy_candidates"), count("SELECT COUNT(*) FROM campus_replay_cases"); candidates != 1 || drafts != 3 {
 		t.Fatalf("expected one candidate and three distinct drafts; got %d, %d", candidates, drafts)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO campus_learning_notes (target_id,action,actor_id,reason)
+		VALUES ('automation-trace-4-0','classify','admin','knowledge')`); err != nil {
+		t.Fatal(err)
+	}
+	clusters, err := newService().feedbackClusters(ctx, now.Add(-time.Hour))
+	if err != nil || len(clusters) != 0 {
+		t.Fatalf("manual knowledge classification ignored: %v %v", clusters, err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO campus_learning_notes (target_id,action,actor_id,reason)
+		VALUES ('automation-trace-3-0','classify','admin','answer')`); err != nil {
+		t.Fatal(err)
+	}
+	clusters, err = newService().feedbackClusters(ctx, now.Add(-time.Hour))
+	if err != nil || len(clusters) != 1 {
+		t.Fatalf("manual answer classification ignored: %v %v", clusters, err)
 	}
 	if _, err := db.ExecContext(ctx, `UPDATE campus_replay_cases SET status='approved',
 		expectations=JSON_OBJECT('outcome','answered','departments',JSON_ARRAY(?),'document_ids',JSON_ARRAY('policy'))

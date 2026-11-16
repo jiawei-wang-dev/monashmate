@@ -2,7 +2,6 @@ package portal
 
 import (
 	"context"
-	"log/slog"
 	"strings"
 	"time"
 
@@ -17,13 +16,15 @@ const (
 )
 
 type WorkbenchAction struct {
-	Action      string   `json:"action"`
-	ID          string   `json:"id"`
-	ReplayID    string   `json:"replay_id"`
-	RunID       string   `json:"run_id"`
-	Reason      string   `json:"reason"`
-	Outcome     string   `json:"outcome"`
-	DocumentIDs []string `json:"document_ids"`
+	Action          string   `json:"action"`
+	ID              string   `json:"id"`
+	ReplayID        string   `json:"replay_id"`
+	RunID           string   `json:"run_id"`
+	Reason          string   `json:"reason"`
+	Outcome         string   `json:"outcome"`
+	RequiredFacts   []string `json:"required_facts"`
+	ForbiddenClaims []string `json:"forbidden_claims"`
+	DocumentIDs     []string `json:"document_ids"`
 }
 
 type excerptReplay struct{ baseline learning.GraphExecutor }
@@ -61,15 +62,6 @@ func (s *Service) Workbench(ctx context.Context, principal auth.Principal, input
 	case "inspect_replay", "approve_replay":
 		return s.reviewReplay(ctx, store, input)
 	case "regression", "release_regression":
-		if !s.regressionMu.TryLock() {
-			return nil, learning.ErrReviewConflict
-		}
-		ownsLock := true
-		defer func() {
-			if ownsLock {
-				s.regressionMu.Unlock()
-			}
-		}()
 		candidate, err := store.GetCandidate(ctx, input.ID)
 		if err != nil {
 			return nil, err
@@ -93,18 +85,12 @@ func (s *Service) Workbench(ctx context.Context, principal auth.Principal, input
 			if err := learning.ValidateReleaseCases(cases); err != nil {
 				return nil, err
 			}
-			request.SuiteName, request.SuiteVersion, request.CaseID = learning.ReleaseSuite, learning.ReleaseSuiteVersion, ""
-			ownsLock = false
-			go func() {
-				defer s.regressionMu.Unlock()
-				runCtx, cancel := context.WithTimeout(context.Background(), releaseRunTimeout)
-				defer cancel()
-				if _, _, err := service.RunRegression(runCtx, request); err != nil {
-					slog.Warn("Campus release regression did not complete", "candidate", candidate.ID)
-				}
-			}()
-			return map[string]string{"status": "queued"}, nil
+			return s.enqueueRegression(ctx, candidate)
 		}
+		if !s.regressionMu.TryLock() {
+			return nil, learning.ErrReviewConflict
+		}
+		defer s.regressionMu.Unlock()
 		ctx, cancel := context.WithTimeout(ctx, 55*time.Second)
 		defer cancel()
 		run, results, err := service.RunRegression(ctx, request)
@@ -129,6 +115,13 @@ func (s *Service) Workbench(ctx context.Context, principal auth.Principal, input
 		}
 		ctx = learning.WithDecisionNote(ctx, principal.UserID, input.Reason)
 		if input.Action == "approve" {
+			run, _, loadErr := store.GetRegressionRun(ctx, input.RunID)
+			if loadErr != nil {
+				return nil, loadErr
+			}
+			if run.ModelConfig["configuration_sha256"] != s.regressionConfigurationHash() {
+				return nil, learning.ErrReviewConflict
+			}
 			_, err = review.Approve(ctx, principal, input.ID, input.RunID)
 		} else {
 			err = review.Reject(ctx, principal, input.ID)

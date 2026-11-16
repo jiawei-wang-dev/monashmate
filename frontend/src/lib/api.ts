@@ -637,6 +637,7 @@ interface ReplayComparison {
 export interface LoopCandidateDetail {
   candidate: StrategyCandidate;
   release_eligible?: boolean;
+  job?: { id: string; status: string; run_id?: string; error_code?: string; attempts: number };
   run?: { id: string; suite_name: string; status: string; passed: boolean; total_cases: number; improvements: number; regressions: number };
   results?: Array<{ id: string; comparison: string; baseline: ReplayComparison; candidate: ReplayComparison; failure_reasons?: string[] }>;
 }
@@ -653,6 +654,8 @@ export function runLoopAction(input: {
   reason?: string;
   outcome?: "answered" | "needs_human_review";
   document_ids?: string[];
+  required_facts?: string[];
+  forbidden_claims?: string[];
 }): Promise<unknown> {
   return request("/api/v1/admin/learning/actions", { method: "POST", body: JSON.stringify(input) });
 }
@@ -660,7 +663,7 @@ export function runLoopAction(input: {
 export interface ReplayReview {
   id: string;
   query: string;
-  expectations: { outcome?: string; document_ids?: string[] };
+  expectations: { outcome?: string; document_ids?: string[]; required_facts?: string[]; forbidden_claims?: string[] };
   documents: Array<{ id: string; title: string; department: string }>;
 }
 

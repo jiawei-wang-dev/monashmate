@@ -164,6 +164,11 @@ func (s *memoryStore) CompleteRegressionRun(_ context.Context, v RegressionRun) 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.runs[v.ID] = v
+	if ReleaseEligible(v) && v.CandidateID != "" {
+		candidate := s.candidates[v.CandidateID]
+		candidate.Status = CandidateReviewReady
+		s.candidates[v.CandidateID] = candidate
+	}
 	return nil
 }
 func (s *memoryStore) GetRegressionRun(_ context.Context, id string) (RegressionRun, []RegressionResult, error) {

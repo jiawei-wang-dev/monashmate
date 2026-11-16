@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/evidence"
@@ -222,6 +223,12 @@ func evaluateReplay(value ReplayCase, output graph.CampusFinalResult, duration t
 			result.FailureReasons = append(result.FailureReasons, reason)
 		}
 	}
+	for _, fact := range expected.RequiredFacts {
+		check(containsAnswerPhrase(result.Answer, fact), "required_fact_missing")
+	}
+	for _, claim := range expected.ForbiddenClaims {
+		check(!containsAnswerPhrase(result.Answer, claim), "forbidden_claim_present")
+	}
 	if expected.Intent != "" {
 		check(result.Intent == expected.Intent, "intent_mismatch")
 	}
@@ -379,4 +386,27 @@ func uniqueEvidence(values []evidence.EvidenceID) []evidence.EvidenceID {
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i] < result[j] })
 	return result
+}
+
+func containsAnswerPhrase(answer, phrase string) bool {
+	normalize := func(value string) string { return strings.ToLower(strings.Join(strings.Fields(value), " ")) }
+	text, target := []rune(normalize(answer)), []rune(normalize(phrase))
+	if len(target) == 0 {
+		return false
+	}
+	word := func(r rune) bool { return unicode.IsNumber(r) || (unicode.IsLetter(r) && !unicode.Is(unicode.Han, r)) }
+	for i := 0; i+len(target) <= len(text); i++ {
+		if string(text[i:i+len(target)]) != string(target) {
+			continue
+		}
+		if i > 0 && word(target[0]) && word(text[i-1]) {
+			continue
+		}
+		end := i + len(target)
+		if end < len(text) && word(target[len(target)-1]) && word(text[end]) {
+			continue
+		}
+		return true
+	}
+	return false
 }

@@ -31,10 +31,9 @@ func (s *Service) CandidateRegression(ctx context.Context, principal auth.Princi
 	var runID string
 	err = s.db.QueryRowContext(ctx, `SELECT id FROM campus_regression_runs
 		WHERE candidate_id=? AND (status IN ('completed','failed') OR (status='running' AND started_at>?))
-		ORDER BY (suite_name=? AND status='completed' AND passed AND improvements>0 AND regressions=0) DESC,
-		started_at DESC,id DESC LIMIT 1`, id, time.Now().UTC().Add(-releaseRunTimeout), learning.ReleaseSuite).Scan(&runID)
+		ORDER BY started_at DESC,id DESC LIMIT 1`, id, time.Now().UTC().Add(-releaseRunTimeout)).Scan(&runID)
 	if err == sql.ErrNoRows {
-		return map[string]any{"candidate": candidate}, nil
+		return s.candidateDetail(ctx, candidate, nil, nil)
 	}
 	if err != nil {
 		return nil, err
@@ -43,8 +42,7 @@ func (s *Service) CandidateRegression(ctx context.Context, principal auth.Princi
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"candidate": candidate, "run": run, "results": results,
-		"release_eligible": run.CandidateVersion == candidate.Version && learning.ReleaseEligible(run)}, nil
+	return s.candidateDetail(ctx, candidate, &run, results)
 }
 
 func (s *Service) FeedbackDetail(ctx context.Context, principal auth.Principal, id string) (map[string]any, error) {
@@ -123,4 +121,28 @@ func (s *Service) loopActivity(ctx context.Context) (map[string][]loopRecord, er
 		result[item.key] = records
 	}
 	return result, nil
+}
+
+func (s *Service) candidateDetail(ctx context.Context, candidate learning.StrategyCandidate, run *learning.RegressionRun, results []learning.RegressionResult) (map[string]any, error) {
+	value := map[string]any{"candidate": candidate, "release_eligible": false}
+	if run != nil {
+		value["run"], value["results"] = run, results
+		value["release_eligible"] = run.CandidateVersion == candidate.Version && learning.ReleaseEligible(*run) && run.ModelConfig["configuration_sha256"] == s.regressionConfigurationHash()
+	}
+	var job RegressionJob
+	err := s.db.QueryRowContext(ctx, "SELECT id,status,COALESCE(run_id,''),error_code,attempts FROM campus_regression_jobs WHERE candidate_id=?", candidate.ID).
+		Scan(&job.ID, &job.Status, &job.RunID, &job.ErrorCode, &job.Attempts)
+	if err != nil && err != sql.ErrNoRows {
+		return nil, err
+	}
+	if err == sql.ErrNoRows {
+		value["release_eligible"] = false
+	}
+	if err == nil {
+		value["job"] = job
+		if job.Status != "completed" || run == nil || job.RunID != run.ID {
+			value["release_eligible"] = false
+		}
+	}
+	return value, nil
 }

@@ -23,6 +23,10 @@ const (
 )
 
 func (s *Service) RunLearningAutomation(ctx context.Context, logger *slog.Logger) {
+	if !s.automationEnabled {
+		<-ctx.Done()
+		return
+	}
 	ticker := time.NewTicker(automationInterval)
 	defer ticker.Stop()
 	for ctx.Err() == nil {
@@ -156,7 +160,10 @@ func (s *Service) feedbackClusters(ctx context.Context, since time.Time) ([]feed
 		f.trace_id, MIN(f.id) AS feedback_id, MAX(f.created_at) AS submitted_at
 		FROM campus_feedback f JOIN campus_feedback_attributions a ON a.feedback_id=f.id
 		JOIN campus_business_traces t ON t.id=f.trace_id
-		WHERE f.feedback_type='not_helpful' AND a.is_primary=TRUE AND a.gap_type='generation_gap'
+		WHERE f.feedback_type='not_helpful' AND a.is_primary=TRUE AND COALESCE((SELECT CASE n.reason WHEN 'answer' THEN 'generation_gap' WHEN 'routing' THEN 'intent_gap'
+			WHEN 'retrieval' THEN 'retrieval_gap' WHEN 'knowledge' THEN 'knowledge_gap' END
+			FROM campus_learning_notes n WHERE n.target_id COLLATE utf8mb4_unicode_ci=f.id AND n.action='classify' ORDER BY n.id DESC LIMIT 1),
+			a.gap_type)='generation_gap'
 		AND f.created_at>=? AND JSON_LENGTH(JSON_EXTRACT(t.route_summary,'$.department_ids'))=1
 		GROUP BY department,f.trace_id
 	), ranked AS (

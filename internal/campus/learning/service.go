@@ -300,7 +300,8 @@ func (s *Service) UpdateCandidateStatus(ctx context.Context, principal auth.Prin
 	if principal.Role != auth.RoleSystemAdmin && !principal.IsSystemAdmin {
 		return ErrForbidden
 	}
-	if status != CandidateReviewReady && status != CandidateApproved && status != CandidateRejected {
+	// Promotion requires regression completion or the transactional review service.
+	if status != CandidateRejected {
 		return ErrInvalidArgument
 	}
 	return s.store.UpdateCandidateStatus(ctx, strings.TrimSpace(id), status, s.now())

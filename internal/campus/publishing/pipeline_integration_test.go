@@ -348,6 +348,7 @@ func resetPublishingSchema(t *testing.T, ctx context.Context, db *sql.DB) {
 		"DROP TABLE IF EXISTS campus_hitl_cases",
 		"DROP TABLE IF EXISTS campus_release_candidates",
 		"DROP TABLE IF EXISTS campus_regression_results",
+		"DROP TABLE IF EXISTS campus_regression_jobs",
 		"DROP TABLE IF EXISTS campus_regression_runs",
 		"DROP TABLE IF EXISTS campus_strategy_candidates",
 		"DROP TABLE IF EXISTS campus_replay_cases",

@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	ReleaseSuite        = "campus-release"
-	ReleaseSuiteVersion = "v1"
+	ReleaseSuite        = "campus-release-v2"
+	ReleaseSuiteVersion = "v2"
 )
 
 // ValidateReleaseCases rejects incomplete suites before any model work starts.
@@ -27,7 +27,7 @@ func ValidateReleaseCases(cases []ReplayCase) error {
 	}
 	seen := map[string]bool{}
 	for _, item := range cases {
-		if !strings.HasPrefix(item.ID, "release-v1-") || len(item.ID) > 64 || seen[item.ID] ||
+		if !strings.HasPrefix(item.ID, "release-v2-") || len(item.ID) > 64 || seen[item.ID] ||
 			strings.TrimSpace(item.Query) == "" || item.AsOf.IsZero() || item.Principal.UserID == "" ||
 			!item.Principal.Role.Valid() || item.Principal.IsSystemAdmin || item.Principal.Role == auth.RoleSystemAdmin {
 			return fmt.Errorf("%w: invalid release case ID, query, time, or non-admin principal", ErrInvalidArgument)
@@ -39,7 +39,7 @@ func ValidateReleaseCases(cases []ReplayCase) error {
 		}
 		switch expect.Outcome {
 		case graph.OutcomeAnswered:
-			if len(expect.Departments) == 0 || len(expect.DocumentIDs)+len(expect.DocumentTitles) == 0 || expect.Verification != graph.VerificationPass {
+			if len(expect.Departments) == 0 || len(expect.DocumentIDs)+len(expect.DocumentTitles) == 0 || expect.Verification != graph.VerificationPass || len(expect.RequiredFacts) == 0 {
 				return fmt.Errorf("%w: answered release cases require departments, source documents and passing verification", ErrInvalidArgument)
 			}
 			if len(expect.Departments) == 1 {
@@ -77,7 +77,7 @@ func ReleaseEligible(run RegressionRun) bool {
 		run.Metrics["release_suite_validated"] == 1
 }
 
-// InstallReleaseSuite inserts a reviewed v1 suite atomically. It never
+// InstallReleaseSuite inserts a reviewed v2 suite atomically. It never
 // overwrites an existing case or permits editing the suite via the workbench.
 func InstallReleaseSuite(ctx context.Context, db *sql.DB, cases []ReplayCase) error {
 	if err := ValidateReleaseCases(cases); err != nil {

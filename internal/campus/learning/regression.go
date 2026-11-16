@@ -158,11 +158,7 @@ func (s *Service) RunRegression(ctx context.Context, request RegressionRequest) 
 		run.CompletedAt = nil
 		return RegressionRun{}, nil, err
 	}
-	if ReleaseEligible(run) && run.CandidateID != "" {
-		if err := s.store.UpdateCandidateStatus(ctx, run.CandidateID, CandidateReviewReady, completed); err != nil {
-			return RegressionRun{}, nil, err
-		}
-	}
+
 	outcome = map[bool]string{true: "pass", false: "regression"}[run.Passed]
 	return run, results, nil
 }

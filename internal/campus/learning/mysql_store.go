@@ -312,20 +312,54 @@ func (s *MySQLStore) ApproveCandidate(ctx context.Context, candidate StrategyCan
 		return fmt.Errorf("%w: begin candidate approval: %v", ErrUnavailable, err)
 	}
 	defer tx.Rollback()
-	var currentStatus string
-	if err := tx.QueryRowContext(ctx, `SELECT status FROM campus_strategy_candidates WHERE id = ? FOR UPDATE`, candidate.ID).Scan(&currentStatus); err != nil {
+	var currentStatus, currentVersion, currentRef string
+	if err := tx.QueryRowContext(ctx, `SELECT status,version,configuration_ref FROM campus_strategy_candidates WHERE id = ? FOR UPDATE`, candidate.ID).Scan(&currentStatus, &currentVersion, &currentRef); err != nil {
 		return wrapReadError(err, "lock candidate")
 	}
-	var runCandidate, runStatus string
-	var passed bool
-	var regressions int
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(candidate_id, ''), status, passed, regressions
-		FROM campus_regression_runs WHERE id = ? FOR UPDATE`, run.ID).Scan(&runCandidate, &runStatus, &passed, &regressions); err != nil {
+	var locked RegressionRun
+	var policy, metrics, model []byte
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(candidate_id,''),candidate_version,suite_name,suite_version,
+		status,passed,regressions,improvements,policy,metric_summary,model_config
+		FROM campus_regression_runs WHERE id=? FOR UPDATE`, run.ID).
+		Scan(&locked.CandidateID, &locked.CandidateVersion, &locked.SuiteName, &locked.SuiteVersion, &locked.Status, &locked.Passed,
+			&locked.Regressions, &locked.Improvements, &policy, &metrics, &model); err != nil {
 		return wrapReadError(err, "lock regression run")
 	}
-	if CandidateStatus(currentStatus) != CandidateReviewReady || runCandidate != candidate.ID || runStatus != "completed" || !passed || regressions != 0 {
+	if err := json.Unmarshal(policy, &locked.Policy); err != nil {
+		return err
+	}
+	if err := json.Unmarshal(metrics, &locked.Metrics); err != nil {
+		return err
+	}
+	if err := json.Unmarshal(model, &locked.ModelConfig); err != nil {
+		return err
+	}
+	if CandidateStatus(currentStatus) != CandidateReviewReady || currentVersion != candidate.Version || currentRef != candidate.ConfigurationRef ||
+		locked.CandidateID != candidate.ID || locked.CandidateVersion != currentVersion || !ReleaseEligible(locked) {
 		return ErrReviewConflict
 	}
+	var latest string
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM campus_regression_runs WHERE candidate_id=? AND suite_name=?
+		ORDER BY started_at DESC,id DESC LIMIT 1 FOR UPDATE`, candidate.ID, ReleaseSuite).Scan(&latest); err != nil {
+		return err
+	}
+	if latest != run.ID {
+		return ErrReviewConflict
+	}
+	var jobStatus, jobRun, jobConfiguration string
+	if err := tx.QueryRowContext(ctx, `SELECT status,COALESCE(run_id,''),configuration_sha256
+		FROM campus_regression_jobs WHERE candidate_id=? FOR UPDATE`, candidate.ID).
+		Scan(&jobStatus, &jobRun, &jobConfiguration); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrReviewConflict
+		}
+		return err
+	}
+	if jobStatus != "completed" || jobRun != run.ID || jobConfiguration != locked.ModelConfig["configuration_sha256"] ||
+		locked.ModelConfig["configuration_sha256"] != run.ModelConfig["configuration_sha256"] {
+		return ErrReviewConflict
+	}
+
 	if _, err := tx.ExecContext(ctx, `INSERT INTO campus_release_candidates
 		(id, candidate_id, candidate_type, candidate_version, configuration_ref, model_configuration,
 		 regression_run_id, approved_by, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -484,11 +518,44 @@ func (s *MySQLStore) SaveRegressionResult(ctx context.Context, value RegressionR
 }
 
 func (s *MySQLStore) CompleteRegressionRun(ctx context.Context, value RegressionRun) error {
-	result, err := s.db.ExecContext(ctx, `UPDATE campus_regression_runs SET status = ?, total_cases = ?,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return wrapStoreError(err, "begin regression completion")
+	}
+	defer tx.Rollback()
+	if value.CandidateID != "" {
+		var id string
+		if err := tx.QueryRowContext(ctx, "SELECT id FROM campus_strategy_candidates WHERE id=? FOR UPDATE", value.CandidateID).Scan(&id); err != nil {
+			return wrapReadError(err, "lock regression candidate")
+		}
+	}
+	var status string
+	if err := tx.QueryRowContext(ctx, "SELECT status FROM campus_regression_runs WHERE id=? FOR UPDATE", value.ID).Scan(&status); err != nil {
+		return wrapReadError(err, "lock regression completion")
+	}
+	if status != "running" {
+		if status == value.Status {
+			return tx.Commit()
+		}
+		return ErrReviewConflict
+	}
+
+	result, err := tx.ExecContext(ctx, `UPDATE campus_regression_runs SET status = ?, total_cases = ?,
 		improvements = ?, regressions = ?, unchanged = ?, passed = ?, metric_summary = ?, latency_summary = ?,
 		completed_at = ? WHERE id = ?`, value.Status, value.TotalCases, value.Improvements, value.Regressions,
 		value.Unchanged, value.Passed, jsonBytes(value.Metrics), jsonBytes(value.Latency), value.CompletedAt, value.ID)
-	return wrapUpdateError(result, err, "complete regression run")
+	if err := wrapUpdateError(result, err, "complete regression run"); err != nil {
+		return err
+	}
+	if ReleaseEligible(value) && value.CandidateID != "" {
+		result, err = tx.ExecContext(ctx, `UPDATE campus_strategy_candidates SET status=?,updated_at=?
+			WHERE id=? AND version=? AND status IN ('candidate','review_ready')`,
+			CandidateReviewReady, value.CompletedAt, value.CandidateID, value.CandidateVersion)
+		if err := wrapUpdateError(result, err, "promote regression candidate"); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *MySQLStore) GetRegressionRun(ctx context.Context, id string) (RegressionRun, []RegressionResult, error) {

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	agenteino "github.com/jiawei-wang-dev/WatchOps-Lite/internal/agent/eino"
@@ -661,9 +662,11 @@ func New(cfg config.Config, logger *slog.Logger) (*App, error) {
 		}
 	}
 	var learningAutomation *portal.Service
-	if campusChatRuntime != nil && campusPortalService != nil && os.Getenv("WATCHOPS_CAMPUS_LEARNING_AUTOMATION") == "true" {
+	if campusChatRuntime != nil && campusPortalService != nil {
 		learningAutomation = campusPortalService
-		learningAutomation.EnableLearningAutomation()
+		if os.Getenv("WATCHOPS_CAMPUS_LEARNING_AUTOMATION") == "true" {
+			learningAutomation.EnableLearningAutomation()
+		}
 	}
 	router := httptransport.NewRouter(
 		logger,
@@ -734,7 +737,11 @@ func (a *App) Run(ctx context.Context) error {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
+			var workers sync.WaitGroup
+			workers.Add(1)
+			go func() { defer workers.Done(); a.learningAutomation.RunRegressionJobs(workerCtx, a.logger) }()
 			a.learningAutomation.RunLearningAutomation(workerCtx, a.logger)
+			workers.Wait()
 		}()
 		defer func() {
 			stop()

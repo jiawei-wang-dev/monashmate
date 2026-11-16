@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/graph"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/learning"
@@ -67,7 +68,17 @@ func (s *Service) reviewReplay(ctx context.Context, store *learning.MySQLStore, 
 			return nil, fmt.Errorf("%w: source document is outside the replay scope or inactive", learning.ErrInvalidArgument)
 		}
 	}
-	expectations := learning.ReplayExpectations{Departments: item.Expectations.Departments, Outcome: outcome,
+	for _, phrases := range [][]string{input.RequiredFacts, input.ForbiddenClaims} {
+		if len(phrases) > 20 {
+			return nil, learning.ErrInvalidArgument
+		}
+		for _, phrase := range phrases {
+			if strings.TrimSpace(phrase) == "" || len(phrase) > 300 {
+				return nil, learning.ErrInvalidArgument
+			}
+		}
+	}
+	expectations := learning.ReplayExpectations{RequiredFacts: input.RequiredFacts, ForbiddenClaims: input.ForbiddenClaims, Departments: item.Expectations.Departments, Outcome: outcome,
 		DocumentIDs: input.DocumentIDs}
 	if outcome == campusgraph.OutcomeAnswered {
 		expectations.Verification = campusgraph.VerificationPass
