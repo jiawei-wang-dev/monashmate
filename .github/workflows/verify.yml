@@ -1,0 +1,82 @@
+name: Verify MonashMate
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: test -z "$(gofmt -l cmd internal migrations web)"
+      - run: git diff --check
+      - run: go vet ./...
+      - run: go test -count=1 ./...
+      - run: go test -race ./internal/campus/learning ./internal/campus/portal ./internal/campus/conversation ./internal/transport/http/middleware
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=moderate
+      - run: npm run build
+        env:
+          BACKEND_URL: http://127.0.0.1:8085
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t monashmate-api:ci .
+      - run: docker build --build-arg BACKEND_URL=http://api:8080 -t monashmate-web:ci frontend
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4.13
+        env:
+          MYSQL_ROOT_PASSWORD: ci-disposable-only
+          MYSQL_DATABASE: monashmate_automation_test_ci
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+      redis:
+        image: redis:7.4.9-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      WATCHOPS_CAMPUS_MYSQL_TEST_DSN: root:ci-disposable-only@tcp(127.0.0.1:3306)/monashmate_automation_test_ci?parseTime=true
+      WATCHOPS_CAMPUS_REDIS_TEST_ADDR: 127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test -p=1 -count=1 ./migrations/mysql ./internal/campus/fact ./internal/campus/auth ./internal/campus/learning ./internal/campus/session ./internal/campus/conversation
+
+      - name: Create isolated automation databases
+        run: |
+          docker exec -e MYSQL_PWD=ci-disposable-only ${{ job.services.mysql.id }} mysql -uroot -e "CREATE DATABASE monashmate_automation_test_ci_auto; CREATE DATABASE monashmate_automation_test_ci_jobs;"
+      - run: go test -count=1 -v ./internal/campus/portal -run '^TestAutomationThresholdAndRestartWithMySQL$'
+        env:
+          WATCHOPS_CAMPUS_AUTOMATION_TEST_DSN: root:ci-disposable-only@tcp(127.0.0.1:3306)/monashmate_automation_test_ci_auto?parseTime=true
+      - run: go test -count=1 -v ./internal/campus/portal -run '^TestRegressionJobsRecoverAndSerializeWithMySQL$'
+        env:
+          WATCHOPS_CAMPUS_AUTOMATION_TEST_DSN: root:ci-disposable-only@tcp(127.0.0.1:3306)/monashmate_automation_test_ci_jobs?parseTime=true

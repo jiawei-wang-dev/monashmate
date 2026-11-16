@@ -135,7 +135,7 @@ Business Trace 记录一次问答的执行和证据决策。反馈可按意图�
 - 存储发布检查逐条核对 MySQL 当前有效片段与 ES 索引中的部门、文档、版本、片段 ID 和内容哈希。
 - Prometheus 指标、业务 Trace、回放及集成测试用于排查执行和发布失败，并复验权限边界。
 
-部门 Agent 在同一 Go 进程内执行，按任务隔离范围和预算。发布回归采用仓库内版本化用例，受控检索评测另有独立报告。自动学习当前使用预定义证据摘录候选，候选通过回归后进入人工审核。 [正式回归用例](testdata/eval/campus_release_v1.json) · [自动学习实现](internal/campus/portal/automation.go)
+部门 Agent 在同一 Go 进程内执行，按任务隔离范围和预算。发布回归采用仓库内版本化用例，受控检索评测另有独立报告。自动学习当前使用预定义证据摘录候选，候选通过回归后进入人工审核。 [正式回归用例](testdata/eval/campus_release_v2.json) · [自动学习实现](internal/campus/portal/automation.go)
 
 ## 代码导航
 
@@ -147,9 +147,15 @@ Business Trace 记录一次问答的执行和证据决策。反馈可按意图�
 | 会话、证据与验证 | Redis 会话焦点辅助追问，MySQL 记忆补充背景。上下文组装记录取舍，最终引用取自证据白名单。验证器检查主张、引用、覆盖与冲突，并可走受控的重新生成分支。 | [会话存储](internal/campus/session/redis_store.go) · [上下文](internal/campus/context/assembler.go) · [验证](internal/campus/graph/verify.go) |
 | 审核队列与质量改进 | 单条问答审核保存处理状态。策略回放另行保存预期、结果与评审决定。正式发布回归必须覆盖完整套件，避免单条案例通过就获得发布资格。 | [人工复核](internal/campus/learning/hitl.go) · [回放](internal/campus/learning/replay.go) · [发布门槛](internal/campus/learning/release_regression.go) |
 
+## 可靠性验收
+
+当前前端使用 Next.js 16 和 React 19。GitHub Actions 检查 Go 测试与竞态、前端构建和依赖审计、容器镜像，以及隔离的 MySQL/Redis 行为。[发布手册](docs/migration/monashmate-preview-release.md#reliability-update)说明了 0011 迁移、持久化回归任务、模型评测报告和入口限流。
+
+聊天历史按配置的 Redis 保存期限保留，每个会话上限 2,000 条消息，前端支持分页加载。回放可以指定必需短语和禁止结论，后台未采集的指标明确显示“未统计”。
+
 ## 相关资料
 
 - [英文校园政策预览资料](testdata/monash-preview-en/README.md)
-- [正式回归用例](testdata/eval/campus_release_v1.json)
+- [正式回归用例](testdata/eval/campus_release_v2.json)
 - [旧版 WatchOps-Lite 排障运行时中文文档](README_CN.md)
 - [许可证](LICENSE)

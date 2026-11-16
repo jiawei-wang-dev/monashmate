@@ -141,7 +141,7 @@ When demo mode is enabled in the local frontend and the preview accounts have be
 - **Storage reconciliation** verifies that current MySQL chunks match the configured Elasticsearch index by department, document, version, chunk identity and content hash.
 - **Prometheus metrics and business traces** help investigate execution and publishing failures. Integration tests and versioned replay fixtures exercise failure paths and permissions.
 
-Department agents run within one Go process, with per-task scope and execution limits. Release regression uses the checked-in cases, while retrieval quality has a separate controlled evaluation. Learning automation proposes the predefined evidence-excerpt strategy for human review. [Release cases](testdata/eval/campus_release_v1.json) · [Learning automation](internal/campus/portal/automation.go)
+Department agents run within one Go process, with per-task scope and execution limits. Release regression uses the checked-in cases, while retrieval quality has a separate controlled evaluation. Learning automation proposes the predefined evidence-excerpt strategy for human review. [Release cases](testdata/eval/campus_release_v2.json) · [Learning automation](internal/campus/portal/automation.go)
 
 ## Code map
 
@@ -153,10 +153,16 @@ Department agents run within one Go process, with per-task scope and execution l
 | Context and verification | Redis session focus supports follow-ups, and MySQL memory supplies additional context. The verifier checks claims, citations, coverage and conflicts, with a controlled synthesis retry path. | [Session store](internal/campus/session/redis_store.go) · [Context assembler](internal/campus/context/assembler.go) · [Verifier](internal/campus/graph/verify.go) |
 | Review and strategy evaluation | Answer reviews track case decisions. Strategy replays track expected outcomes, comparison results and release decisions. The formal release gate requires the complete suite, which keeps a single diagnostic success from qualifying a candidate for release. | [Human review](internal/campus/learning/hitl.go) · [Replay](internal/campus/learning/replay.go) · [Release gate](internal/campus/learning/release_regression.go) |
 
+## Reliability checks
+
+The current frontend uses Next.js 16 and React 19. GitHub Actions checks Go tests and races, frontend build and dependency audit, container builds, and isolated MySQL/Redis behavior. See the [release runbook](docs/migration/monashmate-preview-release.md#reliability-update) for migration 0011, durable regression jobs, model evidence reports and admission limits.
+
+Conversation history uses the configured Redis retention period, with a 2,000-message cap and paginated loading. Replay expectations can include required phrases and forbidden claims. Unmeasured dashboard metrics are displayed explicitly.
+
 ## Development reference
 
 - [Campus publishing and release runbook](docs/migration/monashmate-preview-release.md)
 - [English preview policy corpus](testdata/monash-preview-en/README.md)
-- [Versioned release regression cases](testdata/eval/campus_release_v1.json)
+- [Versioned release regression cases](testdata/eval/campus_release_v2.json)
 - [Original WatchOps-Lite OnCall runtime](WATCHOPS-LITE.md)
 - [License](LICENSE)
