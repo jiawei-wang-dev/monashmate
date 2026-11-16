@@ -133,6 +133,13 @@ func (s *Service) Retrieve(ctx context.Context, request Request) (response Respo
 		ranked = ranked[:s.config.RerankTopK]
 	}
 	response.Stats.RerankCount = len(ranked)
+	response.Stats.RerankProvider = "rrf"
+	if len(ranked) > 0 && ranked[0].RerankProvider != "" {
+		response.Stats.RerankProvider = ranked[0].RerankProvider
+		response.Stats.RerankFallback = ranked[0].RerankFallback
+		response.Stats.RerankApplied = ranked[0].RerankProvider == "external"
+	}
+	span.SetAttributes(attribute.String("rerank.provider", response.Stats.RerankProvider), attribute.String("rerank.fallback", response.Stats.RerankFallback), attribute.Bool("rerank.applied", response.Stats.RerankApplied))
 	acceptedIDs := make([]string, 0, len(validated))
 	for _, candidate := range ranked {
 		value, ok := validated[candidate.ChunkID]

@@ -102,6 +102,9 @@ type FactValidationProvenance struct {
 const FactValidatorMySQLBatch = "mysql_batch"
 
 type Stats struct {
+	RerankProvider      string
+	RerankFallback      string
+	RerankApplied       bool
 	Mode                Mode
 	BM25Count           int
 	DenseCount          int

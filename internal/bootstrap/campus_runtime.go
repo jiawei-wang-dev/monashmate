@@ -69,13 +69,7 @@ func buildCampusRuntime(
 	if err != nil {
 		return campusRuntimeComponents{}, err
 	}
-	retriever, err := retrieval.NewService(searchStore, facts, embedder, nil, retrieval.Config{
-		Mode:     retrieval.Mode(strings.ToLower(strings.TrimSpace(cfg.CampusRetrieval.Mode))),
-		BM25TopK: cfg.CampusRetrieval.BM25TopK, DenseTopK: cfg.CampusRetrieval.DenseTopK,
-		FusionTopK: cfg.CampusRetrieval.FusionTopK, RerankTopK: cfg.CampusRetrieval.RerankTopK,
-		FinalTopN: cfg.CampusRetrieval.FinalTopN, RRFK: cfg.CampusRetrieval.RRFK,
-		EmbeddingModel: cfg.Embedding.Model, EmbeddingDimension: cfg.Embedding.Dimension,
-	})
+	retriever, err := buildCampusRetriever(cfg, searchStore, facts, embedder)
 	if err != nil {
 		return campusRuntimeComponents{}, err
 	}
