@@ -31,10 +31,12 @@ func (s *Service) regressionConfigurationHash() string {
 		LLM       any
 		Retrieval any
 		Embedding any
+		Rerank    any
+		Index     string
 		Memory    any
 		Versions  any
 		Strategy  string
-	}{s.cfg.LLM, s.cfg.CampusRetrieval, s.cfg.Embedding, s.cfg.CampusMemory, campusgraph.DefaultStrategyVersions(), excerptStrategy}
+	}{s.cfg.LLM, s.cfg.CampusRetrieval, s.cfg.Embedding, s.cfg.Rerank, s.cfg.CampusPublishing.IndexName, s.cfg.CampusMemory, campusgraph.DefaultStrategyVersions(), excerptStrategy}
 	raw, _ := json.Marshal(value)
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])

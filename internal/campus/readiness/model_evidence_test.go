@@ -42,3 +42,17 @@ func TestModelEvidenceRequiresMatchingConfigurationAndRealRun(t *testing.T) {
 		}
 	}
 }
+
+func TestModelEvidenceDoesNotSurviveRetrievalConfigurationChanges(t *testing.T) {
+	cfg := config.Default()
+	original := ModelConfigurationHash(cfg, "global_llm")
+	cfg.Rerank.Model = "different-reranker"
+	if ModelConfigurationHash(cfg, "global_llm") == original {
+		t.Fatal("reranker configuration omitted from evidence fingerprint")
+	}
+	cfg = config.Default()
+	cfg.CampusPublishing.IndexName = "different-campus-index"
+	if ModelConfigurationHash(cfg, "global_llm") == original {
+		t.Fatal("index omitted from evidence fingerprint")
+	}
+}

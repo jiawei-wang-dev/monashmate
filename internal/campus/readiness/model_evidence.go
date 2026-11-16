@@ -40,10 +40,12 @@ func ModelConfigurationHash(cfg config.Config, gate string) string {
 		Value      any
 		Retrieval  any
 		Embedding  any
+		Rerank     any
+		Index      string
 		Memory     any
 		Ingestion  any
 		Strategies any
-	}{gate, value, cfg.CampusRetrieval, cfg.Embedding, cfg.CampusMemory, cfg.CampusIngestion, campusgraph.DefaultStrategyVersions()})
+	}{gate, value, cfg.CampusRetrieval, cfg.Embedding, cfg.Rerank, cfg.CampusPublishing.IndexName, cfg.CampusMemory, cfg.CampusIngestion, campusgraph.DefaultStrategyVersions()})
 	return fmt.Sprintf("%x", sha256.Sum256(encoded))
 }
 

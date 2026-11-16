@@ -170,10 +170,9 @@ func TestRegressionJobsRecoverAndSerializeWithMySQL(t *testing.T) {
 	if _, err := first.enqueueRegression(ctx, current); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ExecContext(ctx, "UPDATE campus_regression_jobs SET configuration_sha256=?", strings.Repeat("0", 64)); err != nil {
-		t.Fatal(err)
-	}
-	if err := newService().regressionJobTick(ctx); err != nil {
+	changed := newService()
+	changed.cfg.Rerank.Model = "changed-reranker"
+	if err := changed.regressionJobTick(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.QueryRowContext(ctx, "SELECT status FROM campus_regression_jobs").Scan(&status); err != nil || status != "failed" {
