@@ -91,3 +91,71 @@ class BudgetTests(unittest.TestCase):
             self.assertNotIn(key, error.exception.read().decode())
         self.assertEqual(len(calls), 1)
         self.assertNotIn(key, ledger.path.read_text())
+
+    def test_configuration_resume_keeps_spending_and_rejects_auth_resume(self):
+        ledger = self.ledger()
+        r = ledger.reserve("Qwen/Qwen3.8-27B", {"max_tokens": 100})
+        ledger.complete("Qwen/Qwen3.8-27B", r, 400, {}, 5)
+        spent = ledger.snapshot()["spent_micro_cny"]
+        ledger.resume_configuration_error()
+        self.assertEqual(ledger.snapshot()["llm_requests"], 1)
+        self.assertEqual(ledger.snapshot()["spent_micro_cny"], spent)
+        r = ledger.reserve("BAAI/bge-m3", {})
+        ledger.complete("BAAI/bge-m3", r, 401, {}, 1)
+        with self.assertRaises(budget.BudgetError): ledger.resume_configuration_error()
+
+    def test_embedding_proxy_omits_dimensions_and_records_usage(self):
+        import json
+        import urllib.request
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        documents = []
+        class Upstream(BaseHTTPRequestHandler):
+            def log_message(self, *_): pass
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                documents.append(body)
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps({"data": [], "usage": {"prompt_tokens": 17}}).encode())
+        upstream = ThreadingHTTPServer(("127.0.0.1", 0), Upstream)
+        ledger = self.ledger()
+        proxy = budget.BudgetServer(("127.0.0.1", 0), ledger, "http://127.0.0.1:" + str(upstream.server_port))
+        for server in [upstream, proxy]:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        body = json.dumps({"model": "BAAI/bge-m3", "input": ["campus policy"], "dimensions": 1024}).encode()
+        request = urllib.request.Request("http://127.0.0.1:" + str(proxy.server_port) + "/v1/embeddings", data=body, headers={"Authorization": "Bearer local-fixture-key"})
+        with urllib.request.urlopen(request) as response: self.assertEqual(response.status, 200)
+        self.assertNotIn("dimensions", documents[0])
+        self.assertEqual(documents[0]["input"], ["campus policy"])
+        self.assertEqual(ledger.snapshot()["events"][-1]["prompt_tokens"], 17)
+        self.assertEqual(ledger.snapshot()["spent_micro_cny"], 0)
+
+    def test_free_llm_uses_the_same_request_ceiling(self):
+        ledger = self.ledger(max_llm=1)
+        reservation = ledger.reserve("Qwen/Qwen3-8B", {"max_tokens": 100})
+        ledger.complete("Qwen/Qwen3-8B", reservation, 200, {"usage": {"prompt_tokens": 200, "completion_tokens": 80}}, 10)
+        self.assertEqual(ledger.snapshot()["llm_requests"], 1)
+        self.assertEqual(ledger.snapshot()["free_requests"], 0)
+        self.assertEqual(ledger.snapshot()["spent_micro_cny"], 0)
+        with self.assertRaises(budget.BudgetError):
+            ledger.reserve("Qwen/Qwen3.5-4B", {"max_tokens": 100})
+
+    def test_fractional_paid_price_rounds_up_without_resetting_usage(self):
+        ledger = self.ledger()
+        reservation = ledger.reserve("Pro/Qwen/Qwen2.5-7B-Instruct", {"max_tokens": 100})
+        ledger.complete("Pro/Qwen/Qwen2.5-7B-Instruct", reservation, 200, {"usage": {"prompt_tokens": 1, "completion_tokens": 2}}, 10)
+        self.assertEqual(ledger.snapshot()["spent_micro_cny"], 2)
+        reservation = ledger.reserve("Qwen/Qwen3-8B", {"max_tokens": 100})
+        ledger.complete("Qwen/Qwen3-8B", reservation, 429, {}, 10)
+        ledger.resume_rate_limit()
+        self.assertEqual(ledger.snapshot()["spent_micro_cny"], 2)
+        self.assertEqual(ledger.snapshot()["llm_requests"], 2)
+        self.assertFalse(ledger.snapshot()["halted"])
+        with self.assertRaises(budget.BudgetError):
+            ledger.resume_rate_limit()
+        reservation = ledger.reserve("Qwen/Qwen3-8B", {"max_tokens": 100})
+        ledger.complete("Qwen/Qwen3-8B", reservation, 401, {}, 10)
+        with self.assertRaises(budget.BudgetError):
+            ledger.resume_rate_limit()

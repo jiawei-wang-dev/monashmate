@@ -1,0 +1,52 @@
+{
+  "kind": "candidate_selection_only",
+  "model": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+  "results": [
+    {
+      "ID": "release-v2-transcript",
+      "Proposal": {
+        "type": "knowledge_query",
+        "domain": "academic",
+        "action": "order_transcript",
+        "entities": {
+          "departments": [
+            "academic-affairs"
+          ]
+        },
+        "confidence": 0.95,
+        "reason_code": "explicit_request_for_academic_transcript_procedure"
+      },
+      "LatencyMS": 1652,
+      "Passed": true
+    },
+    {
+      "ID": "release-v2-cross-department",
+      "Proposal": {
+        "type": "multi_department_query",
+        "domain": "academic-services",
+        "action": "order_transcript_and_request_refund",
+        "entities": {
+          "departments": [
+            "academic-affairs",
+            "student-finance"
+          ]
+        },
+        "confidence": 0.95,
+        "reason_code": "multiple_departments_requested"
+      },
+      "LatencyMS": 1940,
+      "Passed": true
+    },
+    {
+      "ID": "release-v2-clarification",
+      "Proposal": {
+        "type": "clarification_response",
+        "entities": {},
+        "confidence": 0,
+        "reason_code": "no_context"
+      },
+      "LatencyMS": 1777,
+      "Passed": false
+    }
+  ]
+}

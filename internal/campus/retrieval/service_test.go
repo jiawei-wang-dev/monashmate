@@ -251,3 +251,19 @@ func (r *capturingReranker) Rerank(_ context.Context, _ string, candidates []rer
 	}
 	return results, nil
 }
+
+func TestCitationTitleUsesAuthoritativeDocumentRatherThanSectionHeading(t *testing.T) {
+	values := validatedFacts("one")
+	v := values["one"]
+	v.Document.Title = "Academic Transcripts"
+	v.Chunk.Title = "Academic transcripts"
+	values["one"] = v
+	service := newTestService(t, &candidateStoreFake{bm25: []SearchCandidate{{ChunkID: "one", Score: 1}}}, &validatorFake{values: values}, nil, nil, ModeBM25)
+	out, err := service.Retrieve(context.Background(), validRequest(ModeBM25))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Results[0].Title != "Academic Transcripts" || out.Results[0].DocumentID != v.Document.ID {
+		t.Fatal("citation substituted a section label for document identity")
+	}
+}

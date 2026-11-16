@@ -258,10 +258,14 @@ func rerankCandidates(ctx context.Context, provider rerank.Reranker, query strin
 }
 
 func hydrate(candidate RankedCandidate, value fact.ValidatedChunk, validatedAt time.Time) Result {
+	title := value.Document.Title
+	if title == "" {
+		title = value.Chunk.Title
+	}
 	return Result{ChunkID: value.Chunk.ID, DocumentID: value.Document.ID, VersionID: value.Version.ID,
 		SourceFilename: value.Version.SourceFilename, DocumentType: value.Document.DocumentType,
 		DocumentSourceType: value.Document.SourceType, VersionStatus: value.Version.Status,
-		DepartmentID: value.Chunk.DepartmentID, Title: value.Chunk.Title, Content: value.Chunk.Content,
+		DepartmentID: value.Chunk.DepartmentID, Title: title, Content: value.Chunk.Content,
 		SectionPath: append([]string(nil), value.Chunk.SectionPath...), ChunkIndex: value.Chunk.ChunkIndex,
 		PageStart: value.Chunk.PageStart, PageEnd: value.Chunk.PageEnd, ContentHash: value.Chunk.ContentHash,
 		EffectiveAt: value.Version.EffectiveAt, ExpiresAt: value.Version.ExpiresAt,

@@ -1,0 +1,61 @@
+{
+  "kind": "candidate_selection_only",
+  "model": "Pro/Qwen/Qwen2.5-7B-Instruct",
+  "results": [
+    {
+      "ID": "release-v2-transcript",
+      "Proposal": {
+        "type": "knowledge_query",
+        "domain": "academic-affairs",
+        "action": "order_academic_transcript",
+        "entities": {
+          "departments": [
+            "academic-affairs"
+          ],
+          "document": "academic transcript"
+        },
+        "confidence": 0.9,
+        "reason_code": "query_academic_transcript"
+      },
+      "LatencyMS": 3094,
+      "Passed": true
+    },
+    {
+      "ID": "release-v2-cross-department",
+      "Proposal": {
+        "type": "multi_department_query",
+        "domain": "academic-affairs,student-finance",
+        "action": "query",
+        "entities": {
+          "departments": [
+            "academic-affairs",
+            "student-finance"
+          ],
+          "keywords": [
+            "order",
+            "academic transcript",
+            "refund",
+            "overpaid course fees"
+          ]
+        },
+        "confidence": 0.9,
+        "reason_code": "multiple_departments_involved"
+      },
+      "LatencyMS": 2950,
+      "Passed": true
+    },
+    {
+      "ID": "release-v2-clarification",
+      "Proposal": {
+        "type": "clarification_response",
+        "domain": "general",
+        "action": "clarify_request",
+        "entities": {},
+        "confidence": 0.7,
+        "reason_code": "pending_question"
+      },
+      "LatencyMS": 1246,
+      "Passed": false
+    }
+  ]
+}

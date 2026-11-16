@@ -1,0 +1,13 @@
+{
+  "database": "monashmate_preview_test",
+  "index": "monashmate-campus-publish-acceptance-test",
+  "document_id": "doc_a2bb01eae21827f9b926042703b983b8",
+  "outbox_id": "evt_9d67dd1414356a1178842cf7a9aae196",
+  "cross_department_write": 403,
+  "publication_seconds": 4.83,
+  "vector_dimensions": 1024,
+  "indexed_chunks": 1,
+  "published_state": "processed\tactive\t1",
+  "cleanup": "created test policy archived through same API",
+  "source_database_modified": false
+}

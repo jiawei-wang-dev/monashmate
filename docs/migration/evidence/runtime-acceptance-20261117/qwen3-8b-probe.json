@@ -1,0 +1,58 @@
+{
+  "kind": "candidate_selection_only",
+  "model": "Qwen/Qwen3-8B",
+  "results": [
+    {
+      "ID": "release-v2-transcript",
+      "Proposal": {
+        "type": "knowledge_query",
+        "domain": "academic-transcript",
+        "action": "order-academic-transcript",
+        "entities": {
+          "departments": [
+            "academic-affairs"
+          ],
+          "document": "academic-transcript"
+        },
+        "confidence": 0.95,
+        "reason_code": "explicit_department_mentioned"
+      },
+      "LatencyMS": 3995,
+      "Passed": true
+    },
+    {
+      "ID": "release-v2-cross-department",
+      "Proposal": {
+        "type": "multi_department_query",
+        "domain": "campus_administration",
+        "action": "request_academic_transcript_and_refund",
+        "entities": {
+          "departments": [
+            "academic-affairs",
+            "student-finance"
+          ],
+          "keywords": [
+            "academic transcript",
+            "refund",
+            "overpaid course fees"
+          ]
+        },
+        "confidence": 0.95,
+        "reason_code": "explicitly mentions multiple departments and requests specific administrative actions"
+      },
+      "LatencyMS": 1864,
+      "Passed": true
+    },
+    {
+      "ID": "release-v2-clarification",
+      "Proposal": {
+        "type": "",
+        "entities": {},
+        "confidence": 0
+      },
+      "LatencyMS": 440,
+      "Passed": false,
+      "error": "provider_timeout_or_invalid_output"
+    }
+  ]
+}

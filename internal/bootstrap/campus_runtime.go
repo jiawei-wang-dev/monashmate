@@ -19,6 +19,7 @@ import (
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/retrieval"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/session"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/config"
+	llmprovider "github.com/jiawei-wang-dev/WatchOps-Lite/internal/llm"
 	elasticsearchplatform "github.com/jiawei-wang-dev/WatchOps-Lite/internal/platform/elasticsearch"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/retrieval/embedding"
 	"github.com/redis/go-redis/v9"
@@ -29,8 +30,10 @@ import (
 // gates. It deliberately does not install a mock model or deterministic
 // embedding fallback.
 type campusRuntimeComponents struct {
-	Runtime *campusgraph.Runtime
-	Memory  *memory.Service
+	Runtime       *campusgraph.Runtime
+	Memory        *memory.Service
+	ModelSnapshot func() llmprovider.Snapshot
+	GlobalStats   func() map[string]llmprovider.Snapshot
 }
 
 func buildCampusRuntime(
@@ -124,5 +127,9 @@ func buildCampusRuntime(
 	if err != nil {
 		return campusRuntimeComponents{}, err
 	}
-	return campusRuntimeComponents{Runtime: runtime, Memory: memories}, nil
+	snapshotter, ok := chatModel.(interface{ Snapshot() llmprovider.Snapshot })
+	if !ok {
+		return campusRuntimeComponents{}, fmt.Errorf("Campus provider usage statistics unavailable")
+	}
+	return campusRuntimeComponents{Runtime: runtime, Memory: memories, ModelSnapshot: snapshotter.Snapshot, GlobalStats: models.OperationStats}, nil
 }

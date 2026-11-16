@@ -3,6 +3,8 @@
 import argparse
 import fcntl
 import json
+import math
+from fractions import Fraction
 import os
 import tempfile
 import threading
@@ -13,6 +15,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 MODEL_PATHS = {"Qwen/Qwen3.8-27B": "/v1/chat/completions", "BAAI/bge-m3": "/v1/embeddings", "BAAI/bge-reranker-v2-m3": "/v1/rerank"}
+# Prices in CNY per million tokens, verified at siliconflow.cn/pricing on
+# 2026-11-17. Free chat models still consume the same 200 LLM request ceiling.
+LLM_PRICES = {
+    "Qwen/Qwen3.8-27B": (3, 12),
+    "Qwen/Qwen3-8B": (0, 0),
+    "Qwen/Qwen3.5-4B": (0, 0),
+    "Pro/Qwen/Qwen2.5-7B-Instruct": (Fraction(35, 100), Fraction(35, 100)),
+    "Qwen/Qwen3-30B-A3B-Instruct-2507": (Fraction(7, 10), Fraction(28, 10)),
+}
+MODEL_PATHS.update({model: "/v1/chat/completions" for model in LLM_PRICES})
 MAX_BODY = 512 * 1024
 
 
@@ -58,12 +70,13 @@ class Ledger:
     def reserve(self, model, body):
         if model not in MODEL_PATHS or body.get("stream"):
             raise BudgetError("model or streaming is not allowed")
-        llm = model.startswith("Qwen/")
+        llm = model in LLM_PRICES
         output = body.get("max_tokens", 0) if llm else 0
         if llm and (type(output) is not int or not 1 <= output <= 1024):
             raise BudgetError("bounded max_tokens is required")
         input_bound = len(json.dumps(body, ensure_ascii=False).encode()) + 1024
-        reserve = input_bound * 3 + output * 12 if llm else 0
+        input_price, output_price = LLM_PRICES.get(model, (0, 0))
+        reserve = math.ceil(input_bound * input_price + output * output_price)
         with self.mu:
             d = self.data
             if d["halted"]:
@@ -82,9 +95,13 @@ class Ledger:
     def complete(self, model, reservation, status, payload, latency_ms):
         reserve, input_bound, output_bound = reservation
         usage = payload.get("usage", {}) if isinstance(payload, dict) else {}
-        prompt, output = usage.get("prompt_tokens"), usage.get("completion_tokens")
+        if model not in LLM_PRICES:
+            usage = payload.get("meta", {}).get("tokens", usage)
+        prompt = usage.get("prompt_tokens", usage.get("input_tokens"))
+        output = usage.get("completion_tokens", usage.get("output_tokens", 0) if model not in LLM_PRICES else None)
         valid_usage = type(prompt) is int and type(output) is int and prompt >= 0 and output >= 0
-        charged = prompt * 3 + output * 12 if model.startswith("Qwen/") and valid_usage else reserve
+        input_price, output_price = LLM_PRICES.get(model, (0, 0))
+        charged = math.ceil(prompt * input_price + output * output_price) if valid_usage else reserve
         with self.mu:
             d = self.data
             d["reserved_micro_cny"] -= reserve
@@ -95,6 +112,26 @@ class Ledger:
                                 "prompt_tokens": prompt if valid_usage else None,
                                 "completion_tokens": output if valid_usage else None,
                                 "charged_micro_cny": charged, "conservative_charge": not valid_usage})
+            self.save()
+
+    def resume_rate_limit(self):
+        """Explicit operator authorization only; no reset or automatic retry."""
+        with self.mu:
+            failures = [event["status"] for event in self.data["events"] if event["status"] != 200]
+            if (not self.data["halted"] or self.data["reserved_micro_cny"] or not failures or failures[-1] != 429
+                    or any(code not in (400, 429) for code in failures)):
+                raise BudgetError("only a settled rate-limit halt can be explicitly resumed")
+            self.data["halted"] = False
+            self.data["rate_limit_resumptions"] = self.data.get("rate_limit_resumptions", 0) + 1
+            self.save()
+
+    def resume_configuration_error(self):
+        with self.mu:
+            errors = [e for e in self.data["events"] if e["status"] != 200]
+            if not self.data["halted"] or self.data["reserved_micro_cny"] != 0 or not errors or any(e["status"] != 400 for e in errors):
+                raise BudgetError("only a settled HTTP 400 configuration error can be resumed")
+            self.data["halted"] = False
+            self.data["configuration_resumptions"] = self.data.get("configuration_resumptions", 0) + 1
             self.save()
 
     def snapshot(self):
@@ -140,6 +177,11 @@ class Handler(BaseHTTPRequestHandler):
             authorization = self.headers.get("Authorization", "")
             if not authorization.startswith("Bearer ") or len(authorization) < 14:
                 raise BudgetError("provider authorization is missing")
+            # A loopback proxy changes SDK host-based capability detection.
+            # SiliconFlow BGE-M3 must never receive the Qwen-only dimensions parameter.
+            if model == "BAAI/bge-m3":
+                body.pop("dimensions", None)
+                data = json.dumps(body, ensure_ascii=False).encode()
             reservation = self.server.ledger.reserve(model, body)
         except (BudgetError, ValueError, AttributeError):
             return self.respond(402, {"error": {"code": "controlled_budget_blocked", "message": "Request not admitted by the controlled budget"}})
@@ -178,8 +220,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", required=True)
     parser.add_argument("--port", type=int, default=19110)
+    parser.add_argument("--resume-configuration-error", action="store_true", help="resume a fixed HTTP 400 without resetting any usage")
+    parser.add_argument("--resume-rate-limit", action="store_true", help="explicit operator authorization after a settled 429; preserve all usage")
     args = parser.parse_args()
     ledger = Ledger(args.state)
+    if args.resume_configuration_error:
+        ledger.resume_configuration_error()
+    if args.resume_rate_limit:
+        ledger.resume_rate_limit()
     server = BudgetServer(("127.0.0.1", args.port), ledger)
     print("Controlled provider proxy ready on loopback; CNY 5 / 200 LLM calls maximum", flush=True)
     server.serve_forever()

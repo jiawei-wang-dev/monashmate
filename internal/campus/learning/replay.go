@@ -120,11 +120,7 @@ func (s *Service) RunReplay(ctx context.Context, executor GraphExecutor, value R
 	if executor == nil {
 		return ReplayResult{}, fmt.Errorf("%w: replay executor is required", ErrInvalidArgument)
 	}
-	request := graph.Request{RequestID: "replay:" + value.ID, SessionID: "replay:" + value.ID,
-		Principal: value.Principal, RawQuery: value.Query, StructuredInput: value.StructuredInput,
-		AsOf: value.AsOf, ExecutionMode: graph.ExecutionModeReplay,
-		Replay: &graph.ReplaySnapshot{SessionFocus: value.SessionFocus,
-			MemoryCandidates: append([]memory.Candidate(nil), value.MemorySnapshot...)}}
+	request := ReplayRequest(value)
 	started := time.Now()
 	var output graph.CampusFinalResult
 	var err error
@@ -409,4 +405,18 @@ func containsAnswerPhrase(answer, phrase string) bool {
 		return true
 	}
 	return false
+}
+
+// ReplayRequest is shared by the workbench and controlled evaluation runner.
+func ReplayRequest(value ReplayCase) graph.Request {
+	return graph.Request{RequestID: "replay:" + value.ID, SessionID: "replay:" + value.ID,
+		Principal: value.Principal, RawQuery: value.Query, StructuredInput: value.StructuredInput,
+		AsOf: value.AsOf, ExecutionMode: graph.ExecutionModeReplay,
+		Replay: &graph.ReplaySnapshot{SessionFocus: value.SessionFocus,
+			MemoryCandidates: append([]memory.Candidate(nil), value.MemorySnapshot...)}}
+}
+
+// EvaluateReplay applies the same expectations used by governed regressions.
+func EvaluateReplay(value ReplayCase, output graph.CampusFinalResult, duration time.Duration) ReplayResult {
+	return evaluateReplay(value, output, duration)
 }
