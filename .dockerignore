@@ -14,3 +14,5 @@ frontend/.next
 
 Agent面经整理.md
 frontend/*.tsbuildinfo
+**/__pycache__
+**/*.pyc

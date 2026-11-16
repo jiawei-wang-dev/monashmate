@@ -12,3 +12,5 @@ configs/config.local.json
 .idea/
 .vscode/
 .DS_Store
+__pycache__/
+*.pyc

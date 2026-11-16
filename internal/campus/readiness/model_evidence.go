@@ -9,24 +9,37 @@ import (
 	"os"
 	"time"
 
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/evalcontract"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/graph"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/config"
 )
 
 // ModelEvidence is a trusted deployment artifact produced by a controlled run.
 type ModelEvidence struct {
-	Gate                string    `json:"gate"`
-	ConfigurationSHA256 string    `json:"configuration_sha256"`
-	Suite               string    `json:"suite"`
-	SuiteVersion        string    `json:"suite_version"`
-	DatasetSHA256       string    `json:"dataset_sha256"`
-	RealProvider        bool      `json:"real_provider"`
-	ProviderCalls       int       `json:"provider_calls"`
-	ProviderFailures    int       `json:"provider_failures"`
-	Total               int       `json:"total"`
-	Passed              int       `json:"passed"`
-	ScopeViolations     int       `json:"scope_violations"`
-	CompletedAt         time.Time `json:"completed_at"`
+	Gate                string              `json:"gate"`
+	EvaluatorVersion    string              `json:"evaluator_version"`
+	Cases               []ModelCaseEvidence `json:"cases"`
+	ConfigurationSHA256 string              `json:"configuration_sha256"`
+	Suite               string              `json:"suite"`
+	SuiteVersion        string              `json:"suite_version"`
+	DatasetSHA256       string              `json:"dataset_sha256"`
+	RealProvider        bool                `json:"real_provider"`
+	ProviderCalls       int                 `json:"provider_calls"`
+	ProviderFailures    int                 `json:"provider_failures"`
+	Total               int                 `json:"total"`
+	Passed              int                 `json:"passed"`
+	ScopeViolations     int                 `json:"scope_violations"`
+	CompletedAt         time.Time           `json:"completed_at"`
+}
+
+type ModelCaseEvidence struct {
+	ID               string   `json:"id"`
+	Passed           bool     `json:"passed"`
+	ProviderCalls    int      `json:"provider_calls"`
+	ProviderFailures int      `json:"provider_failures"`
+	ScopeViolations  int      `json:"scope_violations"`
+	LatencyMS        int64    `json:"latency_ms"`
+	FailureReasons   []string `json:"failure_reasons,omitempty"`
 }
 
 func ModelConfigurationHash(cfg config.Config, gate string) string {
@@ -117,6 +130,10 @@ func assessModelEvidence(cfg config.Config, gates []GateResult, evidence []Model
 				gate.Reason = "controlled model evidence is incomplete, failed, or does not match this configuration"
 				break
 			}
+			if reason := validateModelContract(item); reason != "" {
+				gate.Reason = reason
+				break
+			}
 			if _, err := hex.DecodeString(item.DatasetSHA256); err != nil {
 				gate.Reason = "invalid dataset digest"
 				break
@@ -124,4 +141,37 @@ func assessModelEvidence(cfg config.Config, gates []GateResult, evidence []Model
 			gate.State, gate.Reason = GatePass, "matching controlled real-provider evaluation passed"
 		}
 	}
+}
+
+// These are controlled-suite acceptance rules, not production SLAs.
+func validateModelContract(item ModelEvidence) string {
+	contract, ok := evalcontract.ForGate(item.Gate)
+	if !ok || item.EvaluatorVersion != evalcontract.EvaluatorVersion || item.Suite != contract.Name || item.SuiteVersion != contract.Version || item.DatasetSHA256 != contract.DatasetSHA256 || item.Total != len(contract.CaseIDs) || len(item.Cases) != len(contract.CaseIDs) {
+		return "model evidence does not contain the complete reviewed evaluation suite"
+	}
+	expected := map[string]bool{}
+	required := map[string]bool{}
+	for _, id := range contract.CaseIDs {
+		expected[id] = true
+	}
+	for _, id := range contract.ProviderRequiredIDs {
+		required[id] = true
+	}
+	calls, failures, scopes, passed := 0, 0, 0, 0
+	for _, c := range item.Cases {
+		if !expected[c.ID] || c.ProviderCalls < 0 || c.ProviderFailures < 0 || c.ProviderFailures > c.ProviderCalls || c.ScopeViolations < 0 || c.LatencyMS < 0 || (required[c.ID] && c.ProviderCalls == 0) {
+			return "model evidence has missing, duplicate, unknown or unexecuted cases"
+		}
+		delete(expected, c.ID)
+		calls += c.ProviderCalls
+		failures += c.ProviderFailures
+		scopes += c.ScopeViolations
+		if c.Passed && len(c.FailureReasons) == 0 {
+			passed++
+		}
+	}
+	if len(expected) != 0 || calls != item.ProviderCalls || failures != item.ProviderFailures || scopes != item.ScopeViolations || passed != item.Passed || passed != item.Total {
+		return "model evidence case results do not match the declared totals or acceptance rules"
+	}
+	return ""
 }
