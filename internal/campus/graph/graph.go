@@ -336,7 +336,11 @@ func (r *Runtime) intentNode(ctx context.Context, request Request) (nodeSignal, 
 	}
 	input := IntentModelInput{Query: request.RawQuery,
 		Structured: request.StructuredInput, SessionIntent: focus.CurrentIntent,
-		SessionSlots: cloneStrings(focus.Slots), PendingQuestion: focus.PendingClarification}
+		SessionSlots: cloneStrings(focus.Slots), PendingQuestion: focus.PendingClarification,
+		SessionDepartments: permittedFocusDepartments(focus, request.Principal), SessionTopic: boundedTopic(focus.CurrentEntities["topic"])}
+	if len(input.SessionDepartments) == 0 {
+		input.SessionTopic = ""
+	}
 	modelCtx, cancelModel := context.WithTimeout(ctx, 5*time.Second)
 	proposal, err := r.intentModel.Recognize(modelCtx, input)
 	timedOut := errors.Is(err, context.DeadlineExceeded) || modelCtx.Err() == context.DeadlineExceeded

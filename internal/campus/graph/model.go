@@ -311,11 +311,13 @@ type IntentModel interface {
 }
 
 type IntentModelInput struct {
-	Query           string
-	Structured      StructuredInput
-	SessionIntent   string
-	SessionSlots    map[string]string
-	PendingQuestion string
+	Query              string
+	Structured         StructuredInput
+	SessionIntent      string
+	SessionDepartments []fact.DepartmentID
+	SessionTopic       string
+	SessionSlots       map[string]string
+	PendingQuestion    string
 }
 
 type RouteModel interface {

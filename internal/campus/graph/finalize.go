@@ -39,7 +39,7 @@ func (r *Runtime) finalizeNode(ctx context.Context, _ nodeSignal) (CampusFinalRe
 		intentValue := string(state.Intent.Type)
 		patch := session.Patch{CurrentIntent: &intentValue, Slots: cloneStrings(state.Slots),
 			PendingClarification: &pending, ActiveRequirementKeys: requirementKeys(state.CoverageRequirements),
-			CurrentEntities: safeEntities(state.Slots)}
+			CurrentEntities: sessionEntities(state, result)}
 		if state.Route != nil {
 			patch.CurrentDepartmentScope = append([]fact.DepartmentID(nil), state.Route.DepartmentIDs...)
 		}

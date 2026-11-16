@@ -34,6 +34,9 @@ func (r *Runtime) routeNode(ctx context.Context, _ nodeSignal) (nodeSignal, erro
 		return nodeSignal{}, err
 	}
 	proposal := explicitRouteProposal(snapshot.StructuredInput.RequestedDepartments)
+	if len(proposal.Departments) == 0 {
+		proposal = followUpRoute(snapshot)
+	}
 	if len(proposal.Departments) == 0 && r.config.PreferCorroboratedTopicRoute &&
 		snapshot.ExecutionMode == ExecutionModeOnline {
 		proposal = corroboratedKnowledgeRoute(snapshot.RawQuery, snapshot.Intent)
@@ -173,7 +176,7 @@ func routeSnapshot(state *CampusGraphState) CampusGraphState {
 	return CampusGraphState{RequestID: state.RequestID, SessionID: state.SessionID, Principal: state.Principal,
 		RawQuery: state.RawQuery, StructuredInput: cloneStructured(state.StructuredInput), Intent: state.Intent,
 		Slots: cloneStrings(state.Slots), AsOf: state.AsOf, ExecutionMode: state.ExecutionMode,
-		BusinessTraceID: state.BusinessTraceID}
+		BusinessTraceID: state.BusinessTraceID, RestoredSessionFocus: state.RestoredSessionFocus, SessionFocusAvailable: state.SessionFocusAvailable}
 }
 
 func mergeRequirementTemplate(intent IntentResult, proposed []evidence.CoverageRequirement) []evidence.CoverageRequirement {
@@ -294,7 +297,7 @@ func (r *Runtime) validateAndBuildRoute(
 		config := configs[departmentID]
 		tasks = append(tasks, department.DepartmentTask{TaskID: stableTaskID(state.RequestID, departmentID),
 			DepartmentID: departmentID, UserID: state.Principal.UserID, Principal: state.Principal,
-			Query: state.RawQuery, RequirementKeys: uniqueStrings(keys), StructuredSlots: cloneStrings(state.Slots),
+			Query: departmentQuery(state, departmentID), RequirementKeys: uniqueStrings(keys), StructuredSlots: cloneStrings(state.Slots),
 			AllowedDepartments: append([]fact.DepartmentID(nil), route.DepartmentIDs...), AsOf: state.AsOf,
 			TraceID: traceID, ExecutionMode: string(state.ExecutionMode),
 			Metadata: map[string]any{"intent_type": state.Intent.Type, "action": state.Intent.Action,
