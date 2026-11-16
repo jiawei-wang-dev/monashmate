@@ -37,7 +37,7 @@ flowchart LR
 
 ## 快速启动
 
-本仓库包含 Go 后端。当前 Next.js 前端位于配套工作区 `../wenshu-project/web` 的 `migration/go-gin-eino` 分支。完整体验需要准备本地测试 MySQL、Redis、Elasticsearch、Python 解析环境、模型凭证、演示账号和政策数据。环境变量见 [示例配置](.env.example)，存储与发布流程见 [预览和发布手册](docs/migration/monashmate-preview-release.md)。
+本仓库包含 Go 后端和 `frontend/` 下的 Next.js 前端。完整体验需要准备本地测试 MySQL、Redis、Elasticsearch、Python 解析环境、模型凭证、演示账号和政策数据。环境变量见 [示例配置](.env.example)，存储与发布流程见 [预览和发布手册](docs/migration/monashmate-preview-release.md)。
 
 在配置完成后，分别启动 API 和发布进程：
 
@@ -46,10 +46,10 @@ WATCHOPS_SERVER_ADDRESS=127.0.0.1:8085 go run ./cmd/server -config /path/to/loca
 go run ./cmd/index-worker -config /path/to/local-campus.json
 ```
 
-在配套前端仓库启动开发服务器：
+从仓库根目录启动前端开发服务器：
 
 ```bash
-cd ../wenshu-project/web
+cd frontend
 npm ci
 BACKEND_URL=http://127.0.0.1:8085 NEXT_PUBLIC_MONASHMATE_DEMO=true npm run dev -- --hostname 127.0.0.1 --port 3005
 ```

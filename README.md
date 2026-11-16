@@ -37,7 +37,7 @@ flowchart LR
 
 ## Quick start
 
-The Go backend is in this repository. The active Next.js frontend is in the companion checkout at `../wenshu-project/web` on `migration/go-gin-eino`. The repository's [release and preview runbook](docs/migration/monashmate-preview-release.md) covers the required MySQL schema, Elasticsearch index, publishing worker, model settings and evaluation workflow. For a full Campus preview, configure a local test database, Redis, Elasticsearch, the parser environment and model credentials, then provision the demo users and load policy documents. Keep credentials in the local environment. See [.env.example](.env.example) for variable names.
+The Go backend and Next.js frontend are included in this repository. The frontend is under `frontend/`. The repository's [release and preview runbook](docs/migration/monashmate-preview-release.md) covers the required MySQL schema, Elasticsearch index, publishing worker, model settings and evaluation workflow. For a full Campus preview, configure a local test database, Redis, Elasticsearch, the parser environment and model credentials, then provision the demo users and load policy documents. Keep credentials in the local environment. See [.env.example](.env.example) for variable names.
 
 With the local dependencies and Campus configuration ready, run the backend and the publishing worker in separate shells using the same environment. Use an explicit local configuration file for the addresses and settings:
 
@@ -46,10 +46,10 @@ WATCHOPS_SERVER_ADDRESS=127.0.0.1:8085 go run ./cmd/server -config /path/to/loca
 go run ./cmd/index-worker -config /path/to/local-campus.json
 ```
 
-Then start the frontend from the companion checkout:
+Then start the frontend from the repository root:
 
 ```bash
-cd ../wenshu-project/web
+cd frontend
 npm ci
 BACKEND_URL=http://127.0.0.1:8085 NEXT_PUBLIC_MONASHMATE_DEMO=true npm run dev -- --hostname 127.0.0.1 --port 3005
 ```

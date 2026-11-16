@@ -1,6 +1,6 @@
 # MonashMate preview release
 
-The backend repository contains the Campus runtime and English preview corpus. The separate frontend repository contains the Next.js application under `web`. Build from committed revisions with `go build ./cmd/server ./cmd/index-worker` and `npm ci && npm run build`. Set `BACKEND_URL` when building and starting the frontend.
+The backend repository contains the Campus runtime and English preview corpus. The Next.js application is included under `frontend/`. Build from committed revisions with `go build ./cmd/server ./cmd/index-worker` and `npm ci && npm run build`. Set `BACKEND_URL` when building and starting the frontend.
 
 ## Deploy MySQL and Elasticsearch together
 

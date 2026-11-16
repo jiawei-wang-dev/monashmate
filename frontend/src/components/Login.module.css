@@ -1,0 +1,59 @@
+.wrap {
+  min-height: 100svh;
+  display: grid;
+  place-items: start center;
+  padding: clamp(24px, 6vh, 76px) 18px;
+  background: #06689a;
+}
+.loginSide { width: min(100%, 510px); }
+.card {
+  background: #fff;
+  border: 1px solid #cdd9e4;
+  border-radius: 10px;
+  box-shadow: 0 16px 48px #07355538;
+  overflow: hidden;
+}
+.wordmark {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  min-height: 106px;
+  border-bottom: 1px solid var(--border);
+  color: #142c4b;
+  font-size: 25px;
+  font-weight: 750;
+}
+.seal {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: #1e4c80;
+  color: #fff;
+  font-size: 20px;
+}
+.formBody { padding: 30px clamp(20px, 7vw, 49px) 24px; }
+.cardHead { text-align: center; margin-bottom: 26px; }
+.cardHead h2 { margin: 0 0 8px; color: var(--ink); font-size: 25px; }
+.cardHead p, .security { margin: 0; color: var(--muted); font-size: 14px; }
+.field { display: grid; gap: 7px; margin-bottom: 17px; font-weight: 650; font-size: 14px; }
+.inputWrap { display: flex; align-items: center; gap: 10px; border: 1px solid #aebccc; border-radius: 6px; padding: 0 12px; color: #536881; }
+.inputWrap:focus-within { outline: 2px solid #1b6abd; outline-offset: 1px; }
+.inputWrap input { width: 100%; height: 44px; outline: none; border: 0; background: transparent; color: var(--ink); }
+.submit { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; border: 0; border-radius: 6px; background: #1359aa; color: white; font-weight: 700; cursor: pointer; margin-top: 22px; }
+.submit:hover { background: #104985; }
+.submit:disabled { opacity: .65; cursor: wait; }
+.error { color: #a32128; font-size: 14px; margin: 12px 0; }
+.divider { margin: 25px 0 11px; border-top: 1px solid var(--border); padding-top: 17px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.demoList { display: grid; gap: 7px; }
+.demo { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 10px; border: 1px solid var(--border); border-radius: 6px; background: #f7faff; cursor: pointer; }
+.demo:hover { border-color: #4683c4; }
+.demoIcon { color: #1e4c80; }
+.demo b, .demo small { display: block; }
+.demo small { color: var(--muted); margin-top: 2px; }
+.demo code { margin-left: auto; font-size: 11px; }
+.security { margin-top: 22px; text-align: center; font-size: 12px; }
+.spinner { width: 14px; height: 14px; border: 2px solid #ffffff66; border-top-color: white; border-radius: 50%; animation: spin .7s linear infinite; }
+@media (max-width: 390px) { .demo code { display: none; } }
