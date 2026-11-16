@@ -252,19 +252,19 @@ export interface SystemInsights {
     active_documents: number;
     chunks: number;
     relations: number;
-    conflicts: number;
+    conflicts: number | null;
   };
-  governance: { usage_records: number; stale_org_memory: number; pending_candidates: number };
+  governance: { usage_records: number; stale_org_memory: number | null; pending_candidates: number };
   evolution: {
-    strategy_versions: number;
+    strategy_versions: number | null;
     executions: number;
-    experiments: Array<Record<string, unknown>>;
+    experiments: Array<Record<string, unknown>> | null;
     proposals: Array<Record<string, unknown>>;
     proposal_count?: number;
-    treatment: number;
-    control: number;
+    treatment: number | null;
+    control: number | null;
   };
-  signals: Record<string, number>;
+  signals: Record<string, number | null>;
   recent_traces: Array<{
     id: string; query: string; latency_ms: number; success: boolean; intent: string; created_at: string;
   }>;
