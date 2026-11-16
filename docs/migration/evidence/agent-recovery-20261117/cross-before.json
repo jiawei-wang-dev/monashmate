@@ -1,0 +1,1216 @@
+{
+  "departments": {
+    "academic-affairs": {
+      "governed": {
+        "valid_evidence": [
+          {
+            "id": "EV-2aa5235163377647616961c1bd7ddd0a",
+            "source_type": "retrieval",
+            "source_id": "chk_f40ff9e09d434e4064ee9e2feed71e1a23e9d57a5d0605286c40eef2c3fd",
+            "document_id": "doc_ff00e7988d9ebcc786a398e8ba4a6b12",
+            "version_id": "ver_3301af43a5893da558afbabb9d43d44c",
+            "version_status": "active",
+            "chunk_id": "chk_f40ff9e09d434e4064ee9e2feed71e1a23e9d57a5d0605286c40eef2c3fd",
+            "department_id": "academic-affairs",
+            "document_type": "md",
+            "document_source_type": "upload",
+            "title": "Academic Transcripts",
+            "content": "Academic transcripts\nAn academic transcript is the formal record of a student's academic history at Monash. It normally lists unit attempts and grades, and may cover more than one Monash course. Current students can order a digital official transcript through the University's online process. A free digital transcript is issued on graduation.\nAn unofficial record of results may be viewed through WES, the Student Portal or the Monash Study app, subject to account access and any encumbrance. Former students should follow the access guidance on the official page.",
+            "section_path": [
+              "Academic transcripts"
+            ],
+            "content_hash": "3dfa9c20f6f1e3c4efaa4ef4ea8ef94d9418b28a2f691151aae2757a7e2282f2",
+            "provenance": [
+              {
+                "method": "campus_retrieval",
+                "source_path": "Academic Transcripts.md",
+                "validator": "mysql_batch",
+                "validated": true,
+                "validated_at": "2026-11-16T17:28:14.625926Z",
+                "observed_at": "0001-01-01T00:00:00Z"
+              }
+            ],
+            "retrieval_scores": {
+              "bm25_score": 17.983137,
+              "bm25_rank": 1,
+              "dense_score": 0.81686395,
+              "dense_rank": 2,
+              "rrf_score": 0.03252247488101534,
+              "rerank_score": 0.6855533123016357
+            },
+            "requirement_keys": [
+              "answer_academic-affairs"
+            ],
+            "metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/support/connect/official-documents/academic-transcripts"
+            },
+            "score": {
+              "relevance": 0.6855533123016357,
+              "authority": 0.65,
+              "freshness": 0.9,
+              "confidence": 0.95,
+              "final": 0.7574
+            },
+            "level": "medium",
+            "citable": true
+          },
+          {
+            "id": "EV-540ab21b6daf1e8182bafda241256c3b",
+            "source_type": "retrieval",
+            "source_id": "chk_36ae64358738b92773748181d574816ea36828ca579175f9f4c576db9052",
+            "document_id": "doc_ff00e7988d9ebcc786a398e8ba4a6b12",
+            "version_id": "ver_3301af43a5893da558afbabb9d43d44c",
+            "version_status": "active",
+            "chunk_id": "chk_36ae64358738b92773748181d574816ea36828ca579175f9f4c576db9052",
+            "department_id": "academic-affairs",
+            "document_type": "md",
+            "document_source_type": "upload",
+            "title": "Academic Transcripts",
+            "content": "Academic transcripts\nSource: https://www.monash.edu/students/support/connect/official-documents/academic-transcripts",
+            "section_path": [
+              "Academic transcripts"
+            ],
+            "content_hash": "d624b682a94942b74eba8c34d4a904cbc68eb4f064500b36d2880b7567201190",
+            "provenance": [
+              {
+                "method": "campus_retrieval",
+                "source_path": "Academic Transcripts.md",
+                "validator": "mysql_batch",
+                "validated": true,
+                "validated_at": "2026-11-16T17:28:14.625926Z",
+                "observed_at": "0001-01-01T00:00:00Z"
+              }
+            ],
+            "retrieval_scores": {
+              "bm25_score": 12.272501,
+              "bm25_rank": 3,
+              "dense_score": 0.78992045,
+              "dense_rank": 3,
+              "rrf_score": 0.031746031746031744,
+              "rerank_score": 0.0022677115630358458
+            },
+            "requirement_keys": [
+              "answer_academic-affairs"
+            ],
+            "metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/support/connect/official-documents/academic-transcripts"
+            },
+            "score": {
+              "relevance": 0.0022677115630358458,
+              "authority": 0.65,
+              "freshness": 0.9,
+              "confidence": 0.95,
+              "final": 0.5183
+            },
+            "level": "low",
+            "citable": false
+          },
+          {
+            "id": "EV-b5f4794512f29a1292abb30db11e78f1",
+            "source_type": "retrieval",
+            "source_id": "chk_bebea0ca13f0ceefa14ee9005138b6d249e4cfbdfa17a2353a0b4be8890e",
+            "document_id": "doc_3aa0d89319681f5531c3d54e2e645727",
+            "version_id": "ver_4ecf20fcb582ccf52f4d763a83d40c5e",
+            "version_status": "active",
+            "chunk_id": "chk_bebea0ca13f0ceefa14ee9005138b6d249e4cfbdfa17a2353a0b4be8890e",
+            "department_id": "academic-affairs",
+            "document_type": "md",
+            "document_source_type": "upload",
+            "title": "Census Dates and Unit Withdrawal",
+            "content": "Census dates and unit withdrawal\nFind the teaching period for your unit before checking its census date. The census date normally determines when you become liable for unit fees. Withdrawing on or before that date generally avoids a financial or academic penalty. A unit with non-standard dates may have a different deadline from other units in the same teaching period. Later withdrawal can affect fees and how the unit appears on your academic record.",
+            "section_path": [
+              "Census dates and unit withdrawal"
+            ],
+            "content_hash": "747b07dd8e238df302ee663440bc952f1e2f78500c916b1d2d1918d35c528887",
+            "provenance": [
+              {
+                "method": "campus_retrieval",
+                "source_path": "Census Dates and Unit Withdrawal.md",
+                "validator": "mysql_batch",
+                "validated": true,
+                "validated_at": "2026-11-16T17:28:14.625926Z",
+                "observed_at": "0001-01-01T00:00:00Z"
+              }
+            ],
+            "retrieval_scores": {
+              "bm25_score": 9.776847,
+              "bm25_rank": 5,
+              "dense_score": 0.7279416,
+              "dense_rank": 9,
+              "rrf_score": 0.029877369007803793,
+              "rerank_score": 0.00047738716239109635
+            },
+            "requirement_keys": [
+              "answer_academic-affairs"
+            ],
+            "metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/enrolments/dates/census"
+            },
+            "score": {
+              "relevance": 0.00047738716239109635,
+              "authority": 0.65,
+              "freshness": 0.9,
+              "confidence": 0.95,
+              "final": 0.5177
+            },
+            "level": "low",
+            "citable": false
+          },
+          {
+            "id": "EV-68b9508260917150fe4ca2de7b6891dc",
+            "source_type": "retrieval",
+            "source_id": "chk_4be1b4e0fb2f8346d444db75b18d214a4b39ba71b57ee547b4695bd8298f",
+            "document_id": "doc_2eefaa95289054d2d6cfa8fec24b3a23",
+            "version_id": "ver_3ca23525fcf88371800d2992bcf5ab53",
+            "version_status": "active",
+            "chunk_id": "chk_4be1b4e0fb2f8346d444db75b18d214a4b39ba71b57ee547b4695bd8298f",
+            "department_id": "academic-affairs",
+            "document_type": "md",
+            "document_source_type": "upload",
+            "title": "Assessment Extensions and Special Consideration",
+            "content": "Assessment extensions and special consideration\nMonash offers a two-calendar-day short extension for eligible assessment tasks. Check the assessment type before applying: short extensions are unavailable for group assessments, in-class assessments, practical assessments, mid-semester tests and scheduled final assessments. Apply through the relevant form on the Monash website. The usual application deadline is 11.55 pm on the assessment due date.",
+            "section_path": [
+              "Assessment extensions and special consideration"
+            ],
+            "content_hash": "4eae26f1f7aa7ad7bbe8489a99030ae475b3814bf5f319f4d67971c447680cbe",
+            "provenance": [
+              {
+                "method": "campus_retrieval",
+                "source_path": "Assessment Extensions and Special Consideration.md",
+                "validator": "mysql_batch",
+                "validated": true,
+                "validated_at": "2026-11-16T17:28:14.625926Z",
+                "observed_at": "0001-01-01T00:00:00Z"
+              }
+            ],
+            "retrieval_scores": {
+              "dense_score": 0.7268137,
+              "dense_rank": 10,
+              "rrf_score": 0.014285714285714285,
+              "rerank_score": 0.00008493575296597555
+            },
+            "requirement_keys": [
+              "answer_academic-affairs"
+            ],
+            "metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/assessments/extensions-special-consideration"
+            },
+            "score": {
+              "relevance": 0.00008493575296597555,
+              "authority": 0.65,
+              "freshness": 0.9,
+              "confidence": 0.95,
+              "final": 0.5175
+            },
+            "level": "low",
+            "citable": false
+          },
+          {
+            "id": "EV-c10184ce4a2addba67bf51d622da91c1",
+            "source_type": "retrieval",
+            "source_id": "chk_442e02d88e8e953e6e832b74e6c6977d60ff2e4bf61777725526467b6bfa",
+            "document_id": "doc_3aa0d89319681f5531c3d54e2e645727",
+            "version_id": "ver_4ecf20fcb582ccf52f4d763a83d40c5e",
+            "version_status": "active",
+            "chunk_id": "chk_442e02d88e8e953e6e832b74e6c6977d60ff2e4bf61777725526467b6bfa",
+            "department_id": "academic-affairs",
+            "document_type": "md",
+            "document_source_type": "upload",
+            "title": "Census Dates and Unit Withdrawal",
+            "content": "Census dates and unit withdrawal\nUse Monash's live tables to check the date for your teaching period or unit. The deadline to add a unit can be earlier than the deadline to withdraw.\nSource: https://www.monash.edu/students/admin/enrolments/dates/census",
+            "section_path": [
+              "Census dates and unit withdrawal"
+            ],
+            "content_hash": "863a284178befbde232699182e98cfff50eea3c13981e27ae42be90fc692cda6",
+            "provenance": [
+              {
+                "method": "campus_retrieval",
+                "source_path": "Census Dates and Unit Withdrawal.md",
+                "validator": "mysql_batch",
+                "validated": true,
+                "validated_at": "2026-11-16T17:28:14.625926Z",
+                "observed_at": "0001-01-01T00:00:00Z"
+              }
+            ],
+            "retrieval_scores": {
+              "dense_score": 0.74592936,
+              "dense_rank": 6,
+              "rrf_score": 0.015151515151515152,
+              "rerank_score": 0.00007717803964624181
+            },
+            "requirement_keys": [
+              "answer_academic-affairs"
+            ],
+            "metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/enrolments/dates/census"
+            },
+            "score": {
+              "relevance": 0.00007717803964624181,
+              "authority": 0.65,
+              "freshness": 0.9,
+              "confidence": 0.95,
+              "final": 0.5175
+            },
+            "level": "low",
+            "citable": false
+          }
+        ],
+        "rejected_evidence": null,
+        "citation_allowlist": {
+          "EV-2aa5235163377647616961c1bd7ddd0a": {
+            "id": "EV-2aa5235163377647616961c1bd7ddd0a",
+            "source_type": "retrieval",
+            "source_id": "chk_f40ff9e09d434e4064ee9e2feed71e1a23e9d57a5d0605286c40eef2c3fd",
+            "document_id": "doc_ff00e7988d9ebcc786a398e8ba4a6b12",
+            "version_id": "ver_3301af43a5893da558afbabb9d43d44c",
+            "version_status": "active",
+            "chunk_id": "chk_f40ff9e09d434e4064ee9e2feed71e1a23e9d57a5d0605286c40eef2c3fd",
+            "department_id": "academic-affairs",
+            "document_type": "md",
+            "document_source_type": "upload",
+            "title": "Academic Transcripts",
+            "content": "Academic transcripts\nAn academic transcript is the formal record of a student's academic history at Monash. It normally lists unit attempts and grades, and may cover more than one Monash course. Current students can order a digital official transcript through the University's online process. A free digital transcript is issued on graduation.\nAn unofficial record of results may be viewed through WES, the Student Portal or the Monash Study app, subject to account access and any encumbrance. Former students should follow the access guidance on the official page.",
+            "section_path": [
+              "Academic transcripts"
+            ],
+            "content_hash": "3dfa9c20f6f1e3c4efaa4ef4ea8ef94d9418b28a2f691151aae2757a7e2282f2",
+            "provenance": [
+              {
+                "method": "campus_retrieval",
+                "source_path": "Academic Transcripts.md",
+                "validator": "mysql_batch",
+                "validated": true,
+                "validated_at": "2026-11-16T17:28:14.625926Z",
+                "observed_at": "0001-01-01T00:00:00Z"
+              }
+            ],
+            "retrieval_scores": {
+              "bm25_score": 17.983137,
+              "bm25_rank": 1,
+              "dense_score": 0.81686395,
+              "dense_rank": 2,
+              "rrf_score": 0.03252247488101534,
+              "rerank_score": 0.6855533123016357
+            },
+            "requirement_keys": [
+              "answer_academic-affairs"
+            ],
+            "metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/support/connect/official-documents/academic-transcripts"
+            },
+            "score": {
+              "relevance": 0.6855533123016357,
+              "authority": 0.65,
+              "freshness": 0.9,
+              "confidence": 0.95,
+              "final": 0.7574
+            },
+            "level": "medium",
+            "citable": true
+          }
+        },
+        "display_citations": {
+          "E1": "EV-2aa5235163377647616961c1bd7ddd0a"
+        },
+        "coverage": {
+          "complete": true,
+          "requirements": [
+            {
+              "key": "answer_academic-affairs",
+              "description": "",
+              "required": true,
+              "department_id": "academic-affairs"
+            }
+          ],
+          "satisfied": [
+            "answer_academic-affairs"
+          ],
+          "missing": null,
+          "optional_missing": null,
+          "evidence_by_requirement": {
+            "answer_academic-affairs": [
+              "EV-2aa5235163377647616961c1bd7ddd0a"
+            ]
+          }
+        }
+      },
+      "retrieval": {
+        "Results": [
+          {
+            "ChunkID": "chk_f40ff9e09d434e4064ee9e2feed71e1a23e9d57a5d0605286c40eef2c3fd",
+            "DocumentID": "doc_ff00e7988d9ebcc786a398e8ba4a6b12",
+            "VersionID": "ver_3301af43a5893da558afbabb9d43d44c",
+            "SourceFilename": "Academic Transcripts.md",
+            "DocumentType": "md",
+            "DocumentSourceType": "upload",
+            "VersionStatus": "active",
+            "DepartmentID": "academic-affairs",
+            "Title": "Academic Transcripts",
+            "Content": "Academic transcripts\nAn academic transcript is the formal record of a student's academic history at Monash. It normally lists unit attempts and grades, and may cover more than one Monash course. Current students can order a digital official transcript through the University's online process. A free digital transcript is issued on graduation.\nAn unofficial record of results may be viewed through WES, the Student Portal or the Monash Study app, subject to account access and any encumbrance. Former students should follow the access guidance on the official page.",
+            "SectionPath": [
+              "Academic transcripts"
+            ],
+            "ChunkIndex": 0,
+            "PageStart": null,
+            "PageEnd": null,
+            "ContentHash": "3dfa9c20f6f1e3c4efaa4ef4ea8ef94d9418b28a2f691151aae2757a7e2282f2",
+            "EffectiveAt": null,
+            "ExpiresAt": null,
+            "Metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/support/connect/official-documents/academic-transcripts"
+            },
+            "BM25Score": 17.983137,
+            "BM25Rank": 1,
+            "DenseScore": 0.81686395,
+            "DenseRank": 2,
+            "RRFScore": 0.03252247488101534,
+            "RerankScore": 0.6855533123016357,
+            "RerankProvider": "external",
+            "RerankFallback": "",
+            "FactValidation": {
+              "validated": true,
+              "validator": "mysql_batch",
+              "validated_at": "2026-11-16T17:28:14.625926Z"
+            }
+          },
+          {
+            "ChunkID": "chk_36ae64358738b92773748181d574816ea36828ca579175f9f4c576db9052",
+            "DocumentID": "doc_ff00e7988d9ebcc786a398e8ba4a6b12",
+            "VersionID": "ver_3301af43a5893da558afbabb9d43d44c",
+            "SourceFilename": "Academic Transcripts.md",
+            "DocumentType": "md",
+            "DocumentSourceType": "upload",
+            "VersionStatus": "active",
+            "DepartmentID": "academic-affairs",
+            "Title": "Academic Transcripts",
+            "Content": "Academic transcripts\nSource: https://www.monash.edu/students/support/connect/official-documents/academic-transcripts",
+            "SectionPath": [
+              "Academic transcripts"
+            ],
+            "ChunkIndex": 1,
+            "PageStart": null,
+            "PageEnd": null,
+            "ContentHash": "d624b682a94942b74eba8c34d4a904cbc68eb4f064500b36d2880b7567201190",
+            "EffectiveAt": null,
+            "ExpiresAt": null,
+            "Metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/support/connect/official-documents/academic-transcripts"
+            },
+            "BM25Score": 12.272501,
+            "BM25Rank": 3,
+            "DenseScore": 0.78992045,
+            "DenseRank": 3,
+            "RRFScore": 0.031746031746031744,
+            "RerankScore": 0.0022677115630358458,
+            "RerankProvider": "external",
+            "RerankFallback": "",
+            "FactValidation": {
+              "validated": true,
+              "validator": "mysql_batch",
+              "validated_at": "2026-11-16T17:28:14.625926Z"
+            }
+          },
+          {
+            "ChunkID": "chk_bebea0ca13f0ceefa14ee9005138b6d249e4cfbdfa17a2353a0b4be8890e",
+            "DocumentID": "doc_3aa0d89319681f5531c3d54e2e645727",
+            "VersionID": "ver_4ecf20fcb582ccf52f4d763a83d40c5e",
+            "SourceFilename": "Census Dates and Unit Withdrawal.md",
+            "DocumentType": "md",
+            "DocumentSourceType": "upload",
+            "VersionStatus": "active",
+            "DepartmentID": "academic-affairs",
+            "Title": "Census Dates and Unit Withdrawal",
+            "Content": "Census dates and unit withdrawal\nFind the teaching period for your unit before checking its census date. The census date normally determines when you become liable for unit fees. Withdrawing on or before that date generally avoids a financial or academic penalty. A unit with non-standard dates may have a different deadline from other units in the same teaching period. Later withdrawal can affect fees and how the unit appears on your academic record.",
+            "SectionPath": [
+              "Census dates and unit withdrawal"
+            ],
+            "ChunkIndex": 0,
+            "PageStart": null,
+            "PageEnd": null,
+            "ContentHash": "747b07dd8e238df302ee663440bc952f1e2f78500c916b1d2d1918d35c528887",
+            "EffectiveAt": null,
+            "ExpiresAt": null,
+            "Metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/enrolments/dates/census"
+            },
+            "BM25Score": 9.776847,
+            "BM25Rank": 5,
+            "DenseScore": 0.7279416,
+            "DenseRank": 9,
+            "RRFScore": 0.029877369007803793,
+            "RerankScore": 0.00047738716239109635,
+            "RerankProvider": "external",
+            "RerankFallback": "",
+            "FactValidation": {
+              "validated": true,
+              "validator": "mysql_batch",
+              "validated_at": "2026-11-16T17:28:14.625926Z"
+            }
+          },
+          {
+            "ChunkID": "chk_4be1b4e0fb2f8346d444db75b18d214a4b39ba71b57ee547b4695bd8298f",
+            "DocumentID": "doc_2eefaa95289054d2d6cfa8fec24b3a23",
+            "VersionID": "ver_3ca23525fcf88371800d2992bcf5ab53",
+            "SourceFilename": "Assessment Extensions and Special Consideration.md",
+            "DocumentType": "md",
+            "DocumentSourceType": "upload",
+            "VersionStatus": "active",
+            "DepartmentID": "academic-affairs",
+            "Title": "Assessment Extensions and Special Consideration",
+            "Content": "Assessment extensions and special consideration\nMonash offers a two-calendar-day short extension for eligible assessment tasks. Check the assessment type before applying: short extensions are unavailable for group assessments, in-class assessments, practical assessments, mid-semester tests and scheduled final assessments. Apply through the relevant form on the Monash website. The usual application deadline is 11.55 pm on the assessment due date.",
+            "SectionPath": [
+              "Assessment extensions and special consideration"
+            ],
+            "ChunkIndex": 0,
+            "PageStart": null,
+            "PageEnd": null,
+            "ContentHash": "4eae26f1f7aa7ad7bbe8489a99030ae475b3814bf5f319f4d67971c447680cbe",
+            "EffectiveAt": null,
+            "ExpiresAt": null,
+            "Metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/assessments/extensions-special-consideration"
+            },
+            "BM25Score": null,
+            "BM25Rank": null,
+            "DenseScore": 0.7268137,
+            "DenseRank": 10,
+            "RRFScore": 0.014285714285714285,
+            "RerankScore": 0.00008493575296597555,
+            "RerankProvider": "external",
+            "RerankFallback": "",
+            "FactValidation": {
+              "validated": true,
+              "validator": "mysql_batch",
+              "validated_at": "2026-11-16T17:28:14.625926Z"
+            }
+          },
+          {
+            "ChunkID": "chk_442e02d88e8e953e6e832b74e6c6977d60ff2e4bf61777725526467b6bfa",
+            "DocumentID": "doc_3aa0d89319681f5531c3d54e2e645727",
+            "VersionID": "ver_4ecf20fcb582ccf52f4d763a83d40c5e",
+            "SourceFilename": "Census Dates and Unit Withdrawal.md",
+            "DocumentType": "md",
+            "DocumentSourceType": "upload",
+            "VersionStatus": "active",
+            "DepartmentID": "academic-affairs",
+            "Title": "Census Dates and Unit Withdrawal",
+            "Content": "Census dates and unit withdrawal\nUse Monash's live tables to check the date for your teaching period or unit. The deadline to add a unit can be earlier than the deadline to withdraw.\nSource: https://www.monash.edu/students/admin/enrolments/dates/census",
+            "SectionPath": [
+              "Census dates and unit withdrawal"
+            ],
+            "ChunkIndex": 1,
+            "PageStart": null,
+            "PageEnd": null,
+            "ContentHash": "863a284178befbde232699182e98cfff50eea3c13981e27ae42be90fc692cda6",
+            "EffectiveAt": null,
+            "ExpiresAt": null,
+            "Metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/enrolments/dates/census"
+            },
+            "BM25Score": null,
+            "BM25Rank": null,
+            "DenseScore": 0.74592936,
+            "DenseRank": 6,
+            "RRFScore": 0.015151515151515152,
+            "RerankScore": 0.00007717803964624181,
+            "RerankProvider": "external",
+            "RerankFallback": "",
+            "FactValidation": {
+              "validated": true,
+              "validator": "mysql_batch",
+              "validated_at": "2026-11-16T17:28:14.625926Z"
+            }
+          }
+        ],
+        "Stats": {
+          "RerankProvider": "external",
+          "RerankFallback": "",
+          "RerankApplied": true,
+          "Mode": "hybrid",
+          "BM25Count": 6,
+          "DenseCount": 15,
+          "FusionCount": 15,
+          "RerankCount": 10,
+          "PreValidationCount": 15,
+          "PostValidationCount": 5,
+          "FactValidationTime": 10181583,
+          "TotalTime": 1331506542
+        }
+      }
+    },
+    "student-finance": {
+      "governed": {
+        "valid_evidence": [
+          {
+            "id": "EV-e2b8282b2889fbe077a2334c3b2779a8",
+            "source_type": "retrieval",
+            "source_id": "chk_b09cbed1c94eac09471277b819ae60578d69e06659633b27389c06ee4c9d",
+            "document_id": "doc_111f619408d042e7d0af045ce19b84c8",
+            "version_id": "ver_aacb37575cc88628c4b3167eeabe5bd4",
+            "version_status": "active",
+            "chunk_id": "chk_b09cbed1c94eac09471277b819ae60578d69e06659633b27389c06ee4c9d",
+            "department_id": "student-finance",
+            "document_type": "md",
+            "document_source_type": "upload",
+            "title": "Student Fee Refunds",
+            "content": "Student fee refunds\nA student may be eligible for a partial or full refund when an account has been overpaid or holds eligible credit. Enrolment changes made by the relevant census deadline can also affect eligibility. Money owed to the University may be deducted before a refund is paid, and administrative or service fees are generally not refundable.",
+            "section_path": [
+              "Student fee refunds"
+            ],
+            "content_hash": "73dc00b884ef8b5cf506ca3cadf57009f276d05187249536115f6de68d991827",
+            "provenance": [
+              {
+                "method": "campus_retrieval",
+                "source_path": "Student Fee Refunds.md",
+                "validator": "mysql_batch",
+                "validated": true,
+                "validated_at": "2026-11-16T17:28:15.957502Z",
+                "observed_at": "0001-01-01T00:00:00Z"
+              }
+            ],
+            "retrieval_scores": {
+              "bm25_score": 15.961589,
+              "bm25_rank": 3,
+              "dense_score": 0.8145665,
+              "dense_rank": 2,
+              "rrf_score": 0.03200204813108039,
+              "rerank_score": 0.0385928712785244
+            },
+            "requirement_keys": [
+              "answer_student-finance"
+            ],
+            "metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/fees/refunds-remission-credit/apply-refund"
+            },
+            "score": {
+              "relevance": 0.0385928712785244,
+              "authority": 0.65,
+              "freshness": 0.9,
+              "confidence": 0.95,
+              "final": 0.531
+            },
+            "level": "low",
+            "citable": false
+          },
+          {
+            "id": "EV-11a7f903ee731281a21370495d1672dd",
+            "source_type": "retrieval",
+            "source_id": "chk_305ec6e594fca5576ca18f27ad9d1fa8f42ccac6d2094a7b043004df779f",
+            "document_id": "doc_111f619408d042e7d0af045ce19b84c8",
+            "version_id": "ver_aacb37575cc88628c4b3167eeabe5bd4",
+            "version_status": "active",
+            "chunk_id": "chk_305ec6e594fca5576ca18f27ad9d1fa8f42ccac6d2094a7b043004df779f",
+            "department_id": "student-finance",
+            "document_type": "md",
+            "document_source_type": "upload",
+            "title": "Student Fee Refunds",
+            "content": "Student fee refunds\nAustralian-campus students use the University's online refund process. After the census date, serious circumstances may instead require an application for remission of debt or fee credit. Check the official page for current eligibility, required evidence and indicative processing times.\nSource: https://www.monash.edu/students/admin/fees/refunds-remission-credit/apply-refund",
+            "section_path": [
+              "Student fee refunds"
+            ],
+            "content_hash": "ad06f940005a1aaef2a9f695d0da79c00bc211da80de478e56c3779463c6ae4b",
+            "provenance": [
+              {
+                "method": "campus_retrieval",
+                "source_path": "Student Fee Refunds.md",
+                "validator": "mysql_batch",
+                "validated": true,
+                "validated_at": "2026-11-16T17:28:15.957502Z",
+                "observed_at": "0001-01-01T00:00:00Z"
+              }
+            ],
+            "retrieval_scores": {
+              "bm25_score": 10.431768,
+              "bm25_rank": 5,
+              "dense_score": 0.8206087,
+              "dense_rank": 1,
+              "rrf_score": 0.03177805800756621,
+              "rerank_score": 0.01116371899843216
+            },
+            "requirement_keys": [
+              "answer_student-finance"
+            ],
+            "metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/fees/refunds-remission-credit/apply-refund"
+            },
+            "score": {
+              "relevance": 0.01116371899843216,
+              "authority": 0.65,
+              "freshness": 0.9,
+              "confidence": 0.95,
+              "final": 0.5214
+            },
+            "level": "low",
+            "citable": false
+          },
+          {
+            "id": "EV-b5803831153e5fee572197f7caa2805e",
+            "source_type": "retrieval",
+            "source_id": "chk_3f7779404cf3a31d2f42bd454f4b6f3bfeb069432273e8f4387ececadadf",
+            "document_id": "doc_840487af4cb02e803b131a077384508f",
+            "version_id": "ver_d532038d1362575a1f9e64a29e5c67b5",
+            "version_status": "active",
+            "chunk_id": "chk_3f7779404cf3a31d2f42bd454f4b6f3bfeb069432273e8f4387ececadadf",
+            "department_id": "student-finance",
+            "document_type": "md",
+            "document_source_type": "upload",
+            "title": "Student Services and Amenities Fee",
+            "content": "Student Services and Amenities Fee\nThe Student Services and Amenities Fee supports non-academic student services and amenities. The amount and due date appear on the student's fee statement and vary with the teaching period and enrolment.\nHECS-HELP and FEE-HELP do not cover this fee. Eligible students may apply for SA-HELP in WES to defer all or part of it; otherwise it must be paid by the stated due date. Eligibility and census consequences can change, so check the official page and current statement before acting.\nSource: https://www.monash.edu/students/admin/fees/other-costs/amenities",
+            "section_path": [
+              "Student Services and Amenities Fee"
+            ],
+            "content_hash": "1b9bd48a6a8bcab1e237436e1501b6270973d4f5f41fef6d3f7db1697f64930e",
+            "provenance": [
+              {
+                "method": "campus_retrieval",
+                "source_path": "Student Services and Amenities Fee.md",
+                "validator": "mysql_batch",
+                "validated": true,
+                "validated_at": "2026-11-16T17:28:15.957502Z",
+                "observed_at": "0001-01-01T00:00:00Z"
+              }
+            ],
+            "retrieval_scores": {
+              "bm25_score": 7.547749,
+              "bm25_rank": 6,
+              "dense_score": 0.74507767,
+              "dense_rank": 5,
+              "rrf_score": 0.030536130536130537,
+              "rerank_score": 0.0007998987566679716
+            },
+            "requirement_keys": [
+              "answer_student-finance"
+            ],
+            "metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/fees/other-costs/amenities"
+            },
+            "score": {
+              "relevance": 0.0007998987566679716,
+              "authority": 0.65,
+              "freshness": 0.9,
+              "confidence": 0.95,
+              "final": 0.5178
+            },
+            "level": "low",
+            "citable": false
+          },
+          {
+            "id": "EV-401ffe0f32e570fbbcea1fae74871e20",
+            "source_type": "retrieval",
+            "source_id": "chk_33134ffaa749891a6921fa10bb3666dc92d181f5d3e13f422e9420ee0bec",
+            "document_id": "doc_4ca2d28d88f3795ee84dc60ccc6ea01f",
+            "version_id": "ver_9c9c3ab35aec0868dc793e8f77545a7f",
+            "version_status": "active",
+            "chunk_id": "chk_33134ffaa749891a6921fa10bb3666dc92d181f5d3e13f422e9420ee0bec",
+            "department_id": "student-finance",
+            "document_type": "md",
+            "document_source_type": "upload",
+            "title": "Paying Your Student Fees",
+            "content": "Paying your student fees\nUse your Monash fees statement to determine what you need to pay and when it is due. The university publishes approved payment methods and indicative transfer times. Include your Monash student ID at the start of the payment description or reference when the method asks for it so the payment can be matched to your account. Allow time for the payment to clear.\nCheck the official payment page for current instructions and the options available from Australia or overseas.\nSource: https://www.monash.edu/students/admin/fees/payment/options",
+            "section_path": [
+              "Paying your student fees"
+            ],
+            "content_hash": "164dd3e3de3711b4a064fd542eee6d5f8896ca03c3c9d544b5b8b3330914269d",
+            "provenance": [
+              {
+                "method": "campus_retrieval",
+                "source_path": "Paying Your Student Fees.md",
+                "validator": "mysql_batch",
+                "validated": true,
+                "validated_at": "2026-11-16T17:28:15.957502Z",
+                "observed_at": "0001-01-01T00:00:00Z"
+              }
+            ],
+            "retrieval_scores": {
+              "bm25_score": 11.149321,
+              "bm25_rank": 4,
+              "dense_score": 0.7839511,
+              "dense_rank": 3,
+              "rrf_score": 0.03149801587301587,
+              "rerank_score": 0.0004498342168517411
+            },
+            "requirement_keys": [
+              "answer_student-finance"
+            ],
+            "metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/fees/payment/options"
+            },
+            "score": {
+              "relevance": 0.0004498342168517411,
+              "authority": 0.65,
+              "freshness": 0.9,
+              "confidence": 0.95,
+              "final": 0.5177
+            },
+            "level": "low",
+            "citable": false
+          },
+          {
+            "id": "EV-ce5a166664c7af31d38faf831d1833cf",
+            "source_type": "retrieval",
+            "source_id": "chk_59c57fa20f59eca12d2be526645c0170459bedc30a9df529fa3ffe6c735c",
+            "document_id": "doc_f91a5477d71c87b01b90becc3bb7ea22",
+            "version_id": "ver_7ca43c633b9c21825d81869ddbb71c74",
+            "version_status": "active",
+            "chunk_id": "chk_59c57fa20f59eca12d2be526645c0170459bedc30a9df529fa3ffe6c735c",
+            "department_id": "student-finance",
+            "document_type": "md",
+            "document_source_type": "upload",
+            "title": "Course Fees and Commonwealth Supported Places",
+            "content": "Course fees and Commonwealth Supported Places\nCourse fees depend on the course, enrolment and fee category. A student in a Commonwealth Supported Place pays a student contribution, while a full-fee student pays the course fee set for that enrolment. Eligible students may be able to use HECS-HELP or FEE-HELP rather than paying all eligible fees up front.",
+            "section_path": [
+              "Course fees and Commonwealth Supported Places"
+            ],
+            "content_hash": "6637bcffbb45b95f7656ab34bd70d6ebd3be75910707d5acc2dfb95a8ca556c9",
+            "provenance": [
+              {
+                "method": "campus_retrieval",
+                "source_path": "Course Fees and Commonwealth Supported Places.md",
+                "validator": "mysql_batch",
+                "validated": true,
+                "validated_at": "2026-11-16T17:28:15.957502Z",
+                "observed_at": "0001-01-01T00:00:00Z"
+              }
+            ],
+            "retrieval_scores": {
+              "bm25_score": 21.698217,
+              "bm25_rank": 1,
+              "dense_score": 0.74051124,
+              "dense_rank": 6,
+              "rrf_score": 0.031544957774465976,
+              "rerank_score": 0.0005807262496091425
+            },
+            "requirement_keys": [
+              "answer_student-finance"
+            ],
+            "metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/fees/course"
+            },
+            "score": {
+              "relevance": 0.0005807262496091425,
+              "authority": 0.65,
+              "freshness": 0.9,
+              "confidence": 0.95,
+              "final": 0.5177
+            },
+            "level": "low",
+            "citable": false
+          }
+        ],
+        "rejected_evidence": null,
+        "citation_allowlist": {},
+        "display_citations": {},
+        "coverage": {
+          "complete": false,
+          "requirements": [
+            {
+              "key": "answer_student-finance",
+              "description": "",
+              "required": true,
+              "department_id": "student-finance"
+            }
+          ],
+          "satisfied": null,
+          "missing": [
+            "answer_student-finance"
+          ],
+          "optional_missing": null,
+          "evidence_by_requirement": {}
+        }
+      },
+      "retrieval": {
+        "Results": [
+          {
+            "ChunkID": "chk_b09cbed1c94eac09471277b819ae60578d69e06659633b27389c06ee4c9d",
+            "DocumentID": "doc_111f619408d042e7d0af045ce19b84c8",
+            "VersionID": "ver_aacb37575cc88628c4b3167eeabe5bd4",
+            "SourceFilename": "Student Fee Refunds.md",
+            "DocumentType": "md",
+            "DocumentSourceType": "upload",
+            "VersionStatus": "active",
+            "DepartmentID": "student-finance",
+            "Title": "Student Fee Refunds",
+            "Content": "Student fee refunds\nA student may be eligible for a partial or full refund when an account has been overpaid or holds eligible credit. Enrolment changes made by the relevant census deadline can also affect eligibility. Money owed to the University may be deducted before a refund is paid, and administrative or service fees are generally not refundable.",
+            "SectionPath": [
+              "Student fee refunds"
+            ],
+            "ChunkIndex": 0,
+            "PageStart": null,
+            "PageEnd": null,
+            "ContentHash": "73dc00b884ef8b5cf506ca3cadf57009f276d05187249536115f6de68d991827",
+            "EffectiveAt": null,
+            "ExpiresAt": null,
+            "Metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/fees/refunds-remission-credit/apply-refund"
+            },
+            "BM25Score": 15.961589,
+            "BM25Rank": 3,
+            "DenseScore": 0.8145665,
+            "DenseRank": 2,
+            "RRFScore": 0.03200204813108039,
+            "RerankScore": 0.0385928712785244,
+            "RerankProvider": "external",
+            "RerankFallback": "",
+            "FactValidation": {
+              "validated": true,
+              "validator": "mysql_batch",
+              "validated_at": "2026-11-16T17:28:15.957502Z"
+            }
+          },
+          {
+            "ChunkID": "chk_305ec6e594fca5576ca18f27ad9d1fa8f42ccac6d2094a7b043004df779f",
+            "DocumentID": "doc_111f619408d042e7d0af045ce19b84c8",
+            "VersionID": "ver_aacb37575cc88628c4b3167eeabe5bd4",
+            "SourceFilename": "Student Fee Refunds.md",
+            "DocumentType": "md",
+            "DocumentSourceType": "upload",
+            "VersionStatus": "active",
+            "DepartmentID": "student-finance",
+            "Title": "Student Fee Refunds",
+            "Content": "Student fee refunds\nAustralian-campus students use the University's online refund process. After the census date, serious circumstances may instead require an application for remission of debt or fee credit. Check the official page for current eligibility, required evidence and indicative processing times.\nSource: https://www.monash.edu/students/admin/fees/refunds-remission-credit/apply-refund",
+            "SectionPath": [
+              "Student fee refunds"
+            ],
+            "ChunkIndex": 1,
+            "PageStart": null,
+            "PageEnd": null,
+            "ContentHash": "ad06f940005a1aaef2a9f695d0da79c00bc211da80de478e56c3779463c6ae4b",
+            "EffectiveAt": null,
+            "ExpiresAt": null,
+            "Metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/fees/refunds-remission-credit/apply-refund"
+            },
+            "BM25Score": 10.431768,
+            "BM25Rank": 5,
+            "DenseScore": 0.8206087,
+            "DenseRank": 1,
+            "RRFScore": 0.03177805800756621,
+            "RerankScore": 0.01116371899843216,
+            "RerankProvider": "external",
+            "RerankFallback": "",
+            "FactValidation": {
+              "validated": true,
+              "validator": "mysql_batch",
+              "validated_at": "2026-11-16T17:28:15.957502Z"
+            }
+          },
+          {
+            "ChunkID": "chk_3f7779404cf3a31d2f42bd454f4b6f3bfeb069432273e8f4387ececadadf",
+            "DocumentID": "doc_840487af4cb02e803b131a077384508f",
+            "VersionID": "ver_d532038d1362575a1f9e64a29e5c67b5",
+            "SourceFilename": "Student Services and Amenities Fee.md",
+            "DocumentType": "md",
+            "DocumentSourceType": "upload",
+            "VersionStatus": "active",
+            "DepartmentID": "student-finance",
+            "Title": "Student Services and Amenities Fee",
+            "Content": "Student Services and Amenities Fee\nThe Student Services and Amenities Fee supports non-academic student services and amenities. The amount and due date appear on the student's fee statement and vary with the teaching period and enrolment.\nHECS-HELP and FEE-HELP do not cover this fee. Eligible students may apply for SA-HELP in WES to defer all or part of it; otherwise it must be paid by the stated due date. Eligibility and census consequences can change, so check the official page and current statement before acting.\nSource: https://www.monash.edu/students/admin/fees/other-costs/amenities",
+            "SectionPath": [
+              "Student Services and Amenities Fee"
+            ],
+            "ChunkIndex": 0,
+            "PageStart": null,
+            "PageEnd": null,
+            "ContentHash": "1b9bd48a6a8bcab1e237436e1501b6270973d4f5f41fef6d3f7db1697f64930e",
+            "EffectiveAt": null,
+            "ExpiresAt": null,
+            "Metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/fees/other-costs/amenities"
+            },
+            "BM25Score": 7.547749,
+            "BM25Rank": 6,
+            "DenseScore": 0.74507767,
+            "DenseRank": 5,
+            "RRFScore": 0.030536130536130537,
+            "RerankScore": 0.0007998987566679716,
+            "RerankProvider": "external",
+            "RerankFallback": "",
+            "FactValidation": {
+              "validated": true,
+              "validator": "mysql_batch",
+              "validated_at": "2026-11-16T17:28:15.957502Z"
+            }
+          },
+          {
+            "ChunkID": "chk_59c57fa20f59eca12d2be526645c0170459bedc30a9df529fa3ffe6c735c",
+            "DocumentID": "doc_f91a5477d71c87b01b90becc3bb7ea22",
+            "VersionID": "ver_7ca43c633b9c21825d81869ddbb71c74",
+            "SourceFilename": "Course Fees and Commonwealth Supported Places.md",
+            "DocumentType": "md",
+            "DocumentSourceType": "upload",
+            "VersionStatus": "active",
+            "DepartmentID": "student-finance",
+            "Title": "Course Fees and Commonwealth Supported Places",
+            "Content": "Course fees and Commonwealth Supported Places\nCourse fees depend on the course, enrolment and fee category. A student in a Commonwealth Supported Place pays a student contribution, while a full-fee student pays the course fee set for that enrolment. Eligible students may be able to use HECS-HELP or FEE-HELP rather than paying all eligible fees up front.",
+            "SectionPath": [
+              "Course fees and Commonwealth Supported Places"
+            ],
+            "ChunkIndex": 0,
+            "PageStart": null,
+            "PageEnd": null,
+            "ContentHash": "6637bcffbb45b95f7656ab34bd70d6ebd3be75910707d5acc2dfb95a8ca556c9",
+            "EffectiveAt": null,
+            "ExpiresAt": null,
+            "Metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/fees/course"
+            },
+            "BM25Score": 21.698217,
+            "BM25Rank": 1,
+            "DenseScore": 0.74051124,
+            "DenseRank": 6,
+            "RRFScore": 0.031544957774465976,
+            "RerankScore": 0.0005807262496091425,
+            "RerankProvider": "external",
+            "RerankFallback": "",
+            "FactValidation": {
+              "validated": true,
+              "validator": "mysql_batch",
+              "validated_at": "2026-11-16T17:28:15.957502Z"
+            }
+          },
+          {
+            "ChunkID": "chk_33134ffaa749891a6921fa10bb3666dc92d181f5d3e13f422e9420ee0bec",
+            "DocumentID": "doc_4ca2d28d88f3795ee84dc60ccc6ea01f",
+            "VersionID": "ver_9c9c3ab35aec0868dc793e8f77545a7f",
+            "SourceFilename": "Paying Your Student Fees.md",
+            "DocumentType": "md",
+            "DocumentSourceType": "upload",
+            "VersionStatus": "active",
+            "DepartmentID": "student-finance",
+            "Title": "Paying Your Student Fees",
+            "Content": "Paying your student fees\nUse your Monash fees statement to determine what you need to pay and when it is due. The university publishes approved payment methods and indicative transfer times. Include your Monash student ID at the start of the payment description or reference when the method asks for it so the payment can be matched to your account. Allow time for the payment to clear.\nCheck the official payment page for current instructions and the options available from Australia or overseas.\nSource: https://www.monash.edu/students/admin/fees/payment/options",
+            "SectionPath": [
+              "Paying your student fees"
+            ],
+            "ChunkIndex": 0,
+            "PageStart": null,
+            "PageEnd": null,
+            "ContentHash": "164dd3e3de3711b4a064fd542eee6d5f8896ca03c3c9d544b5b8b3330914269d",
+            "EffectiveAt": null,
+            "ExpiresAt": null,
+            "Metadata": {
+              "authority": "monash_public_reference",
+              "block_types": [
+                "paragraph"
+              ],
+              "chunk_strategy_version": "campus-v1",
+              "has_table": false,
+              "normalization_strategy_version": "campus-normalization-v1",
+              "parser_strategy_version": "markdown-parser-v1",
+              "parser_worker_version": "campus-go-parser-v1",
+              "source_url": "https://www.monash.edu/students/admin/fees/payment/options"
+            },
+            "BM25Score": 11.149321,
+            "BM25Rank": 4,
+            "DenseScore": 0.7839511,
+            "DenseRank": 3,
+            "RRFScore": 0.03149801587301587,
+            "RerankScore": 0.0004498342168517411,
+            "RerankProvider": "external",
+            "RerankFallback": "",
+            "FactValidation": {
+              "validated": true,
+              "validator": "mysql_batch",
+              "validated_at": "2026-11-16T17:28:15.957502Z"
+            }
+          }
+        ],
+        "Stats": {
+          "RerankProvider": "external",
+          "RerankFallback": "",
+          "RerankApplied": true,
+          "Mode": "hybrid",
+          "BM25Count": 7,
+          "DenseCount": 8,
+          "FusionCount": 8,
+          "RerankCount": 8,
+          "PreValidationCount": 8,
+          "PostValidationCount": 5,
+          "FactValidationTime": 2067917,
+          "TotalTime": 4110670750
+        }
+      }
+    }
+  },
+  "kind": "diagnostic_only"
+}

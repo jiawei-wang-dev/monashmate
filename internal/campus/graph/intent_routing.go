@@ -8,6 +8,8 @@ import (
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
 )
 
+var englishMultipleTopics = regexp.MustCompile(`(?i)\b(and|both|compare|versus|separately|as well as)\b`)
+
 var intentDatePattern = regexp.MustCompile(`(?:20\d{2}[-/.年]\d{1,2}(?:[-/.月]\d{1,2}日?)?|\d{1,2}月\d{1,2}日|今天|明天|本周|本学期)`)
 
 var campusDepartmentKeywords = []struct {
@@ -82,7 +84,7 @@ func explicitlyRequestsMultipleDepartments(query string, departments []fact.Depa
 	if len(uniqueDepartments(departments)) < 2 {
 		return false
 	}
-	return containsAny(query, "分别", "区别", "比较", "对比", "以及", "同时", "协同", "协作", "共同", "各自", "和")
+	return englishMultipleTopics.MatchString(query) || containsAny(query, "分别", "区别", "比较", "对比", "以及", "同时", "协同", "协作", "共同", "各自", "和")
 }
 
 func isCampusKnowledgeQuery(query string, proposal IntentProposal) bool {

@@ -297,11 +297,11 @@ func (r *Runtime) validateAndBuildRoute(
 		config := configs[departmentID]
 		tasks = append(tasks, department.DepartmentTask{TaskID: stableTaskID(state.RequestID, departmentID),
 			DepartmentID: departmentID, UserID: state.Principal.UserID, Principal: state.Principal,
-			Query: departmentQuery(state, departmentID), RequirementKeys: uniqueStrings(keys), StructuredSlots: cloneStrings(state.Slots),
+			Query: scopedDepartmentQuery(state, route.DepartmentIDs, departmentID), RequirementKeys: uniqueStrings(keys), StructuredSlots: cloneStrings(state.Slots),
 			AllowedDepartments: append([]fact.DepartmentID(nil), route.DepartmentIDs...), AsOf: state.AsOf,
 			TraceID: traceID, ExecutionMode: string(state.ExecutionMode),
 			Metadata: map[string]any{"intent_type": state.Intent.Type, "action": state.Intent.Action,
-				"execution_mode": state.ExecutionMode}})
+				"execution_mode": state.ExecutionMode, "original_query": state.RawQuery}})
 		skills = append(skills, config.SkillInstructions...)
 	}
 	sort.SliceStable(tasks, func(i, j int) bool { return tasks[i].DepartmentID < tasks[j].DepartmentID })
