@@ -24,6 +24,7 @@ var (
 )
 
 type DepartmentConfig struct {
+	GenerateSummary        bool
 	DepartmentID           fact.DepartmentID
 	Name                   string
 	AllowedScope           []fact.DepartmentID
@@ -124,20 +125,25 @@ type RetrievalCandidateTrace struct {
 }
 
 type BusinessTrace struct {
-	TaskID           string                      `json:"task_id"`
-	DepartmentID     fact.DepartmentID           `json:"department_id"`
-	Retrieval        RetrievalTrace              `json:"retrieval"`
-	EvidenceIDs      []evidence.EvidenceID       `json:"evidence_ids"`
-	CoverageBefore   evidence.CoverageReport     `json:"coverage_before"`
-	ToolRuns         []ToolRun                   `json:"tool_runs"`
-	EvidenceAdded    []evidence.EvidenceID       `json:"evidence_added"`
-	RejectedEvidence []evidence.RejectedEvidence `json:"rejected_evidence,omitempty"`
-	CoverageAfter    evidence.CoverageReport     `json:"coverage_after"`
-	StopReason       StopReason                  `json:"stop_reason"`
-	Status           Status                      `json:"status"`
+	SummaryGenerated   bool                        `json:"summary_generated"`
+	SummaryEvidenceIDs []evidence.EvidenceID       `json:"summary_evidence_ids,omitempty"`
+	ModelCalls         int                         `json:"model_calls"`
+	TaskID             string                      `json:"task_id"`
+	DepartmentID       fact.DepartmentID           `json:"department_id"`
+	Retrieval          RetrievalTrace              `json:"retrieval"`
+	EvidenceIDs        []evidence.EvidenceID       `json:"evidence_ids"`
+	CoverageBefore     evidence.CoverageReport     `json:"coverage_before"`
+	ToolRuns           []ToolRun                   `json:"tool_runs"`
+	EvidenceAdded      []evidence.EvidenceID       `json:"evidence_added"`
+	RejectedEvidence   []evidence.RejectedEvidence `json:"rejected_evidence,omitempty"`
+	CoverageAfter      evidence.CoverageReport     `json:"coverage_after"`
+	StopReason         StopReason                  `json:"stop_reason"`
+	Status             Status                      `json:"status"`
 }
 
 type DepartmentResult struct {
+	SummaryGenerated    bool                        `json:"summary_generated"`
+	SummaryEvidenceIDs  []evidence.EvidenceID       `json:"summary_evidence_ids,omitempty"`
 	DepartmentID        fact.DepartmentID           `json:"department_id"`
 	TaskID              string                      `json:"task_id"`
 	Status              Status                      `json:"status"`

@@ -267,3 +267,14 @@ func TestCitationTitleUsesAuthoritativeDocumentRatherThanSectionHeading(t *testi
 		t.Fatal("citation substituted a section label for document identity")
 	}
 }
+
+func TestRRFOrderFallbackIsNotARelevanceProbability(t *testing.T) {
+	dense := .9
+	fallback, err := rerankCandidates(context.Background(), rerank.NewPreserveOrder(), "policy", []RankedCandidate{{SearchCandidate: SearchCandidate{ChunkID: "one"}, RRFScore: .03, DenseScore: &dense}}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fallback) != 1 || fallback[0].RerankScore != nil || fallback[0].DenseScore == nil || *fallback[0].DenseScore != dense || fallback[0].RRFScore != .03 {
+		t.Fatalf("fusion rank was presented as model probability: %+v", fallback)
+	}
+}

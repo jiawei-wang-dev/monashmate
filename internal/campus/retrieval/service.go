@@ -250,6 +250,9 @@ func rerankCandidates(ctx context.Context, provider rerank.Reranker, query strin
 		}
 		score := result.Score
 		value.RerankScore = &score
+		if result.Provider == "rrf" {
+			value.RerankScore = nil
+		}
 		value.RerankProvider = result.Provider
 		value.RerankFallback = result.FallbackReason
 		ranked = append(ranked, value)

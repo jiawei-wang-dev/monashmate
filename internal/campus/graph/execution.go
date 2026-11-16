@@ -195,6 +195,7 @@ func (r *Runtime) contextNode(ctx context.Context, joined map[string]any) (nodeS
 		state.RejectedEvidence = rejected
 		state.Coverage = report.Coverage
 		state.ContextBundle = bundle
+		state.TraceMetadata.DepartmentSummaries = validatedDepartmentSummaries(snapshot.results, report.CitationAllowlist)
 		state.TraceMetadata.EvidenceIDs = evidenceIDs(report.ValidEvidence)
 		state.TraceMetadata.Coverage = report.Coverage
 		state.TraceMetadata.Degraded = state.DegradedFlags

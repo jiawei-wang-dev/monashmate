@@ -252,20 +252,21 @@ type TraceEvent struct {
 }
 
 type GlobalTraceData struct {
-	IntentOutcome      string                                  `json:"intent_outcome,omitempty"`
-	Route              *RouteResult                            `json:"route,omitempty"`
-	Requirements       []evidence.CoverageRequirement          `json:"requirements,omitempty"`
-	DepartmentStatuses map[fact.DepartmentID]department.Status `json:"department_statuses,omitempty"`
-	EvidenceIDs        []evidence.EvidenceID                   `json:"evidence_ids,omitempty"`
-	Coverage           evidence.CoverageReport                 `json:"coverage"`
-	Degraded           DegradedFlags                           `json:"degraded"`
-	SynthesisCalls     int                                     `json:"synthesis_calls"`
-	ToolCalls          int                                     `json:"tool_calls"`
-	Verification       VerificationResult                      `json:"verification"`
-	Retry              RetryState                              `json:"retry"`
-	FinalOutcome       FinalOutcome                            `json:"final_outcome,omitempty"`
-	Events             []TraceEvent                            `json:"events,omitempty"`
-	Metadata           map[string]string                       `json:"metadata,omitempty"`
+	DepartmentSummaries []DepartmentSummary                     `json:"department_summaries,omitempty"`
+	IntentOutcome       string                                  `json:"intent_outcome,omitempty"`
+	Route               *RouteResult                            `json:"route,omitempty"`
+	Requirements        []evidence.CoverageRequirement          `json:"requirements,omitempty"`
+	DepartmentStatuses  map[fact.DepartmentID]department.Status `json:"department_statuses,omitempty"`
+	EvidenceIDs         []evidence.EvidenceID                   `json:"evidence_ids,omitempty"`
+	Coverage            evidence.CoverageReport                 `json:"coverage"`
+	Degraded            DegradedFlags                           `json:"degraded"`
+	SynthesisCalls      int                                     `json:"synthesis_calls"`
+	ToolCalls           int                                     `json:"tool_calls"`
+	Verification        VerificationResult                      `json:"verification"`
+	Retry               RetryState                              `json:"retry"`
+	FinalOutcome        FinalOutcome                            `json:"final_outcome,omitempty"`
+	Events              []TraceEvent                            `json:"events,omitempty"`
+	Metadata            map[string]string                       `json:"metadata,omitempty"`
 }
 
 // CampusGraphState is per-run Eino local state. Its core business fields are
@@ -335,12 +336,21 @@ type SynthesisModel interface {
 	Generate(context.Context, SynthesisInput) (AnswerDraft, error)
 }
 
+// DepartmentSummary is a model-produced hint, never a substitute for facts.
+type DepartmentSummary struct {
+	DepartmentID     fact.DepartmentID     `json:"department_id"`
+	Summary          string                `json:"summary"`
+	EvidenceIDs      []evidence.EvidenceID `json:"evidence_ids"`
+	NonAuthoritative bool                  `json:"non_authoritative"`
+	Sources          []Citation            `json:"sources"`
+}
 type SynthesisInput struct {
-	Question           string
-	Intent             IntentResult
-	Context            campuscontext.Bundle
-	AllowedEvidenceIDs []evidence.EvidenceID
-	Requirements       []evidence.CoverageRequirement
+	DepartmentSummaries []DepartmentSummary `json:"department_summaries,omitempty"`
+	Question            string
+	Intent              IntentResult
+	Context             campuscontext.Bundle
+	AllowedEvidenceIDs  []evidence.EvidenceID
+	Requirements        []evidence.CoverageRequirement
 }
 
 type SemanticSupport string

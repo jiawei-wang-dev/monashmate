@@ -94,6 +94,7 @@ func synthesisInput(ctx context.Context) (SynthesisInput, error) {
 	err := compose.ProcessState[*CampusGraphState](ctx, func(_ context.Context, state *CampusGraphState) error {
 		input = SynthesisInput{Question: state.RawQuery, Intent: state.Intent, Context: state.ContextBundle,
 			Requirements: append([]evidence.CoverageRequirement(nil), state.CoverageRequirements...)}
+		input.DepartmentSummaries = validatedDepartmentSummaries(state.DepartmentResults, state.AggregatedEvidence.CitationAllowlist)
 		for id := range state.AggregatedEvidence.CitationAllowlist {
 			input.AllowedEvidenceIDs = append(input.AllowedEvidenceIDs, id)
 		}

@@ -9,6 +9,8 @@ import (
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/session"
 )
 
+var unresolvedReference = regexp.MustCompile(`(?i)\b(?:it|that|this|them|those|these)\b(?:\s+(?:digitally|electronically|online|later|now))?\s*[?!.。？！]|这个[？?。]|那个[？?。]`)
+
 var followUpReference = regexp.MustCompile(`(?i)\b(it|that|this|those|these|them)\b|这个|那个|上述|这些|之前`)
 
 func boundedTopic(value string) string {
@@ -29,7 +31,8 @@ func permittedFocusDepartments(focus session.Focus, principal auth.Principal) []
 }
 func contextualFollowUp(state CampusGraphState) bool {
 	return state.SessionFocusAvailable && state.RestoredSessionFocus.CurrentIntent == string(IntentKnowledgeQuery) &&
-		followUpReference.MatchString(state.RawQuery) && len(detectCampusDepartments(state.RawQuery)) == 0 &&
+		followUpReference.MatchString(state.RawQuery) && boundedTopic(state.RestoredSessionFocus.CurrentEntities["topic"]) != "" &&
+		len(detectCampusDepartments(state.RawQuery)) == 0 &&
 		len(permittedFocusDepartments(state.RestoredSessionFocus, state.Principal)) == 1
 }
 func followUpRoute(state CampusGraphState) RouteProposal {
@@ -52,14 +55,9 @@ func departmentQuery(state CampusGraphState, id fact.DepartmentID) string {
 	}
 	topic := boundedTopic(state.RestoredSessionFocus.CurrentEntities["topic"])
 	if topic == "" {
-		for _, d := range fact.FrozenDepartments() {
-			if d.ID == id {
-				topic = d.Name
-				break
-			}
-		}
+		topic = strings.ReplaceAll(string(id), "-", " ")
 	}
-	return topic + "\nFollow-up: " + state.RawQuery
+	return topic + ": " + state.RawQuery
 }
 func sessionEntities(state CampusGraphState, result CampusFinalResult) map[string]string {
 	entities := safeEntities(state.Slots)
@@ -80,4 +78,26 @@ func sessionEntities(state CampusGraphState, result CampusFinalResult) map[strin
 		entities["topic"] = boundedTopic(state.RestoredSessionFocus.CurrentEntities["topic"])
 	}
 	return entities
+}
+
+// A model fallback for an unresolved reference needs a question, not a claim
+// that the campus request is out of scope. This never resolves the referent or
+// raises confidence; existing required-slot handling stops expensive nodes.
+func clarifyUnresolvedReference(request Request, focus session.Focus, available bool, proposal IntentProposal) IntentProposal {
+	if proposal.Type != IntentFallback && proposal.Type != IntentClarificationResponse && proposal.Type != IntentKnowledgeQuery {
+		return proposal
+	}
+	state := CampusGraphState{RawQuery: request.RawQuery, Principal: request.Principal, RestoredSessionFocus: focus, SessionFocusAvailable: available}
+	if contextualFollowUp(state) || focus.PendingClarification != "" || len(detectCampusDepartments(request.RawQuery)) > 0 || request.StructuredInput.Slots["topic"] != "" {
+		return proposal
+	}
+	if !unresolvedReference.MatchString(request.RawQuery) {
+		return proposal
+	}
+	proposal.Type = IntentKnowledgeQuery
+	proposal.RequiredSlots = uniqueStrings(append(proposal.RequiredSlots, "topic"))
+	proposal.Slots = cloneStrings(proposal.Slots)
+	delete(proposal.Slots, "topic")
+	proposal.ReasonCode = "unresolved_conversation_reference"
+	return proposal
 }

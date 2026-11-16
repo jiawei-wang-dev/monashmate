@@ -54,6 +54,20 @@ func DefaultConfigRegistry() (*ConfigRegistry, error) {
 	return NewConfigRegistry(configs)
 }
 
+// DefaultModelConfigRegistry enables grounded generation in the real model
+// runtime. The dependency-free registry retains its evidence-only fast path.
+func DefaultModelConfigRegistry() (*ConfigRegistry, error) {
+	registry, err := DefaultConfigRegistry()
+	if err != nil {
+		return nil, err
+	}
+	for id, cfg := range registry.configs {
+		cfg.GenerateSummary = true
+		registry.configs[id] = cfg
+	}
+	return registry, nil
+}
+
 func (r *ConfigRegistry) Resolve(departmentID fact.DepartmentID) (DepartmentConfig, error) {
 	if r == nil {
 		return DepartmentConfig{}, fmt.Errorf("%w: registry is nil", ErrInvalidConfig)

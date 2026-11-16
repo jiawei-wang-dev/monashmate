@@ -32,9 +32,9 @@ type StrategyVersions struct {
 }
 
 func DefaultStrategyVersions() StrategyVersions {
-	return StrategyVersions{Intent: "campus-intent-v3", Route: "campus-route-v3",
+	return StrategyVersions{Intent: "campus-intent-v4", Route: "campus-route-v4",
 		Retrieval: "campus-hybrid-v1", Evidence: "campus-evidence-v1",
-		DepartmentSkill: "campus-department-v1", Synthesis: "campus-synthesis-v1", Verify: "campus-verify-v1"}
+		DepartmentSkill: "campus-department-v2", Synthesis: "campus-synthesis-v3", Verify: "campus-verify-v1"}
 }
 
 type PrincipalSnapshot struct {
@@ -100,6 +100,9 @@ type MemoryEventPayload struct {
 }
 
 type DepartmentEventPayload struct {
+	ModelCalls          int                       `json:"model_calls"`
+	SummaryGenerated    bool                      `json:"summary_generated"`
+	SummaryEvidenceIDs  []evidence.EvidenceID     `json:"summary_evidence_ids,omitempty"`
 	TaskID              string                    `json:"task_id"`
 	Requirements        []string                  `json:"requirements"`
 	Status              department.Status         `json:"status"`
@@ -224,7 +227,7 @@ func buildBusinessSnapshot(state CampusGraphState, result CampusFinalResult, tot
 }
 
 func departmentPayload(item department.DepartmentResult) DepartmentEventPayload {
-	return DepartmentEventPayload{TaskID: item.TaskID, Status: item.Status, StopReason: item.StopReason,
+	return DepartmentEventPayload{ModelCalls: item.Trace.ModelCalls, SummaryGenerated: item.SummaryGenerated, SummaryEvidenceIDs: append([]evidence.EvidenceID(nil), item.SummaryEvidenceIDs...), TaskID: item.TaskID, Status: item.Status, StopReason: item.StopReason,
 		ToolRuns: append([]department.ToolRun(nil), item.ToolRuns...), Retrieval: item.Trace.Retrieval,
 		EvidenceIDs:         append([]evidence.EvidenceID(nil), item.Trace.EvidenceIDs...),
 		MissingRequirements: append([]string(nil), item.Missing...), Usage: item.Usage, Duration: item.Latency}

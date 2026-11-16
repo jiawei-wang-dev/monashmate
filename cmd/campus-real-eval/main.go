@@ -20,6 +20,7 @@ import (
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/department"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/evalcontract"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
+	graph "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/graph"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/learning"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/readiness"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/retrieval"
@@ -32,11 +33,13 @@ import (
 )
 
 type caseDetail struct {
-	ID              string                `json:"id"`
-	Query           string                `json:"query"`
-	Result          learning.ReplayResult `json:"result"`
-	DepartmentCalls int                   `json:"department_calls"`
-	GlobalCalls     int                   `json:"global_calls"`
+	ID               string                `json:"id"`
+	Query            string                `json:"query"`
+	Result           learning.ReplayResult `json:"result"`
+	DepartmentCalls  int                   `json:"department_calls"`
+	GlobalCalls      int                   `json:"global_calls"`
+	DepartmentResult learning.ReplayResult `json:"department_result"`
+	Trace            graph.GlobalTraceData `json:"execution_trace"`
 }
 type rankingDetail struct {
 	ID                              string `json:"id"`
@@ -64,6 +67,7 @@ func run() error {
 	rankingPath := flag.String("ranking-suite", "testdata/eval/monash_english_preview_qa.json", "reviewed reranker cases")
 	reportPath := flag.String("report", "", "model evidence output (required)")
 	budgetURL := flag.String("budget-url", "http://127.0.0.1:19110/budget", "controlled budget proxy status")
+	inspect := flag.Bool("inspect-retrieval", false, "inspect the reviewed cross-department case without LLM calls")
 	probe := flag.Bool("probe-intent", false, "run three real intent probes without database access")
 	confirm := flag.Bool("confirm-real", false, "explicitly authorize use of the approved real-provider budget")
 	flag.Parse()
@@ -132,6 +136,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if *inspect {
+		return inspectCrossDepartment(ctx, runtime, db, cases, *reportPath, *budgetURL)
+	}
 	departmentEvidence := newEvidence(cfg, "department_llm")
 	globalEvidence := newEvidence(cfg, "global_llm")
 	rankEvidence := newEvidence(cfg, "external_reranker")
@@ -157,7 +164,7 @@ func run() error {
 			result.Passed = false
 			result.FailureReasons = append(result.FailureReasons, "graph_execution_failed")
 		}
-		detail := caseDetail{ID: item.ID, Query: item.Query, Result: result, DepartmentCalls: deptCalls, GlobalCalls: globalCalls}
+		detail := caseDetail{ID: item.ID, Query: item.Query, Result: result, DepartmentCalls: deptCalls, GlobalCalls: globalCalls, DepartmentResult: evaluateDepartmentAnswers(item, output, duration), Trace: output.Trace}
 		report.Cases = append(report.Cases, detail)
 		globalCase := readiness.ModelCaseEvidence{ID: item.ID, Passed: result.Passed, ProviderCalls: globalCalls, ProviderFailures: int(opsAfter.Failed - opsBefore.Failed), ScopeViolations: result.ScopeViolations, LatencyMS: duration.Milliseconds(), FailureReasons: append([]string(nil), result.FailureReasons...)}
 		if globalCase.ProviderFailures > 0 {
@@ -165,6 +172,10 @@ func run() error {
 			globalCase.FailureReasons = append(globalCase.FailureReasons, "global_model_timeout_or_error")
 		}
 		deptCase := globalCase
+		if !detail.DepartmentResult.Passed {
+			deptCase.Passed = false
+			deptCase.FailureReasons = append(deptCase.FailureReasons, detail.DepartmentResult.FailureReasons...)
+		}
 		deptCase.ProviderCalls = deptCalls
 		deptCase.ProviderFailures = int(after.Failed-before.Failed) - globalCase.ProviderFailures
 		if item.Expectations.Outcome == "answered" {
@@ -175,7 +186,7 @@ func run() error {
 				}
 			}
 		}
-		if item.Expectations.Outcome == "answered" && deptCase.ProviderCalls == 0 {
+		if item.Expectations.Outcome == "answered" && deptCase.ProviderCalls < len(item.Expectations.Departments) {
 			deptCase.Passed = false
 			deptCase.FailureReasons = append(deptCase.FailureReasons, "department_provider_not_exercised")
 		}

@@ -3,7 +3,7 @@ package evalcontract
 
 import "strings"
 
-const EvaluatorVersion = "campus-controlled-v1"
+const EvaluatorVersion = "campus-controlled-v2"
 
 type Contract struct {
 	Name, Version, DatasetSHA256 string

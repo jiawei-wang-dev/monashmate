@@ -354,6 +354,7 @@ func (r *Runtime) intentNode(ctx context.Context, request Request) (nodeSignal, 
 	}
 	proposal = recoverInvalidIntentWithExplicitRoute(request.RawQuery, request.StructuredInput, proposal)
 	proposal = enrichIntentProposal(request.RawQuery, proposal)
+	proposal = clarifyUnresolvedReference(request, focus, focusAvailable, proposal)
 	intent := mergeIntent(proposal, request.StructuredInput, focus, focusAvailable, r.config.IntentConfidence)
 	clarification := buildClarification(intent)
 	if clarification != nil {

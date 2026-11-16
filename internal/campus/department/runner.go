@@ -101,6 +101,9 @@ func (r *Runner) Run(ctx context.Context, task DepartmentTask) (result Departmen
 		ResultCount: len(retrievalResponse.Results), ValidatedCount: len(report.ValidEvidence),
 		Candidates: retrievalCandidateTrace(retrievalResponse.Results)}
 	result.Trace.CoverageBefore = report.Coverage
+	if report.Coverage.Complete && config.GenerateSummary {
+		return r.generateCoveredSummary(runContext, task, result, report, requirements, started), nil
+	}
 	if report.Coverage.Complete {
 		result = buildResult(result, report, nil, StopCoverageSatisfied, BudgetUsage{}, started)
 		result.Summary = summarizeEvidence(report.ValidEvidence)

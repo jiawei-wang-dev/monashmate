@@ -49,7 +49,7 @@ func buildCampusRuntime(
 	if db == nil || redisClient == nil || esClient == nil || facts == nil || learningService == nil || embedder == nil {
 		return campusRuntimeComponents{}, fmt.Errorf("campus graph dependencies are incomplete")
 	}
-	configs, err := department.DefaultConfigRegistry()
+	configs, err := department.DefaultModelConfigRegistry()
 	if err != nil {
 		return campusRuntimeComponents{}, err
 	}
