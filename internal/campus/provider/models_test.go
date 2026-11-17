@@ -48,11 +48,11 @@ func (m *scriptedModel) WithTools([]*schema.ToolInfo) (model.ToolCallingChatMode
 }
 
 func TestGlobalModelsRejectHallucinatedEvidenceID(t *testing.T) {
-	models, err := NewGlobalModels(&scriptedModel{response: `{"answer_text":"wrong","claims":[{"claim_id":"c","type":"factual","text":"wrong","evidence_ids":["EV-fake"]}],"used_evidence_ids":["EV-fake"],"confidence":0.9}`})
+	models, err := NewGlobalModels(&scriptedModel{response: `{"answers":[{"requirement_key":"answer","text":"wrong","evidence_ids":["EV-fake"]}],"confidence":0.9}`})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = models.Generate(context.Background(), graph.SynthesisInput{AllowedEvidenceIDs: []evidence.EvidenceID{"EV-real"}})
+	_, err = models.Generate(context.Background(), graph.SynthesisInput{AllowedEvidenceIDs: []evidence.EvidenceID{"EV-real"}, Requirements: []evidence.CoverageRequirement{{Key: "answer", Required: true}}})
 	if !errors.Is(err, ErrInvalidOutput) {
 		t.Fatalf("error=%v", err)
 	}
@@ -97,12 +97,12 @@ func TestIntentSystemInstructionDefinesClassificationBoundaries(t *testing.T) {
 
 func TestSynthesisSystemInstructionDefinesStrictClaimContract(t *testing.T) {
 	for _, expected := range []string{
-		`"claim_id":"string"`,
-		`"type":"factual|non_factual"`,
+		`"answers"`,
+		`"requirement_key"`,
 		`"evidence_ids"`,
-		`"requirement_keys"`,
+		"one answer per covered requirement",
 		"exact stable IDs from allowed_evidence_ids",
-		"used_evidence_ids must be the union",
+		"used_evidence_ids as the union",
 		"Preserve authoritative policy wording",
 		"Do not add fields",
 	} {

@@ -345,12 +345,12 @@ type DepartmentSummary struct {
 	Sources          []Citation            `json:"sources"`
 }
 type SynthesisInput struct {
-	DepartmentSummaries []DepartmentSummary `json:"department_summaries,omitempty"`
-	Question            string
-	Intent              IntentResult
-	Context             campuscontext.Bundle
-	AllowedEvidenceIDs  []evidence.EvidenceID
-	Requirements        []evidence.CoverageRequirement
+	DepartmentSummaries []DepartmentSummary            `json:"department_summaries,omitempty"`
+	Question            string                         `json:"question"`
+	Intent              IntentResult                   `json:"intent"`
+	Context             campuscontext.Bundle           `json:"context"`
+	AllowedEvidenceIDs  []evidence.EvidenceID          `json:"allowed_evidence_ids"`
+	Requirements        []evidence.CoverageRequirement `json:"requirements"`
 }
 
 type SemanticSupport string

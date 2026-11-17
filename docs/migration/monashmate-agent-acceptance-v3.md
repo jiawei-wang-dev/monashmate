@@ -17,3 +17,12 @@ The evaluation runner caches the preceding actual output only after both strict 
 Contract: `campus-release-v3` / v3, evaluator `campus-controlled-v3`. The eleven-case all-pass, actual-provider-call, zero-provider-failure and zero-scope-leakage requirements are unchanged. Seven-case external-reranker dataset/judgements are unchanged. Old evidence cannot qualify under the new contract.
 
 Validation: Python budget tests 11 PASS; real-eval, evalcontract, readiness, provider, graph and bootstrap Go packages PASS. No real model calls were made for Stage 1.
+
+
+## Stage 2 — Bounded synthesis without duplicate output
+
+Global provider synthesis now uses a compact wire contract: one answer per covered requirement, its supporting stable evidence IDs, missing requirements and confidence. The adapter losslessly derives factual Claim IDs/types and the unique citation union for the existing graph verifier. It never generates policy facts itself. Context fields use explicit JSON names matching the prompt.
+
+Unknown/duplicate requirements, unknown/duplicate evidence IDs, empty answers, omitted required coverage, conflicting missing/answered requirements, undeclared fields and invalid confidence all fail closed. Every resulting factual claim still undergoes unchanged source, requirement, scope and real semantic verification. Source wording, spaces/hyphens, conditions and qualifications are retained; no expected QA facts are given to the model. Original timeout and retry budgets, fact authority, citable thresholds, permission checks and Gate acceptance thresholds are unchanged. Synthesis strategy advances to `campus-synthesis-v4` so old evidence cannot certify this implementation.
+
+Focused Go package tests, `go vet ./...`, complete offline Go tests and graph/provider/department/retrieval/bootstrap/readiness/evaluator race checks pass before real execution. The original structural-output tests were adapted to the new wire format, preserving their untrusted-content and hallucinated-source checks; new cases reject partial, duplicated and malformed output. No original QA assertion was deleted or relaxed.
