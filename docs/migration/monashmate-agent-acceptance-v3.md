@@ -1,0 +1,19 @@
+# Campus real two-turn acceptance
+
+Baseline: `bbb4c45087f336aa72b9232b4516dee7821044b4`, branch `migration/monashmate-go`, 2026-11-17. Initial index/tracked tree were clean, with only the two protected untracked files. Neither protected file is read or staged.
+
+## Approved scope and budget
+
+The user explicitly approved the real two-turn suite and a cumulative increase from 200 to 300 LLM requests. The same CNY 5 budget and every previously used request/charge are retained. Start: 191 LLM requests, 159 free-provider requests, CNY 0.306392, zero reservation, not halted. The independent 200 free-provider ceiling is unchanged. Auth/balance/rate errors stop further real calls, with no automatic retry or resume.
+
+The budget proxy accepts the 200-to-300 increase only through an explicit operator flag, a settled non-halted ledger and the unchanged CNY 5 cap. Its approval record contains old/new limits and existing usage. Reopening a ledger cannot implicitly raise the limit or clear usage. Unit tests cover approval, denied implicit expansion, cost-cap changes, pending reservations and restart preservation.
+
+## Stage 1 — Genuine conversation setup
+
+`testdata/eval/campus_release_v3.json` preserves all eleven v2 case IDs, query texts, expected facts, expected documents, principal scopes and structured requests. The only setup change replaces the incomplete follow-up focus with `context_from_case_id: release-v2-transcript`. The original v2 file/hash and historical failures remain intact. A regression compares every reviewed query/expectation/scope in both versions.
+
+The evaluation runner caches the preceding actual output only after both strict global and independent department checks pass. The follow-up derives its bounded topic solely from that result's unique governed citation title and current authorised department. Missing/failed/unverified first turns, ambiguous documents, wrong users and revoked scopes reject setup. Expected titles/facts are never passed to the runtime as context. Setup failure counts as a failed case, not a skip or a fabricated answer. Case details retain the setup reference and actual focus for auditing.
+
+Contract: `campus-release-v3` / v3, evaluator `campus-controlled-v3`. The eleven-case all-pass, actual-provider-call, zero-provider-failure and zero-scope-leakage requirements are unchanged. Seven-case external-reranker dataset/judgements are unchanged. Old evidence cannot qualify under the new contract.
+
+Validation: Python budget tests 11 PASS; real-eval, evalcontract, readiness, provider, graph and bootstrap Go packages PASS. No real model calls were made for Stage 1.

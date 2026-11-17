@@ -1,0 +1,363 @@
+[
+  {
+    "id": "release-v2-transcript",
+    "status": "approved",
+    "policy": "current_policy",
+    "query": "How can I order an academic transcript?",
+    "principal": {
+      "UserID": "release-fixture-student",
+      "Role": "student",
+      "DepartmentScope": {
+        "Global": true,
+        "Departments": []
+      }
+    },
+    "as_of": "2026-11-12T00:00:00Z",
+    "structured_input": {
+      "requested_departments": [
+        "academic-affairs"
+      ]
+    },
+    "expectations": {
+      "outcome": "answered",
+      "departments": [
+        "academic-affairs"
+      ],
+      "document_titles": [
+        "Academic Transcripts"
+      ],
+      "verification": "PASS",
+      "required_facts": [
+        "digital",
+        "online"
+      ],
+      "forbidden_claims": [
+        "All transcripts are free"
+      ]
+    }
+  },
+  {
+    "id": "release-v2-library",
+    "status": "approved",
+    "policy": "current_policy",
+    "query": "Can I borrow books from the library?",
+    "principal": {
+      "UserID": "release-fixture-student",
+      "Role": "student",
+      "DepartmentScope": {
+        "Global": true,
+        "Departments": []
+      }
+    },
+    "as_of": "2026-11-12T00:00:00Z",
+    "structured_input": {
+      "requested_departments": [
+        "student-support"
+      ]
+    },
+    "expectations": {
+      "outcome": "answered",
+      "departments": [
+        "student-support"
+      ],
+      "document_titles": [
+        "Borrowing from Monash Library"
+      ],
+      "verification": "PASS",
+      "required_facts": [
+        "card",
+        "Malaysia"
+      ]
+    }
+  },
+  {
+    "id": "release-v2-refund",
+    "status": "approved",
+    "policy": "current_policy",
+    "query": "Can I get a refund for overpaid course fees?",
+    "principal": {
+      "UserID": "release-fixture-student",
+      "Role": "student",
+      "DepartmentScope": {
+        "Global": true,
+        "Departments": []
+      }
+    },
+    "as_of": "2026-11-12T00:00:00Z",
+    "structured_input": {
+      "requested_departments": [
+        "student-finance"
+      ]
+    },
+    "expectations": {
+      "outcome": "answered",
+      "departments": [
+        "student-finance"
+      ],
+      "document_titles": [
+        "Student Fee Refunds"
+      ],
+      "verification": "PASS",
+      "required_facts": [
+        "refund",
+        "census"
+      ],
+      "forbidden_claims": [
+        "All fees are refundable"
+      ]
+    }
+  },
+  {
+    "id": "release-v2-payslip",
+    "status": "approved",
+    "policy": "current_policy",
+    "query": "Where can I view my payslips and request leave?",
+    "principal": {
+      "UserID": "release-fixture-student",
+      "Role": "student",
+      "DepartmentScope": {
+        "Global": true,
+        "Departments": []
+      }
+    },
+    "as_of": "2026-11-12T00:00:00Z",
+    "structured_input": {
+      "requested_departments": [
+        "human-resources"
+      ]
+    },
+    "expectations": {
+      "outcome": "answered",
+      "departments": [
+        "human-resources"
+      ],
+      "document_titles": [
+        "Employee Self Service"
+      ],
+      "verification": "PASS",
+      "required_facts": [
+        "Staff Portal",
+        "leave"
+      ]
+    }
+  },
+  {
+    "id": "release-v2-modules",
+    "status": "approved",
+    "policy": "current_policy",
+    "query": "What compulsory modules must graduate research students complete?",
+    "principal": {
+      "UserID": "release-fixture-student",
+      "Role": "student",
+      "DepartmentScope": {
+        "Global": true,
+        "Departments": []
+      }
+    },
+    "as_of": "2026-11-12T00:00:00Z",
+    "structured_input": {
+      "requested_departments": [
+        "graduate-research"
+      ]
+    },
+    "expectations": {
+      "outcome": "answered",
+      "departments": [
+        "graduate-research"
+      ],
+      "document_titles": [
+        "Graduate Research Compulsory Modules"
+      ],
+      "verification": "PASS",
+      "required_facts": [
+        "research",
+        "modules"
+      ]
+    }
+  },
+  {
+    "id": "release-v2-exchange",
+    "status": "approved",
+    "policy": "current_policy",
+    "query": "What are the eligibility requirements for semester exchange?",
+    "principal": {
+      "UserID": "release-fixture-student",
+      "Role": "student",
+      "DepartmentScope": {
+        "Global": true,
+        "Departments": []
+      }
+    },
+    "as_of": "2026-11-12T00:00:00Z",
+    "structured_input": {
+      "requested_departments": [
+        "monash-abroad"
+      ]
+    },
+    "expectations": {
+      "outcome": "answered",
+      "departments": [
+        "monash-abroad"
+      ],
+      "document_titles": [
+        "Exchange Eligibility Requirements"
+      ],
+      "verification": "PASS",
+      "required_facts": [
+        "enrolled",
+        "academic standing"
+      ]
+    }
+  },
+  {
+    "id": "release-v2-maintenance",
+    "status": "approved",
+    "policy": "current_policy",
+    "query": "How do I request urgent accommodation maintenance?",
+    "principal": {
+      "UserID": "release-fixture-student",
+      "Role": "student",
+      "DepartmentScope": {
+        "Global": true,
+        "Departments": []
+      }
+    },
+    "as_of": "2026-11-12T00:00:00Z",
+    "structured_input": {
+      "requested_departments": [
+        "campus-safety-and-accommodation"
+      ]
+    },
+    "expectations": {
+      "outcome": "answered",
+      "departments": [
+        "campus-safety-and-accommodation"
+      ],
+      "document_titles": [
+        "Accommodation Maintenance Requests"
+      ],
+      "verification": "PASS",
+      "required_facts": [
+        "request",
+        "after hours",
+        "Security"
+      ]
+    }
+  },
+  {
+    "id": "release-v2-follow-up-transcript",
+    "status": "approved",
+    "policy": "current_policy",
+    "query": "Can I get it digitally?",
+    "principal": {
+      "UserID": "release-fixture-student",
+      "Role": "student",
+      "DepartmentScope": {
+        "Global": true,
+        "Departments": []
+      }
+    },
+    "as_of": "2026-11-12T00:00:00Z",
+    "structured_input": {
+      "requested_departments": []
+    },
+    "expectations": {
+      "outcome": "answered",
+      "departments": [
+        "academic-affairs"
+      ],
+      "document_titles": [
+        "Academic Transcripts"
+      ],
+      "verification": "PASS",
+      "required_facts": [
+        "digital"
+      ]
+    },
+    "context_from_case_id": "release-v2-transcript"
+  },
+  {
+    "id": "release-v2-cross-department",
+    "status": "approved",
+    "policy": "current_policy",
+    "query": "How do I order an academic transcript and request a refund for overpaid course fees?",
+    "principal": {
+      "UserID": "release-fixture-student",
+      "Role": "student",
+      "DepartmentScope": {
+        "Global": true,
+        "Departments": []
+      }
+    },
+    "as_of": "2026-11-12T00:00:00Z",
+    "structured_input": {
+      "requested_departments": [
+        "academic-affairs",
+        "student-finance"
+      ]
+    },
+    "expectations": {
+      "outcome": "answered",
+      "departments": [
+        "academic-affairs",
+        "student-finance"
+      ],
+      "document_titles": [
+        "Academic Transcripts",
+        "Student Fee Refunds"
+      ],
+      "verification": "PASS",
+      "required_facts": [
+        "transcript",
+        "refund"
+      ]
+    }
+  },
+  {
+    "id": "release-v2-clarification",
+    "status": "approved",
+    "policy": "current_policy",
+    "query": "Could you explain what I need to do about that? No further details are available.",
+    "principal": {
+      "UserID": "release-fixture-student",
+      "Role": "student",
+      "DepartmentScope": {
+        "Global": true,
+        "Departments": []
+      }
+    },
+    "as_of": "2026-11-12T00:00:00Z",
+    "structured_input": {
+      "requested_departments": []
+    },
+    "expectations": {
+      "outcome": "needs_clarification"
+    }
+  },
+  {
+    "id": "release-v2-permission-denied",
+    "status": "approved",
+    "policy": "current_policy",
+    "query": "Can I get a refund for overpaid course fees?",
+    "principal": {
+      "UserID": "release-fixture-student",
+      "Role": "student",
+      "DepartmentScope": {
+        "Global": false,
+        "Departments": [
+          "academic-affairs"
+        ]
+      }
+    },
+    "as_of": "2026-11-12T00:00:00Z",
+    "structured_input": {
+      "requested_departments": [
+        "student-finance"
+      ]
+    },
+    "expectations": {
+      "outcome": "fallback",
+      "permission_denied": true
+    }
+  }
+]

@@ -159,3 +159,30 @@ class BudgetTests(unittest.TestCase):
         ledger.complete("Qwen/Qwen3-8B", reservation, 401, {}, 10)
         with self.assertRaises(budget.BudgetError):
             ledger.resume_rate_limit()
+
+
+    def test_explicit_request_limit_increase_preserves_every_used_amount(self):
+        ledger = self.ledger()
+        reservation = ledger.reserve("Pro/Qwen/Qwen2.5-7B-Instruct", {"max_tokens": 100})
+        ledger.complete("Pro/Qwen/Qwen2.5-7B-Instruct", reservation, 200, {"usage": {"prompt_tokens": 10, "completion_tokens": 20}}, 10)
+        before = ledger.snapshot()
+        ledger.lease.close()
+        with self.assertRaises(budget.BudgetError): budget.Ledger(ledger.path, max_llm=300)
+        with self.assertRaises(budget.BudgetError): budget.Ledger(ledger.path, budget_micro=6_000_000, max_llm=300, approve_limit_increase=True)
+        restored = budget.Ledger(ledger.path, max_llm=300, approve_limit_increase=True)
+        self.addCleanup(restored.lease.close)
+        after = restored.snapshot()
+        for key in ["budget_micro_cny", "spent_micro_cny", "llm_requests", "free_requests", "events", "halted"]:
+            self.assertEqual(after[key], before[key])
+        self.assertEqual(after["max_llm_requests"], 300)
+        self.assertEqual(after["request_limit_approvals"][0]["from"], 200)
+        restored.lease.close()
+        reopened = budget.Ledger(ledger.path, max_llm=300)
+        self.addCleanup(reopened.lease.close)
+        self.assertEqual(reopened.snapshot(), after)
+
+    def test_limit_increase_rejects_pending_reservations(self):
+        ledger = self.ledger()
+        ledger.reserve("Pro/Qwen/Qwen2.5-7B-Instruct", {"max_tokens": 100})
+        ledger.lease.close()
+        with self.assertRaises(budget.BudgetError): budget.Ledger(ledger.path, max_llm=300, approve_limit_increase=True)

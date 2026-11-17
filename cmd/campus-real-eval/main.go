@@ -25,6 +25,7 @@ import (
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/readiness"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/retrieval"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/retrieval/evaluation"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/session"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/config"
 	llm "github.com/jiawei-wang-dev/WatchOps-Lite/internal/llm"
 	es "github.com/jiawei-wang-dev/WatchOps-Lite/internal/platform/elasticsearch"
@@ -33,13 +34,15 @@ import (
 )
 
 type caseDetail struct {
-	ID               string                `json:"id"`
-	Query            string                `json:"query"`
-	Result           learning.ReplayResult `json:"result"`
-	DepartmentCalls  int                   `json:"department_calls"`
-	GlobalCalls      int                   `json:"global_calls"`
-	DepartmentResult learning.ReplayResult `json:"department_result"`
-	Trace            graph.GlobalTraceData `json:"execution_trace"`
+	ContextFromCaseID string                `json:"context_from_case_id,omitempty"`
+	SessionFocus      *session.Focus        `json:"session_focus,omitempty"`
+	ID                string                `json:"id"`
+	Query             string                `json:"query"`
+	Result            learning.ReplayResult `json:"result"`
+	DepartmentCalls   int                   `json:"department_calls"`
+	GlobalCalls       int                   `json:"global_calls"`
+	DepartmentResult  learning.ReplayResult `json:"department_result"`
+	Trace             graph.GlobalTraceData `json:"execution_trace"`
 }
 type rankingDetail struct {
 	ID                              string `json:"id"`
@@ -63,7 +66,7 @@ func main() {
 }
 func run() error {
 	configPath := flag.String("config", "configs/config.json", "configuration")
-	suitePath := flag.String("suite", "testdata/eval/campus_release_v2.json", "reviewed LLM cases")
+	suitePath := flag.String("suite", "testdata/eval/campus_release_v3.json", "reviewed LLM cases")
 	rankingPath := flag.String("ranking-suite", "testdata/eval/monash_english_preview_qa.json", "reviewed reranker cases")
 	reportPath := flag.String("report", "", "model evidence output (required)")
 	budgetURL := flag.String("budget-url", "http://127.0.0.1:19110/budget", "controlled budget proxy status")
@@ -74,7 +77,7 @@ func run() error {
 	if !*confirm || *reportPath == "" {
 		return fmt.Errorf("explicit --confirm-real and --report are required")
 	}
-	var cases []learning.ReplayCase
+	var cases []controlledCase
 	if err := loadReviewed(*suitePath, "global_llm", &cases); err != nil {
 		return err
 	}
@@ -109,7 +112,7 @@ func run() error {
 		return err
 	}
 	if *probe {
-		return probeIntent(cfg, cases, *reportPath, *budgetURL)
+		return probeIntent(cfg, replayCases(cases), *reportPath, *budgetURL)
 	}
 	parsed.ParseTime = true
 	db, err := sql.Open("mysql", parsed.FormatDSN())
@@ -137,23 +140,31 @@ func run() error {
 		return err
 	}
 	if *inspect {
-		return inspectCrossDepartment(ctx, runtime, db, cases, *reportPath, *budgetURL)
+		return inspectCrossDepartment(ctx, runtime, db, replayCases(cases), *reportPath, *budgetURL)
 	}
 	departmentEvidence := newEvidence(cfg, "department_llm")
 	globalEvidence := newEvidence(cfg, "global_llm")
 	rankEvidence := newEvidence(cfg, "external_reranker")
 	report := runReport{}
 	var runErr error
-	for _, item := range cases {
+	completed := map[string]completedCase{}
+	for _, fixture := range cases {
 		if err := budgetReady(*budgetURL); err != nil {
 			runErr = err
 			break
 		}
+		item, setupErr := prepareConversationCase(fixture, completed)
 		item.AsOf = time.Now().UTC()
 		before := runtime.Snapshot()
 		opsBefore := sumOperations(runtime.Operations())
 		started := time.Now()
-		output, err := runtime.Graph.Run(ctx, learning.ReplayRequest(item))
+		var output graph.CampusFinalResult
+		var err error
+		if setupErr != nil {
+			err = setupErr
+		} else {
+			output, err = runtime.Graph.Run(ctx, learning.ReplayRequest(item))
+		}
 		duration := time.Since(started)
 		after := runtime.Snapshot()
 		opsAfter := sumOperations(runtime.Operations())
@@ -164,7 +175,7 @@ func run() error {
 			result.Passed = false
 			result.FailureReasons = append(result.FailureReasons, "graph_execution_failed")
 		}
-		detail := caseDetail{ID: item.ID, Query: item.Query, Result: result, DepartmentCalls: deptCalls, GlobalCalls: globalCalls, DepartmentResult: evaluateDepartmentAnswers(item, output, duration), Trace: output.Trace}
+		detail := caseDetail{ContextFromCaseID: fixture.ContextFromCaseID, SessionFocus: item.SessionFocus, ID: item.ID, Query: item.Query, Result: result, DepartmentCalls: deptCalls, GlobalCalls: globalCalls, DepartmentResult: evaluateDepartmentAnswers(item, output, duration), Trace: output.Trace}
 		report.Cases = append(report.Cases, detail)
 		globalCase := readiness.ModelCaseEvidence{ID: item.ID, Passed: result.Passed, ProviderCalls: globalCalls, ProviderFailures: int(opsAfter.Failed - opsBefore.Failed), ScopeViolations: result.ScopeViolations, LatencyMS: duration.Milliseconds(), FailureReasons: append([]string(nil), result.FailureReasons...)}
 		if globalCase.ProviderFailures > 0 {
@@ -172,6 +183,7 @@ func run() error {
 			globalCase.FailureReasons = append(globalCase.FailureReasons, "global_model_timeout_or_error")
 		}
 		deptCase := globalCase
+		deptCase.FailureReasons = append([]string(nil), globalCase.FailureReasons...)
 		if !detail.DepartmentResult.Passed {
 			deptCase.Passed = false
 			deptCase.FailureReasons = append(deptCase.FailureReasons, detail.DepartmentResult.FailureReasons...)
@@ -194,6 +206,7 @@ func run() error {
 			deptCase.Passed = false
 			deptCase.FailureReasons = append(deptCase.FailureReasons, "department_model_timeout_or_error")
 		}
+		completed[item.ID] = completedCase{output: output, passed: globalCase.Passed && deptCase.Passed, userID: item.Principal.UserID}
 		appendCase(&globalEvidence, globalCase)
 		appendCase(&departmentEvidence, deptCase)
 		fmt.Printf("LLM case %s: pass=%t department_calls=%d global_calls=%d latency_ms=%d\n", item.ID, result.Passed, deptCalls, globalCalls, duration.Milliseconds())
@@ -329,7 +342,7 @@ func budgetReady(raw string) error {
 		Max    int  `json:"max_llm_requests"`
 		Halted bool `json:"halted"`
 	}
-	if json.NewDecoder(r.Body).Decode(&s) != nil || r.StatusCode != 200 || s.Budget != 5_000_000 || s.Max != 200 || s.Halted {
+	if json.NewDecoder(r.Body).Decode(&s) != nil || r.StatusCode != 200 || s.Budget != 5_000_000 || s.Max != 300 || s.Halted {
 		return fmt.Errorf("approved budget unavailable or halted")
 	}
 	return nil

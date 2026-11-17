@@ -16,7 +16,7 @@ from pathlib import Path
 
 MODEL_PATHS = {"Qwen/Qwen3.8-27B": "/v1/chat/completions", "BAAI/bge-m3": "/v1/embeddings", "BAAI/bge-reranker-v2-m3": "/v1/rerank"}
 # Prices in CNY per million tokens, verified at siliconflow.cn/pricing on
-# 2026-11-17. Free chat models still consume the same 200 LLM request ceiling.
+# 2026-11-17. Free chat models still consume the same approved LLM request ceiling.
 LLM_PRICES = {
     "Qwen/Qwen3.8-27B": (3, 12),
     "Qwen/Qwen3-8B": (0, 0),
@@ -33,7 +33,7 @@ class BudgetError(Exception):
 
 
 class Ledger:
-    def __init__(self, path, budget_micro=5_000_000, max_llm=200):
+    def __init__(self, path, budget_micro=5_000_000, max_llm=200, approve_limit_increase=False):
         self.path = Path(path)
         self.mu = threading.Lock()
         self.lease = open(str(self.path) + ".lock", "a")
@@ -48,8 +48,16 @@ class Ledger:
             "spent_micro_cny": 0, "reserved_micro_cny": 0,
             "llm_requests": 0, "free_requests": 0, "halted": False, "events": []}
         if (self.data["budget_micro_cny"], self.data["max_llm_requests"]) != (budget_micro, max_llm):
-            self.lease.close()
-            raise BudgetError("existing budget cannot be reset or expanded")
+            if (approve_limit_increase and self.data["budget_micro_cny"] == budget_micro == 5_000_000
+                    and self.data["max_llm_requests"] == 200 and max_llm == 300
+                    and not self.data["reserved_micro_cny"] and not self.data["halted"]):
+                self.data.setdefault("request_limit_approvals", []).append({
+                    "from": 200, "to": 300, "llm_requests": self.data["llm_requests"],
+                    "spent_micro_cny": self.data["spent_micro_cny"], "approved_at": int(time.time())})
+                self.data["max_llm_requests"] = 300
+            else:
+                self.lease.close()
+                raise BudgetError("existing budget cannot be reset or expanded without explicit approval")
         # A crash must not release an unknown upstream charge.
         self.data["spent_micro_cny"] += self.data["reserved_micro_cny"]
         self.data["reserved_micro_cny"] = 0
@@ -222,14 +230,16 @@ def main():
     parser.add_argument("--port", type=int, default=19110)
     parser.add_argument("--resume-configuration-error", action="store_true", help="resume a fixed HTTP 400 without resetting any usage")
     parser.add_argument("--resume-rate-limit", action="store_true", help="explicit operator authorization after a settled 429; preserve all usage")
+    parser.add_argument("--max-llm-requests", type=int, choices=[200, 300], default=200)
+    parser.add_argument("--approve-limit-increase", action="store_true", help="explicit approval for settled 200 to 300 request increase; cost and usage preserved")
     args = parser.parse_args()
-    ledger = Ledger(args.state)
+    ledger = Ledger(args.state, max_llm=args.max_llm_requests, approve_limit_increase=args.approve_limit_increase)
     if args.resume_configuration_error:
         ledger.resume_configuration_error()
     if args.resume_rate_limit:
         ledger.resume_rate_limit()
     server = BudgetServer(("127.0.0.1", args.port), ledger)
-    print("Controlled provider proxy ready on loopback; CNY 5 / 200 LLM calls maximum", flush=True)
+    print(f"Controlled provider proxy ready on loopback; CNY 5 / {args.max_llm_requests} LLM calls maximum", flush=True)
     server.serve_forever()
 
 

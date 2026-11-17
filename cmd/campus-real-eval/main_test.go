@@ -13,7 +13,7 @@ import (
 
 func TestReviewedSuiteRejectsModifiedOrPartialFixture(t *testing.T) {
 	var cases []learning.ReplayCase
-	if err := loadReviewed("../../testdata/eval/campus_release_v2.json", "global_llm", &cases); err != nil {
+	if err := loadReviewed("../../testdata/eval/campus_release_v3.json", "global_llm", &cases); err != nil {
 		t.Fatal(err)
 	}
 	if len(cases) != 11 {
@@ -28,11 +28,11 @@ func TestReviewedSuiteRejectsModifiedOrPartialFixture(t *testing.T) {
 	}
 }
 func TestBudgetCheckRequiresApprovedCapAndNonHaltedLedger(t *testing.T) {
-	for _, body := range []string{`{"budget_micro_cny":5000000,"max_llm_requests":200,"halted":false}`, `{"budget_micro_cny":5000000,"max_llm_requests":200,"halted":true}`, `{"budget_micro_cny":10000000,"max_llm_requests":200}`, `{"budget_micro_cny":5000000,"max_llm_requests":201}`} {
+	for _, body := range []string{`{"budget_micro_cny":5000000,"max_llm_requests":300,"halted":false}`, `{"budget_micro_cny":5000000,"max_llm_requests":300,"halted":true}`, `{"budget_micro_cny":10000000,"max_llm_requests":300}`, `{"budget_micro_cny":5000000,"max_llm_requests":301}`, `{"budget_micro_cny":5000000,"max_llm_requests":200}`} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(body)) }))
 		err := budgetReady(server.URL)
 		server.Close()
-		if (err == nil) != (body == `{"budget_micro_cny":5000000,"max_llm_requests":200,"halted":false}`) {
+		if (err == nil) != (body == `{"budget_micro_cny":5000000,"max_llm_requests":300,"halted":false}`) {
 			t.Fatalf("unexpected budget admission: %s %v", body, err)
 		}
 	}
