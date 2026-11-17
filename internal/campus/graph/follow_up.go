@@ -101,3 +101,27 @@ func clarifyUnresolvedReference(request Request, focus session.Focus, available 
 	proposal.ReasonCode = "unresolved_conversation_reference"
 	return proposal
 }
+
+// A clarification response requires an actual pending question. When the
+// reference already has a permitted topic, keep the model's confidence and
+// other required slots while reconciling this contradictory classification.
+func reconcileFollowUpIntent(request Request, focus session.Focus, available bool, proposal IntentProposal) IntentProposal {
+	if proposal.Type != IntentClarificationResponse || focus.PendingClarification != "" {
+		return proposal
+	}
+	state := CampusGraphState{RawQuery: request.RawQuery, Principal: request.Principal, RestoredSessionFocus: focus, SessionFocusAvailable: available}
+	if !contextualFollowUp(state) || len(request.StructuredInput.RequestedDepartments) > 0 || request.StructuredInput.Slots["topic"] != "" {
+		return proposal
+	}
+	departmentID := permittedFocusDepartments(focus, request.Principal)[0]
+	for _, id := range proposal.Entities.Departments {
+		if id != departmentID {
+			return proposal
+		}
+	}
+	proposal.Type = IntentKnowledgeQuery
+	proposal.ReasonCode = "resolved_conversation_reference"
+	proposal.Slots = cloneStrings(proposal.Slots)
+	proposal.Slots["topic"] = boundedTopic(focus.CurrentEntities["topic"])
+	return proposal
+}

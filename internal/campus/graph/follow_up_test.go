@@ -129,3 +129,18 @@ func TestCitedTopicSurvivesTwoActualGraphTurns(t *testing.T) {
 		t.Fatalf("second turn lost context: %+v %v %v", result, err, queries)
 	}
 }
+
+func TestResolvedFollowUpCannotBeAResponseToNonexistentClarification(t *testing.T) {
+	req := testRequest()
+	req.RawQuery = "Can I get it digitally?"
+	focus := session.Focus{CurrentIntent: string(IntentKnowledgeQuery), CurrentDepartmentScope: []fact.DepartmentID{fact.DepartmentJWC}, CurrentEntities: map[string]string{"topic": "Academic Transcripts"}}
+	proposal := IntentProposal{Type: IntentClarificationResponse, Confidence: .8, RequiredSlots: []string{"topic"}}
+	updated := reconcileFollowUpIntent(req, focus, true, proposal)
+	if updated.Type != IntentKnowledgeQuery || updated.Confidence != proposal.Confidence || updated.Slots["topic"] != "Academic Transcripts" {
+		t.Fatalf("resolved follow-up was not reconciled: %+v", updated)
+	}
+	focus.PendingClarification = "Which semester?"
+	if got := reconcileFollowUpIntent(req, focus, true, proposal); got.Type != IntentClarificationResponse {
+		t.Fatal("pending clarification was overridden")
+	}
+}
