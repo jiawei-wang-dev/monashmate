@@ -1,0 +1,49 @@
+{
+  "baseline": "bbb4c45087f336aa72b9232b4516dee7821044b4",
+  "code_head": "e517aeef074b409eca495d426621795bd21d6c01",
+  "go_tests": {
+    "passed": 1104,
+    "failed": 0,
+    "skipped": 23
+  },
+  "gofmt": "PASS",
+  "go_vet": "PASS",
+  "race": "PASS",
+  "python_budget_tests": {
+    "passed": 13,
+    "failed": 0
+  },
+  "real_suite": {
+    "executed": 1,
+    "passed": 0,
+    "failed": 1,
+    "not_run": 10,
+    "reranker_cases_executed": 0,
+    "state": "BLOCKED"
+  },
+  "budget": {
+    "budget_micro_cny": 5000000,
+    "max_llm_requests": 300,
+    "spent_micro_cny": 311579,
+    "reserved_micro_cny": 0,
+    "llm_requests": 193,
+    "free_requests": 161,
+    "halted": true,
+    "request_limit_approvals": [
+      {
+        "from": 200,
+        "to": 300,
+        "llm_requests": 191,
+        "spent_micro_cny": 306392,
+        "approved_at": 1794875968
+      }
+    ]
+  },
+  "real_llm_requests_this_task": 2,
+  "free_provider_requests_this_task": 2,
+  "upstream_status": 502,
+  "upstream_failure_phase": "UNKNOWN",
+  "scope_leakage": 0,
+  "automatic_upstream_retries": 0,
+  "provider_error_resumed": false
+}

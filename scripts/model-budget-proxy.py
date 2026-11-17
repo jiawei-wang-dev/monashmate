@@ -100,7 +100,7 @@ class Ledger:
             self.save()
         return reserve, input_bound, output
 
-    def complete(self, model, reservation, status, payload, latency_ms):
+    def complete(self, model, reservation, status, payload, latency_ms, diagnostic=None):
         reserve, input_bound, output_bound = reservation
         usage = payload.get("usage", {}) if isinstance(payload, dict) else {}
         if model not in LLM_PRICES:
@@ -119,7 +119,8 @@ class Ledger:
             d["events"].append({"model": model, "status": status, "latency_ms": latency_ms,
                                 "prompt_tokens": prompt if valid_usage else None,
                                 "completion_tokens": output if valid_usage else None,
-                                "charged_micro_cny": charged, "conservative_charge": not valid_usage})
+                                "charged_micro_cny": charged, "conservative_charge": not valid_usage,
+                                "diagnostic": diagnostic or {}})
             self.save()
 
     def resume_rate_limit(self):
@@ -131,6 +132,17 @@ class Ledger:
                 raise BudgetError("only a settled rate-limit halt can be explicitly resumed")
             self.data["halted"] = False
             self.data["rate_limit_resumptions"] = self.data.get("rate_limit_resumptions", 0) + 1
+            self.save()
+
+    def resume_provider_error(self):
+        """Only explicit operator approval may resume a settled gateway failure."""
+        with self.mu:
+            errors = [e for e in self.data["events"] if e["status"] != 200]
+            if (not self.data["halted"] or self.data["reserved_micro_cny"] or not errors
+                    or errors[-1]["status"] not in (502, 503, 504)):
+                raise BudgetError("only a settled gateway failure can be explicitly resumed")
+            self.data["halted"] = False
+            self.data["provider_error_resumptions"] = self.data.get("provider_error_resumptions", 0) + 1
             self.save()
 
     def resume_configuration_error(self):
@@ -195,6 +207,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(402, {"error": {"code": "controlled_budget_blocked", "message": "Request not admitted by the controlled budget"}})
         started = time.monotonic()
         status, response, payload = 502, b"", {}
+        diagnostic = {"phase": "connect"}
         try:
             request = urllib.request.Request(self.server.upstream + self.path, data=data,
                 headers={"Content-Type": "application/json", "Authorization": authorization})
@@ -204,14 +217,21 @@ class Handler(BaseHTTPRequestHandler):
                 upstream = error
             with upstream:
                 status = upstream.code
+                diagnostic = {"phase": "read", "upstream_status": status}
                 response = upstream.read(2 * 1024 * 1024 + 1)
                 if len(response) > 2 * 1024 * 1024:
                     raise BudgetError("provider response too large")
+                diagnostic["phase"] = "decode"
                 payload = json.loads(response)
-        except Exception:
-            status, payload = 502, {"error": {"code": "controlled_provider_failed", "message": "Provider request failed; further calls halted"}}
+                diagnostic = {} if status == 200 else {"phase": "upstream_http", "upstream_status": status}
+        except Exception as error:
+            diagnostic["error_type"] = type(error).__name__
+            status = diagnostic.get("upstream_status", 502)
+            if status == 200:
+                status = 502
+            payload = {"error": {"code": "controlled_provider_failed", "message": "Provider request failed; further calls halted"}}
             response = json.dumps(payload).encode()
-        self.server.ledger.complete(model, reservation, status, payload, round((time.monotonic() - started) * 1000))
+        self.server.ledger.complete(model, reservation, status, payload, round((time.monotonic() - started) * 1000), diagnostic)
         key = authorization.removeprefix("Bearer ").encode()
         response = response.replace(key, b"[REDACTED]")
         self.send_response(status)
@@ -230,6 +250,7 @@ def main():
     parser.add_argument("--port", type=int, default=19110)
     parser.add_argument("--resume-configuration-error", action="store_true", help="resume a fixed HTTP 400 without resetting any usage")
     parser.add_argument("--resume-rate-limit", action="store_true", help="explicit operator authorization after a settled 429; preserve all usage")
+    parser.add_argument("--resume-provider-error", action="store_true", help="explicit operator authorization after a settled HTTP 502/503/504; no retry or usage reset")
     parser.add_argument("--max-llm-requests", type=int, choices=[200, 300], default=200)
     parser.add_argument("--approve-limit-increase", action="store_true", help="explicit approval for settled 200 to 300 request increase; cost and usage preserved")
     args = parser.parse_args()
@@ -238,6 +259,8 @@ def main():
         ledger.resume_configuration_error()
     if args.resume_rate_limit:
         ledger.resume_rate_limit()
+    if args.resume_provider_error:
+        ledger.resume_provider_error()
     server = BudgetServer(("127.0.0.1", args.port), ledger)
     print(f"Controlled provider proxy ready on loopback; CNY 5 / {args.max_llm_requests} LLM calls maximum", flush=True)
     server.serve_forever()

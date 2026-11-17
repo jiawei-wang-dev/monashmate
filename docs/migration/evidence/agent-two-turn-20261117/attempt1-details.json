@@ -1,0 +1,252 @@
+{
+  "cases": [
+    {
+      "id": "release-v2-transcript",
+      "query": "How can I order an academic transcript?",
+      "result": {
+        "answer": "This question has been referred for human review.",
+        "case_id": "release-v2-transcript",
+        "passed": false,
+        "failure_reasons": [
+          "required_fact_missing",
+          "required_fact_missing",
+          "expected_document_title_missing",
+          "outcome_mismatch",
+          "verification_mismatch"
+        ],
+        "intent": "knowledge_query",
+        "departments": [
+          "academic-affairs"
+        ],
+        "requirements": [
+          "answer_academic-affairs"
+        ],
+        "evidence_ids": null,
+        "document_ids": null,
+        "document_titles": null,
+        "outcome": "needs_human_review",
+        "verification": "HITL",
+        "coverage_complete": true,
+        "citation_valid": true,
+        "scope_violations": 0,
+        "tool_calls": 0,
+        "synthesis_retries": 1,
+        "latency_ms": 3844
+      },
+      "department_calls": 1,
+      "global_calls": 3,
+      "department_result": {
+        "case_id": "release-v2-transcript",
+        "passed": false,
+        "failure_reasons": [
+          "required_fact_missing",
+          "required_fact_missing",
+          "expected_document_title_missing",
+          "outcome_mismatch",
+          "verification_mismatch"
+        ],
+        "intent": "knowledge_query",
+        "departments": [
+          "academic-affairs"
+        ],
+        "requirements": [
+          "answer_academic-affairs"
+        ],
+        "evidence_ids": null,
+        "document_ids": null,
+        "document_titles": null,
+        "outcome": "needs_human_review",
+        "verification": "HITL",
+        "coverage_complete": true,
+        "citation_valid": true,
+        "scope_violations": 0,
+        "tool_calls": 0,
+        "synthesis_retries": 1,
+        "latency_ms": 3844
+      },
+      "execution_trace": {
+        "intent_outcome": "proceed",
+        "route": {
+          "department_ids": [
+            "academic-affairs"
+          ],
+          "department_names": [
+            "教务处"
+          ],
+          "matched_by": "explicit_route_with_policy_validation",
+          "confidence": 1,
+          "reasons": [
+            "explicit_requested_departments"
+          ]
+        },
+        "requirements": [
+          {
+            "key": "answer_academic-affairs",
+            "description": "authoritative answer from explicitly requested department",
+            "required": true,
+            "department_id": "academic-affairs"
+          }
+        ],
+        "department_statuses": {
+          "academic-affairs": "partial"
+        },
+        "evidence_ids": [
+          "EV-2aa5235163377647616961c1bd7ddd0a",
+          "EV-540ab21b6daf1e8182bafda241256c3b",
+          "EV-7267eaa30bcd5ddc86c60a56a6b080dd",
+          "EV-68b9508260917150fe4ca2de7b6891dc",
+          "EV-b5f4794512f29a1292abb30db11e78f1"
+        ],
+        "coverage": {
+          "complete": true,
+          "requirements": [
+            {
+              "key": "answer_academic-affairs",
+              "description": "authoritative answer from explicitly requested department",
+              "required": true,
+              "department_id": "academic-affairs"
+            }
+          ],
+          "satisfied": [
+            "answer_academic-affairs"
+          ],
+          "missing": null,
+          "optional_missing": null,
+          "evidence_by_requirement": {
+            "answer_academic-affairs": [
+              "EV-2aa5235163377647616961c1bd7ddd0a"
+            ]
+          }
+        },
+        "degraded": {
+          "session_unavailable": false,
+          "memory_unavailable": false,
+          "department_partial": true,
+          "trace_unavailable": false,
+          "reasons": [
+            "department_partial"
+          ]
+        },
+        "synthesis_calls": 2,
+        "tool_calls": 0,
+        "verification": {
+          "outcome": "HITL",
+          "passed": false,
+          "score": 0.7,
+          "issues": [
+            {
+              "code": "SYNTHESIS_UNAVAILABLE",
+              "message": "answer generation provider was unavailable",
+              "blocking": true
+            },
+            {
+              "code": "EMPTY_ANSWER_DRAFT",
+              "message": "answer draft has no content or structured claims",
+              "blocking": true
+            }
+          ],
+          "retry_reason": "automatic_verification_exhausted"
+        },
+        "retry": {
+          "synthesis_retries": 1,
+          "department_retries": 0,
+          "last_reason": "synthesis_unavailable"
+        },
+        "final_outcome": "needs_human_review",
+        "events": [
+          {
+            "node": "intent",
+            "outcome": "proceed",
+            "duration": 2231502250
+          },
+          {
+            "node": "route",
+            "outcome": "proceed",
+            "duration": 48208,
+            "attributes": {
+              "department_count": "1",
+              "requirement_count": "1"
+            }
+          },
+          {
+            "node": "memory",
+            "outcome": "success",
+            "duration": 3833,
+            "attributes": {
+              "candidate_count": "0"
+            }
+          },
+          {
+            "node": "department_fanout",
+            "outcome": "partial",
+            "duration": 1610661458,
+            "attributes": {
+              "department_count": "1"
+            }
+          },
+          {
+            "node": "context",
+            "outcome": "success",
+            "duration": 55417,
+            "attributes": {
+              "coverage_complete": "true",
+              "evidence_count": "5"
+            }
+          },
+          {
+            "node": "synthesis",
+            "outcome": "error",
+            "duration": 1263334,
+            "attributes": {
+              "claim_count": "0"
+            }
+          },
+          {
+            "node": "verify",
+            "outcome": "RETRY",
+            "duration": 16417,
+            "attributes": {
+              "issue_count": "2"
+            }
+          },
+          {
+            "node": "retry_synthesis",
+            "outcome": "error",
+            "duration": 839542,
+            "attributes": {
+              "retry": "1"
+            }
+          },
+          {
+            "node": "verify",
+            "outcome": "HITL",
+            "duration": 11542,
+            "attributes": {
+              "issue_count": "2"
+            }
+          },
+          {
+            "node": "finalize",
+            "outcome": "needs_human_review",
+            "duration": 15000
+          }
+        ]
+      }
+    }
+  ],
+  "ranking": null,
+  "Before": {
+    "cases": 7,
+    "recall_at_5": 0,
+    "mrr": 0,
+    "ndcg_at_5": 0
+  },
+  "After": {
+    "cases": 7,
+    "recall_at_5": 0,
+    "mrr": 0,
+    "ndcg_at_5": 0
+  },
+  "CompletedAt": "2026-11-17T04:09:08.508098Z",
+  "error": "approved budget unavailable or halted"
+}

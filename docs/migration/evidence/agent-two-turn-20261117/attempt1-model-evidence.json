@@ -1,0 +1,93 @@
+{
+  "model_gates": [
+    {
+      "gate": "department_llm",
+      "evaluator_version": "campus-controlled-v3",
+      "cases": [
+        {
+          "id": "release-v2-transcript",
+          "passed": false,
+          "provider_calls": 1,
+          "provider_failures": 1,
+          "scope_violations": 0,
+          "latency_ms": 3844,
+          "failure_reasons": [
+            "required_fact_missing",
+            "required_fact_missing",
+            "expected_document_title_missing",
+            "outcome_mismatch",
+            "verification_mismatch",
+            "global_model_timeout_or_error",
+            "required_fact_missing",
+            "required_fact_missing",
+            "expected_document_title_missing",
+            "outcome_mismatch",
+            "verification_mismatch",
+            "department_not_successful",
+            "department_model_timeout_or_error"
+          ]
+        }
+      ],
+      "configuration_sha256": "8a7dbe3715f4d9ba1dfd42202969b73088142a5ac2a1506b8c4f195df6381921",
+      "suite": "campus-release-v3",
+      "suite_version": "v3",
+      "dataset_sha256": "08327358c12566ca1cd6d10d0f23173c8fff99ca542db9ed7859fbaf73983645",
+      "real_provider": true,
+      "provider_calls": 1,
+      "provider_failures": 1,
+      "total": 11,
+      "passed": 0,
+      "scope_violations": 0,
+      "completed_at": "2026-11-17T04:09:08.508098Z"
+    },
+    {
+      "gate": "global_llm",
+      "evaluator_version": "campus-controlled-v3",
+      "cases": [
+        {
+          "id": "release-v2-transcript",
+          "passed": false,
+          "provider_calls": 3,
+          "provider_failures": 2,
+          "scope_violations": 0,
+          "latency_ms": 3844,
+          "failure_reasons": [
+            "required_fact_missing",
+            "required_fact_missing",
+            "expected_document_title_missing",
+            "outcome_mismatch",
+            "verification_mismatch",
+            "global_model_timeout_or_error"
+          ]
+        }
+      ],
+      "configuration_sha256": "6562b7b92ac14c39a06e0422f94beb045e0b8c294f37a46f95367f0a2871241b",
+      "suite": "campus-release-v3",
+      "suite_version": "v3",
+      "dataset_sha256": "08327358c12566ca1cd6d10d0f23173c8fff99ca542db9ed7859fbaf73983645",
+      "real_provider": true,
+      "provider_calls": 3,
+      "provider_failures": 2,
+      "total": 11,
+      "passed": 0,
+      "scope_violations": 0,
+      "completed_at": "2026-11-17T04:09:08.508098Z"
+    },
+    {
+      "gate": "external_reranker",
+      "evaluator_version": "campus-controlled-v3",
+      "cases": null,
+      "configuration_sha256": "3f2a41ad6e75b6ec4387289c29db3bcdc5bf90f031e5549eae57314f756af5b5",
+      "suite": "campus-english-reranker-v1",
+      "suite_version": "v1",
+      "dataset_sha256": "953b575a7a7d7ff89c8686f155b5d8c962506d8bb092e0acd31d6073d67951b6",
+      "real_provider": true,
+      "provider_calls": 0,
+      "provider_failures": 0,
+      "total": 7,
+      "passed": 0,
+      "scope_violations": 0,
+      "completed_at": "2026-11-17T04:09:08.508098Z"
+    }
+  ]
+}

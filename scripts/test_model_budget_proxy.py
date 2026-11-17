@@ -186,3 +186,52 @@ class BudgetTests(unittest.TestCase):
         ledger.reserve("Pro/Qwen/Qwen2.5-7B-Instruct", {"max_tokens": 100})
         ledger.lease.close()
         with self.assertRaises(budget.BudgetError): budget.Ledger(ledger.path, max_llm=300, approve_limit_increase=True)
+
+    def test_gateway_resume_requires_explicit_call_and_preserves_all_usage(self):
+        ledger = self.ledger()
+        reservation = ledger.reserve("Pro/Qwen/Qwen2.5-7B-Instruct", {"max_tokens": 100})
+        ledger.complete("Pro/Qwen/Qwen2.5-7B-Instruct", reservation, 502, {}, 1, {"phase": "connect", "error_type": "URLError"})
+        before = ledger.snapshot()
+        with self.assertRaises(budget.BudgetError): ledger.reserve("BAAI/bge-m3", {})
+        ledger.resume_provider_error()
+        after = ledger.snapshot()
+        for key in ["spent_micro_cny", "llm_requests", "free_requests", "events", "budget_micro_cny", "max_llm_requests"]:
+            self.assertEqual(before[key], after[key])
+        self.assertFalse(after["halted"])
+        self.assertEqual(after["provider_error_resumptions"], 1)
+        with self.assertRaises(budget.BudgetError): ledger.resume_provider_error()
+        reservation = ledger.reserve("Pro/Qwen/Qwen2.5-7B-Instruct", {"max_tokens": 100})
+        ledger.complete("Pro/Qwen/Qwen2.5-7B-Instruct", reservation, 401, {}, 1)
+        with self.assertRaises(budget.BudgetError): ledger.resume_provider_error()
+
+    def test_non_json_gateway_response_preserves_status_and_stops_requests(self):
+        import json
+        import urllib.request
+        import urllib.error
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        calls = []
+        key = "private-local-test-key"
+        class Upstream(BaseHTTPRequestHandler):
+            def log_message(self, *_): pass
+            def do_POST(self):
+                calls.append(1)
+                self.send_response(503)
+                self.end_headers()
+                self.wfile.write(("<html>" + key + " unavailable</html>").encode())
+        upstream = ThreadingHTTPServer(("127.0.0.1", 0), Upstream)
+        ledger = self.ledger()
+        proxy = budget.BudgetServer(("127.0.0.1", 0), ledger, "http://127.0.0.1:" + str(upstream.server_port))
+        for server in [upstream, proxy]:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        body = json.dumps({"model": "Pro/Qwen/Qwen2.5-7B-Instruct", "max_tokens": 100}).encode()
+        for expected in [503, 402]:
+            request = urllib.request.Request("http://127.0.0.1:" + str(proxy.server_port) + "/v1/chat/completions", data=body, headers={"Authorization": "Bearer " + key})
+            with self.assertRaises(urllib.error.HTTPError) as error: urllib.request.urlopen(request)
+            self.assertEqual(error.exception.code, expected)
+            self.assertNotIn(key, error.exception.read().decode())
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(ledger.snapshot()["events"][-1]["status"], 503)
+        self.assertEqual(ledger.snapshot()["events"][-1]["diagnostic"], {"phase": "decode", "upstream_status": 503, "error_type": "JSONDecodeError"})
+        self.assertNotIn(key, ledger.path.read_text())
