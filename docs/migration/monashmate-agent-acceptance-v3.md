@@ -43,3 +43,11 @@ Budget after this attempt: **CNY 0.311579 / 5**, **193 / 300 LLM requests**, **1
 ### Required operator confirmation
 
 The earlier approval covered the new two-turn suite and the request-cap increase. It did not authorise resuming after a new provider failure. In accordance with the stop-on-error/no-automatic-retry rule, further real calls remain stopped. The concrete next action, if approved, is to restart the same loopback proxy with `--max-llm-requests 300 --resume-provider-error`, preserve the same ledger and run a **new complete v3 attempt** without overwriting this failure. Total CNY 5, cumulative 300 LLM calls, 200 free-provider calls, all original Gate thresholds and stop-on-next-error rules stay enforced. No automatic resume has been performed.
+
+## Complete v3 attempt after gateway recovery
+
+All eleven LLM cases and seven reranker cases ran. Functional answers passed 10/11. Strict department and global Gates passed 6/11 and 8/11 respectively. External reranking passed 7/7. The linked follow-up acquired the exact verified source title from the transcript answer, but the model classified it as a clarification response with no pending question. Department generation failed for library, payslip and exchange. Global execution recorded provider deadline failures for exchange and the compound query, although their functional responses passed. Scope violations were zero.
+
+The follow-up guard now reconciles that contradictory classification only when the user has a single permitted topic and no pending clarification or explicit conflicting department. It preserves model confidence and other required slots. Both generation prompts now request short answers while retaining applicable qualifications. Timeouts and acceptance thresholds are unchanged. These final revisions require fresh real evidence.
+
+The ledger is settled at CNY 0.343191, 230/300 LLM calls and 186/200 embedding/reranker calls. This complete attempt consumed 25 embedding/reranker calls. Fourteen remain under the independently enforced 200 ceiling, so a fresh full run has insufficient headroom. No further real requests were made after this attempt.
