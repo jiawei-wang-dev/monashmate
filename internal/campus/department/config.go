@@ -63,6 +63,7 @@ func DefaultModelConfigRegistry() (*ConfigRegistry, error) {
 	}
 	for id, cfg := range registry.configs {
 		cfg.GenerateSummary = true
+		cfg.RefundStatusEnabled = id == fact.DepartmentCWC
 		registry.configs[id] = cfg
 	}
 	return registry, nil

@@ -154,6 +154,7 @@ func buildFinalResult(state CampusGraphState) CampusFinalResult {
 	if strings.TrimSpace(result.Answer) == "" {
 		result.Answer = "I could not find enough verified information to answer."
 	}
+	renderRefundStatus(state, &result)
 	result.Trace.Verification = result.Verification
 	result.Trace.FinalOutcome = result.Outcome
 	return result

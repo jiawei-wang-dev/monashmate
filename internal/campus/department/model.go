@@ -24,6 +24,7 @@ var (
 )
 
 type DepartmentConfig struct {
+	RefundStatusEnabled    bool
 	GenerateSummary        bool
 	DepartmentID           fact.DepartmentID
 	Name                   string
@@ -39,6 +40,7 @@ type DepartmentConfig struct {
 }
 
 type DepartmentTask struct {
+	RefundStatusLookup  bool
 	TaskID              string
 	DepartmentID        fact.DepartmentID
 	UserID              string
@@ -142,6 +144,7 @@ type BusinessTrace struct {
 }
 
 type DepartmentResult struct {
+	RefundStatus        string                      `json:"-"`
 	SummaryGenerated    bool                        `json:"summary_generated"`
 	SummaryEvidenceIDs  []evidence.EvidenceID       `json:"summary_evidence_ids,omitempty"`
 	DepartmentID        fact.DepartmentID           `json:"department_id"`

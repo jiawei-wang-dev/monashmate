@@ -84,7 +84,7 @@ func buildCampusRuntime(
 	if err != nil {
 		return campusRuntimeComponents{}, err
 	}
-	runner, err := department.NewRunner(configs, tools, retriever, evidenceProcessor, contextAssembler, chatModel)
+	runner, err := department.NewRunner(configs, tools, retriever, evidenceProcessor, contextAssembler, chatModel, department.MySQLRefundStatusReader{DB: db})
 	if err != nil {
 		return campusRuntimeComponents{}, err
 	}

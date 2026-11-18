@@ -35,6 +35,11 @@ func (r *Runtime) routeNode(ctx context.Context, _ nodeSignal) (nodeSignal, erro
 	}
 	proposal := explicitRouteProposal(snapshot.StructuredInput.RequestedDepartments)
 	if len(proposal.Departments) == 0 {
+		if ids := refundWorkflowDepartments(snapshot.RawQuery); len(ids) > 0 {
+			proposal = explicitRouteProposal(ids)
+		}
+	}
+	if len(proposal.Departments) == 0 {
 		proposal = followUpRoute(snapshot)
 	}
 	if len(proposal.Departments) == 0 && r.config.PreferCorroboratedTopicRoute &&
@@ -56,6 +61,10 @@ func (r *Runtime) routeNode(ctx context.Context, _ nodeSignal) (nodeSignal, erro
 			proposal.Reasons = append(proposal.Reasons, "route_model_unavailable", "deterministic_policy_fallback")
 		}
 	}
+	if refundStatusRequested(snapshot.RawQuery) {
+		proposal.Departments = uniqueDepartments(append(proposal.Departments, fact.DepartmentCWC))
+		proposal.Requirements = ensureRequestedDepartmentRequirements(proposal.Requirements, proposal.Departments)
+	}
 	requirements := mergeRequirementTemplate(snapshot.Intent, proposal.Requirements)
 	requirements = ensureRequestedDepartmentRequirements(requirements, snapshot.StructuredInput.RequestedDepartments)
 	route, tasks, skills := r.validateAndBuildRoute(snapshot, proposal, requirements)
@@ -70,8 +79,9 @@ func (r *Runtime) routeNode(ctx context.Context, _ nodeSignal) (nodeSignal, erro
 		attribute.Int("requirement_count", len(requirements)))
 	return nodeSignal{}, compose.ProcessState[*CampusGraphState](ctx, func(_ context.Context, state *CampusGraphState) error {
 		state.Intent = snapshot.Intent
-		state.CoverageRequirements = requirements
 		state.DepartmentTasks = tasks
+		state.CoverageRequirements = requirements
+		state.CoverageRequirements = policyRequirementsForTasks(*state)
 		state.ResolvedSkills = skills
 		state.Route = &route
 		state.TraceMetadata.IntentOutcome = string(state.Intent.Decision)
@@ -296,7 +306,8 @@ func (r *Runtime) validateAndBuildRoute(
 		}
 		config := configs[departmentID]
 		tasks = append(tasks, department.DepartmentTask{TaskID: stableTaskID(state.RequestID, departmentID),
-			DepartmentID: departmentID, UserID: state.Principal.UserID, Principal: state.Principal,
+			RefundStatusLookup: departmentID == fact.DepartmentCWC && refundStatusQuestion.MatchString(strings.TrimSpace(scopedDepartmentQuery(state, route.DepartmentIDs, departmentID))),
+			DepartmentID:       departmentID, UserID: state.Principal.UserID, Principal: state.Principal,
 			Query: scopedDepartmentQuery(state, route.DepartmentIDs, departmentID), RequirementKeys: uniqueStrings(keys), StructuredSlots: cloneStrings(state.Slots),
 			AllowedDepartments: append([]fact.DepartmentID(nil), route.DepartmentIDs...), AsOf: state.AsOf,
 			TraceID: traceID, ExecutionMode: string(state.ExecutionMode),

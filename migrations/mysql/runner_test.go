@@ -16,6 +16,7 @@ import (
 
 	internalmysql "github.com/go-sql-driver/mysql"
 	campusauth "github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/department"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
 )
 
@@ -24,8 +25,8 @@ func TestListReturnsOrderedCampusMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
-	if len(migrations) != 11 {
-		t.Fatalf("migration count = %d, want 11", len(migrations))
+	if len(migrations) != 12 {
+		t.Fatalf("migration count = %d, want 12", len(migrations))
 	}
 	if migrations[0].Version != "0001_campus_fact_plane.up.sql" ||
 		migrations[1].Version != "0002_seed_campus_departments.up.sql" ||
@@ -193,12 +194,13 @@ func TestApplyFromCleanDatabaseAndRepeat(t *testing.T) {
 		WHERE table_schema = DATABASE() AND table_name = 'phase1_legacy_sentinel'`).Scan(&sentinelCount); err != nil {
 		t.Fatalf("count legacy sentinel: %v", err)
 	}
-	if migrationCount != 11 || departmentCount != len(fact.FrozenDepartments()) || sentinelCount != 1 {
+	if migrationCount != 12 || departmentCount != len(fact.FrozenDepartments()) || sentinelCount != 1 {
 		t.Fatalf("migrations=%d departments=%d sentinel=%d", migrationCount, departmentCount, sentinelCount)
 	}
 	testCampusForeignKeys(t, ctx, db)
 	testFactRepositoryTransactions(t, ctx, db)
 	testAuthRepositoryAndPermissionReload(t, ctx, db)
+	testRefundProjectionOwnership(t, ctx, db)
 }
 
 func testCampusForeignKeys(t *testing.T, ctx context.Context, db *sql.DB) {
@@ -530,6 +532,7 @@ func resetCampusSchema(t *testing.T, ctx context.Context, db *sql.DB) {
 		"DROP TABLE IF EXISTS campus_business_traces",
 		"DROP TABLE IF EXISTS campus_memories",
 		"DROP TABLE IF EXISTS campus_user_department_scopes",
+		"DROP TABLE IF EXISTS campus_refund_status_projection",
 		"DROP TABLE IF EXISTS campus_users",
 		"DROP TABLE IF EXISTS campus_document_relations",
 		"DROP TABLE IF EXISTS campus_chunks",
@@ -544,5 +547,30 @@ func resetCampusSchema(t *testing.T, ctx context.Context, db *sql.DB) {
 		if _, err := db.ExecContext(ctx, statement); err != nil {
 			t.Fatalf("reset schema with %q: %v", statement, err)
 		}
+	}
+}
+
+func testRefundProjectionOwnership(t *testing.T, ctx context.Context, db *sql.DB) {
+	t.Helper()
+	if _, err := db.ExecContext(ctx, `INSERT INTO campus_users
+		(id, username, display_name, password_hash, role, status, created_at, updated_at)
+		VALUES ('refund-owner','refund-owner','owner','fixture','student','active',NOW(),NOW()),
+		       ('refund-other','refund-other','other','fixture','student','active',NOW(),NOW())`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, "INSERT INTO campus_refund_status_projection (user_id,status) VALUES ('refund-owner','paid')"); err != nil {
+		t.Fatal(err)
+	}
+	reader := department.MySQLRefundStatusReader{DB: db}
+	for owner, want := range map[string]string{"refund-owner": "paid", "refund-other": "not_found"} {
+		if status, err := reader.LatestRefundStatus(ctx, owner); err != nil || status != want {
+			t.Fatalf("owner=%q status=%q err=%v", owner, status, err)
+		}
+	}
+	if _, err := db.ExecContext(ctx, "UPDATE campus_users SET status='disabled' WHERE id='refund-owner'"); err != nil {
+		t.Fatal(err)
+	}
+	if status, err := reader.LatestRefundStatus(ctx, "refund-owner"); err != nil || status != "not_found" {
+		t.Fatalf("disabled status=%q err=%v", status, err)
 	}
 }

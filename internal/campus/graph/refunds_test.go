@@ -1,0 +1,66 @@
+package campusgraph
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/department"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
+)
+
+func TestRefundWorkflowKeepsVerifiedPolicyOnLookupFailure(t *testing.T) {
+	query := "How can I order an academic transcript and where is my refund?"
+	ids := refundWorkflowDepartments(query)
+	if len(ids) != 2 || refundStatusRequested("Can I get a refund for overpaid course fees?") {
+		t.Fatal("personal status and general policy were not separated")
+	}
+	finance := department.DepartmentTask{DepartmentID: fact.DepartmentCWC, TaskID: "finance", RefundStatusLookup: true}
+	state := CampusGraphState{DepartmentTasks: []department.DepartmentTask{{DepartmentID: fact.DepartmentJWC, TaskID: "academic"}, finance}}
+	if !refundStatusQuestion.MatchString(scopedDepartmentQuery(CampusGraphState{RawQuery: query}, ids, fact.DepartmentCWC)) {
+		t.Fatal("finance task did not receive its own clause")
+	}
+	result := CampusFinalResult{Outcome: OutcomeAnswered, Answer: "Order online. [E1]", Citations: []Citation{{DisplayID: "E1"}}, Verification: VerificationResult{Passed: true}}
+	renderRefundStatus(state, &result)
+	if result.Outcome != OutcomeLimited || result.Verification.Passed || len(result.Citations) != 1 || !strings.Contains(result.Answer, "Order online. [E1]") || !strings.Contains(result.Answer, "could not confirm") {
+		t.Fatalf("verified policy was lost: %+v", result)
+	}
+}
+
+func TestStandaloneRefundStatusRunsWithoutIntentOrSynthesisModels(t *testing.T) {
+	intent := intentModelFunc(func(context.Context, IntentModelInput) (IntentProposal, error) {
+		t.Fatal("intent model was called")
+		return IntentProposal{}, nil
+	})
+	route := routeModelFunc(func(context.Context, RouteModelInput) (RouteProposal, error) {
+		t.Fatal("route model was called")
+		return RouteProposal{}, nil
+	})
+	synth := synthesisModelFunc(func(context.Context, SynthesisInput) (AnswerDraft, error) {
+		t.Fatal("synthesis model was called")
+		return AnswerDraft{}, nil
+	})
+	calls := 0
+	fanout := fanoutFunc(func(_ context.Context, tasks []department.DepartmentTask) (department.FanoutResult, error) {
+		calls++
+		if len(tasks) != 1 || !tasks[0].RefundStatusLookup || tasks[0].DepartmentID != fact.DepartmentCWC {
+			t.Fatalf("wrong task: %+v", tasks)
+		}
+		return department.FanoutResult{Status: department.FanoutSuccess, Results: []department.DepartmentResult{{DepartmentID: tasks[0].DepartmentID, TaskID: tasks[0].TaskID, Status: department.StatusSuccess, RefundStatus: "paid"}}}, nil
+	})
+	runtime := newTestRuntime(t, intent, route, nil, fanout, synth, &testSessionService{}, GlobalRetryBudget{})
+	request := testRequest()
+	request.RawQuery = "Where is my refund?"
+	request.Principal.Role = auth.RoleStudent
+	request.Principal.DepartmentScope = auth.NewDepartmentScope(true, nil)
+	result, err := runtime.Run(context.Background(), request)
+	if err != nil || result.Outcome != OutcomeAnswered || !result.Verification.Passed || !strings.Contains(result.Answer, "**paid**") || calls != 1 || len(result.Citations) != 0 {
+		t.Fatalf("result=%+v err=%v calls=%d", result, err, calls)
+	}
+	request.Principal.DepartmentScope = auth.NewDepartmentScope(false, []fact.DepartmentID{fact.DepartmentJWC})
+	result, err = runtime.Run(context.Background(), request)
+	if err != nil || result.Outcome != OutcomeFallback || calls != 1 {
+		t.Fatalf("restricted user reached finance: %+v %v", result, err)
+	}
+}

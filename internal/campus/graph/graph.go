@@ -342,7 +342,13 @@ func (r *Runtime) intentNode(ctx context.Context, request Request) (nodeSignal, 
 		input.SessionTopic = ""
 	}
 	modelCtx, cancelModel := context.WithTimeout(ctx, 5*time.Second)
-	proposal, err := r.intentModel.Recognize(modelCtx, input)
+	var proposal IntentProposal
+	var err error
+	if ids := refundWorkflowDepartments(input.Query); refundStatusQuestion.MatchString(strings.TrimSpace(input.Query)) && len(ids) == 1 {
+		proposal = IntentProposal{Type: IntentKnowledgeQuery, Confidence: 1, ReasonCode: "explicit_refund_status"}
+	} else {
+		proposal, err = r.intentModel.Recognize(modelCtx, input)
+	}
 	timedOut := errors.Is(err, context.DeadlineExceeded) || modelCtx.Err() == context.DeadlineExceeded
 	cancelModel()
 	if timedOut && ctx.Err() == nil && (len(detectCampusDepartments(input.Query)) > 0 ||

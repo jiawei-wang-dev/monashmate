@@ -24,6 +24,7 @@ import (
 )
 
 type Runner struct {
+	refunds   RefundStatusReader
 	configs   *ConfigRegistry
 	tools     *ToolRegistry
 	retriever Retriever
@@ -39,11 +40,16 @@ func NewRunner(
 	evidence EvidenceProcessor,
 	contextAssembler ContextAssembler,
 	chatModel model.ToolCallingChatModel,
+	refundReaders ...RefundStatusReader,
 ) (*Runner, error) {
 	if configs == nil || retriever == nil || evidence == nil || contextAssembler == nil {
 		return nil, fmt.Errorf("%w: configs, retrieval, evidence, and context assembler are required", ErrInvalidConfig)
 	}
-	return &Runner{configs: configs, tools: tools, retriever: retriever, evidence: evidence,
+	var refunds RefundStatusReader
+	if len(refundReaders) > 0 {
+		refunds = refundReaders[0]
+	}
+	return &Runner{refunds: refunds, configs: configs, tools: tools, retriever: retriever, evidence: evidence,
 		context: contextAssembler, model: chatModel}, nil
 }
 
@@ -83,6 +89,9 @@ func (r *Runner) Run(ctx context.Context, task DepartmentTask) (result Departmen
 		span.End()
 	}()
 
+	if task.RefundStatusLookup {
+		return r.lookupRefund(runContext, task, config, result), nil
+	}
 	retrievalResponse, err := r.retriever.Retrieve(runContext, retrieval.Request{Query: task.Query,
 		AllowedDepartments: []fact.DepartmentID{task.DepartmentID}, AsOf: task.AsOf, Mode: config.RetrievalMode})
 	if err != nil {

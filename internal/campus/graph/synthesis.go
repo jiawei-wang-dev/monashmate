@@ -24,6 +24,13 @@ func (r *Runtime) synthesisNode(ctx context.Context, _ nodeSignal) (nodeSignal, 
 		span.SetAttributes(attribute.String("outcome", outcome))
 		span.End()
 	}()
+	var lookupOnly bool
+	if err := compose.ProcessState[*CampusGraphState](ctx, func(_ context.Context, state *CampusGraphState) error {
+		lookupOnly = refundLookupOnly(*state)
+		return nil
+	}); err != nil || lookupOnly {
+		return nodeSignal{}, err
+	}
 	input, err := synthesisInput(ctx)
 	if err != nil {
 		return nodeSignal{}, err
@@ -94,6 +101,19 @@ func synthesisInput(ctx context.Context) (SynthesisInput, error) {
 	err := compose.ProcessState[*CampusGraphState](ctx, func(_ context.Context, state *CampusGraphState) error {
 		input = SynthesisInput{Question: state.RawQuery, Intent: state.Intent, Context: state.ContextBundle,
 			Requirements: append([]evidence.CoverageRequirement(nil), state.CoverageRequirements...)}
+		for _, task := range state.DepartmentTasks {
+			if task.RefundStatusLookup {
+				var questions []string
+				for _, policyTask := range state.DepartmentTasks {
+					if !policyTask.RefundStatusLookup {
+						questions = append(questions, policyTask.Query)
+					}
+				}
+				input.Question = strings.Join(questions, "; ")
+				input.Context.Query.Content = input.Question
+				break
+			}
+		}
 		input.DepartmentSummaries = validatedDepartmentSummaries(state.DepartmentResults, state.AggregatedEvidence.CitationAllowlist)
 		for id := range state.AggregatedEvidence.CitationAllowlist {
 			input.AllowedEvidenceIDs = append(input.AllowedEvidenceIDs, id)

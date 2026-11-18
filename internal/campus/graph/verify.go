@@ -52,6 +52,16 @@ func (r *Runtime) verifyCurrentState(ctx context.Context) (VerificationResult, e
 	}); err != nil {
 		return VerificationResult{}, err
 	}
+	var lookupOnly bool
+	if err := compose.ProcessState[*CampusGraphState](ctx, func(_ context.Context, state *CampusGraphState) error {
+		lookupOnly = refundLookupOnly(*state)
+		return nil
+	}); err != nil {
+		return VerificationResult{}, err
+	}
+	if lookupOnly {
+		return VerificationResult{Outcome: VerificationLimited}, nil
+	}
 	result := r.verifySnapshot(ctx, snapshot)
 	span.SetAttributes(attribute.String("outcome", string(result.Outcome)), attribute.Int("issue_count", len(result.Issues)))
 	if err := compose.ProcessState[*CampusGraphState](ctx, func(_ context.Context, state *CampusGraphState) error {
