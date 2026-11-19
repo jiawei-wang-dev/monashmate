@@ -67,6 +67,9 @@ func (r *Runner) Run(ctx context.Context, task DepartmentTask) (result Departmen
 		}
 		return r.finishError(result, started, status, stop, errorCode(err), err), err
 	}
+	if _, err := ValidateCapability(task); err != nil {
+		return r.finishError(result, started, StatusDenied, StopScopeDenied, "CAPABILITY_DENIED", err), err
+	}
 	runContext, cancel := context.WithTimeout(ctx, config.Timeout)
 	defer cancel()
 	runContext, span := observability.StartSpan(runContext, "campus.department.run",
@@ -89,7 +92,7 @@ func (r *Runner) Run(ctx context.Context, task DepartmentTask) (result Departmen
 		span.End()
 	}()
 
-	if task.RefundStatusLookup {
+	if task.OperationID() == GetMyRefundStatus {
 		return r.lookupRefund(runContext, task, config, result), nil
 	}
 	retrievalResponse, err := r.retriever.Retrieve(runContext, retrieval.Request{Query: task.Query,

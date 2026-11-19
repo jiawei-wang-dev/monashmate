@@ -306,8 +306,8 @@ func (r *Runtime) validateAndBuildRoute(
 		}
 		config := configs[departmentID]
 		tasks = append(tasks, department.DepartmentTask{TaskID: stableTaskID(state.RequestID, departmentID),
-			RefundStatusLookup: departmentID == fact.DepartmentCWC && refundStatusQuestion.MatchString(strings.TrimSpace(scopedDepartmentQuery(state, route.DepartmentIDs, departmentID))),
-			DepartmentID:       departmentID, UserID: state.Principal.UserID, Principal: state.Principal,
+			Operation:    plannedOperation(state, route.DepartmentIDs, departmentID),
+			DepartmentID: departmentID, UserID: state.Principal.UserID, Principal: state.Principal,
 			Query: scopedDepartmentQuery(state, route.DepartmentIDs, departmentID), RequirementKeys: uniqueStrings(keys), StructuredSlots: cloneStrings(state.Slots),
 			AllowedDepartments: append([]fact.DepartmentID(nil), route.DepartmentIDs...), AsOf: state.AsOf,
 			TraceID: traceID, ExecutionMode: string(state.ExecutionMode),

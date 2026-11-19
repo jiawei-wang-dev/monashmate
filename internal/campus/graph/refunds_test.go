@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/auth"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/department"
@@ -44,10 +45,10 @@ func TestStandaloneRefundStatusRunsWithoutIntentOrSynthesisModels(t *testing.T) 
 	calls := 0
 	fanout := fanoutFunc(func(_ context.Context, tasks []department.DepartmentTask) (department.FanoutResult, error) {
 		calls++
-		if len(tasks) != 1 || !tasks[0].RefundStatusLookup || tasks[0].DepartmentID != fact.DepartmentCWC {
+		if len(tasks) != 1 || tasks[0].OperationID() != department.GetMyRefundStatus || tasks[0].DepartmentID != fact.DepartmentCWC {
 			t.Fatalf("wrong task: %+v", tasks)
 		}
-		return department.FanoutResult{Status: department.FanoutSuccess, Results: []department.DepartmentResult{{DepartmentID: tasks[0].DepartmentID, TaskID: tasks[0].TaskID, Status: department.StatusSuccess, RefundStatus: "paid"}}}, nil
+		return department.FanoutResult{Status: department.FanoutSuccess, Results: []department.DepartmentResult{{DepartmentID: tasks[0].DepartmentID, TaskID: tasks[0].TaskID, Status: department.StatusSuccess, RefundStatus: "paid", Business: &department.BusinessResult{Operation: department.GetMyRefundStatus, TaskID: tasks[0].TaskID, OwnerID: tasks[0].Principal.UserID, Source: "finance_projection", ObservedAt: time.Now().UTC(), Status: "paid"}}}}, nil
 	})
 	runtime := newTestRuntime(t, intent, route, nil, fanout, synth, &testSessionService{}, GlobalRetryBudget{})
 	request := testRequest()
@@ -67,6 +68,13 @@ func TestStandaloneRefundStatusRunsWithoutIntentOrSynthesisModels(t *testing.T) 
 
 func TestRefundDemoIsLabelledAndUsesAUDCents(t *testing.T) {
 	state := CampusGraphState{DepartmentTasks: []department.DepartmentTask{{TaskID: "demo", DepartmentID: fact.DepartmentCWC, RefundStatusLookup: true}}, DepartmentResults: []department.DepartmentResult{{TaskID: "demo", DepartmentID: fact.DepartmentCWC, Status: department.StatusSuccess, RefundStatus: "paid", RefundDemo: &department.RefundDemo{Reference: "DEMO-TEST", AmountMinor: 125050, Currency: "AUD", Scenario: "Synthetic example", SourceURL: "https://www.monash.edu/students/admin/fees/refunds-remission-credit/apply-refund"}}}}
+	state.DepartmentTasks[0].Principal = auth.Principal{UserID: "demo-owner", Role: auth.RoleStudent, DepartmentScope: auth.NewDepartmentScope(true, nil)}
+	state.DepartmentTasks[0].AllowedDepartments = []fact.DepartmentID{fact.DepartmentCWC}
+	state.DepartmentTasks[0].ExecutionMode = "online"
+	demo := state.DepartmentResults[0].RefundDemo
+	demo.UserID = "demo-owner"
+	demo.Status = "paid"
+	state.DepartmentResults[0].Business = &department.BusinessResult{Operation: department.GetMyRefundStatus, TaskID: "demo", OwnerID: "demo-owner", Source: "local_demo", ObservedAt: time.Now().UTC(), Status: "paid", Demo: demo}
 	result := CampusFinalResult{}
 	renderRefundStatus(state, &result)
 	for _, text := range []string{"DEMO DATA", "AUD $1250.50", "fictional", "DEMO-TEST", "monash.edu"} {

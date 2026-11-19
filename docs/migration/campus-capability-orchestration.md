@@ -1,0 +1,9 @@
+# Campus capability orchestration
+
+The server owns the capability catalogue in department/capabilities.go. Every department supports search_policy. Student Finance additionally supports get_my_refund_status. Capability definitions declare execution type, deadline, owner-only access and replay policy. Runner validates each task against this catalogue and the current principal before execution.
+
+Graph routing now emits an explicit operation for each department task. TaskPlan rejects empty or duplicate task identities and unknown operations before fanout. Per-task authorization is enforced by Runner so successful departments can complete alongside a denied or unavailable task. Historical in-process callers using the refund boolean remain compatible. The original query and requirement keys remain attached to each task. The current scheduler executes independent tasks concurrently with the existing department limit. Dependent operations require a future scheduler extension.
+
+BusinessResult records operation, task identity, authenticated owner, source, observation time and enumerated status. Refund outputs use this envelope. Business results remain excluded from serialized traces and model prompts. The graph Verify step and response renderer share ValidateBusinessResult, checking source, ownership, time, department, execution mode and status. Demo results additionally require matching owner/status, AUD cents, DEMO reference and the approved Monash source link. Policy claims continue through the existing evidence and semantic verifier.
+
+No external model requests are required for the fixed refund lookup. Policy retrieval, optional department generation, ReAct for configured tools and partial-success behavior remain available. The preview retains the labelled three-account AUD demo fixtures.

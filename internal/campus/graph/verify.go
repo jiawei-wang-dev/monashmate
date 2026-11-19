@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/cloudwego/eino/compose"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/department"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/evidence"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/fact"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/observability"
@@ -53,16 +54,40 @@ func (r *Runtime) verifyCurrentState(ctx context.Context) (VerificationResult, e
 		return VerificationResult{}, err
 	}
 	var lookupOnly bool
+	var businessTasks []department.DepartmentTask
+	var businessResults []department.DepartmentResult
 	if err := compose.ProcessState[*CampusGraphState](ctx, func(_ context.Context, state *CampusGraphState) error {
 		lookupOnly = refundLookupOnly(*state)
+		businessTasks = cloneTasks(state.DepartmentTasks)
+		businessResults = append([]department.DepartmentResult(nil), state.DepartmentResults...)
 		return nil
 	}); err != nil {
 		return VerificationResult{}, err
 	}
+	var result VerificationResult
 	if lookupOnly {
-		return VerificationResult{Outcome: VerificationLimited}, nil
+		result = VerificationResult{Outcome: VerificationPass, Passed: true, Score: 1}
+	} else {
+		result = r.verifySnapshot(ctx, snapshot)
 	}
-	result := r.verifySnapshot(ctx, snapshot)
+	for _, task := range businessTasks {
+		if task.OperationID() == department.SearchPolicy {
+			continue
+		}
+		confirmed := false
+		for _, output := range businessResults {
+			if department.ValidateBusinessResult(task, output, time.Now().UTC()) {
+				confirmed = true
+			}
+		}
+		if !confirmed {
+			result.Passed = false
+			if result.Outcome == VerificationPass {
+				result.Outcome = VerificationLimited
+			}
+			result.Issues = append(result.Issues, blockingIssue("BUSINESS_RESULT_UNVERIFIED", "business lookup could not be verified", "", ""))
+		}
+	}
 	span.SetAttributes(attribute.String("outcome", string(result.Outcome)), attribute.Int("issue_count", len(result.Issues)))
 	if err := compose.ProcessState[*CampusGraphState](ctx, func(_ context.Context, state *CampusGraphState) error {
 		state.Verification = result

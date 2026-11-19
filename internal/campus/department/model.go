@@ -40,6 +40,9 @@ type DepartmentConfig struct {
 }
 
 type DepartmentTask struct {
+	Operation Operation
+	// RefundStatusLookup supports historical in-process task callers.
+
 	RefundStatusLookup  bool
 	TaskID              string
 	DepartmentID        fact.DepartmentID
@@ -144,6 +147,7 @@ type BusinessTrace struct {
 }
 
 type DepartmentResult struct {
+	Business            *BusinessResult             `json:"-"`
 	RefundDemo          *RefundDemo                 `json:"-"`
 	RefundStatus        string                      `json:"-"`
 	SummaryGenerated    bool                        `json:"summary_generated"`

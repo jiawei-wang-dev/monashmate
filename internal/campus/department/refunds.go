@@ -49,6 +49,11 @@ func (r *Runner) lookupRefund(ctx context.Context, task DepartmentTask, config D
 			}
 		}
 	}
+	source := "finance_projection"
+	if result.RefundDemo != nil {
+		source = "local_demo"
+	}
+	result.Business = &BusinessResult{Operation: GetMyRefundStatus, TaskID: task.TaskID, OwnerID: task.Principal.UserID, Source: source, ObservedAt: time.Now().UTC(), Status: outcome, Demo: result.RefundDemo}
 	result.RefundStatus = outcome
 	result.Status, result.StopReason = StatusSuccess, StopCompleted
 	if outcome == "unavailable" || outcome == "not_found" || outcome == "denied" {

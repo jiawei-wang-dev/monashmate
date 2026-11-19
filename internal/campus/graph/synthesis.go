@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/cloudwego/eino/compose"
+	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/department"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/evidence"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/observability"
 	metrics "github.com/jiawei-wang-dev/WatchOps-Lite/internal/observability/metrics"
@@ -102,10 +103,10 @@ func synthesisInput(ctx context.Context) (SynthesisInput, error) {
 		input = SynthesisInput{Question: state.RawQuery, Intent: state.Intent, Context: state.ContextBundle,
 			Requirements: append([]evidence.CoverageRequirement(nil), state.CoverageRequirements...)}
 		for _, task := range state.DepartmentTasks {
-			if task.RefundStatusLookup {
+			if task.OperationID() == department.GetMyRefundStatus {
 				var questions []string
 				for _, policyTask := range state.DepartmentTasks {
-					if !policyTask.RefundStatusLookup {
+					if policyTask.OperationID() != department.GetMyRefundStatus {
 						questions = append(questions, policyTask.Query)
 					}
 				}

@@ -32,9 +32,9 @@ type StrategyVersions struct {
 }
 
 func DefaultStrategyVersions() StrategyVersions {
-	return StrategyVersions{Intent: "campus-intent-v5", Route: "campus-route-v4",
+	return StrategyVersions{Intent: "campus-intent-v5", Route: "campus-route-v5",
 		Retrieval: "campus-hybrid-v1", Evidence: "campus-evidence-v1",
-		DepartmentSkill: "campus-department-v3", Synthesis: "campus-synthesis-v5", Verify: "campus-verify-v1"}
+		DepartmentSkill: "campus-department-v4", Synthesis: "campus-synthesis-v5", Verify: "campus-verify-v2"}
 }
 
 type PrincipalSnapshot struct {

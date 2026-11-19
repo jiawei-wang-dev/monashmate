@@ -33,6 +33,9 @@ func NewFanout(runner DepartmentRunner, config FanoutConfig) (*Fanout, error) {
 }
 
 func (f *Fanout) Run(ctx context.Context, tasks []DepartmentTask) (FanoutResult, error) {
+	if err := (TaskPlan{Tasks: tasks}).Validate(); err != nil {
+		return FanoutResult{}, err
+	}
 	started := time.Now()
 	result := FanoutResult{Results: make([]DepartmentResult, len(tasks))}
 	runContext, cancel := context.WithTimeout(ctx, f.config.GlobalTimeout)

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/department"
 	"github.com/jiawei-wang-dev/WatchOps-Lite/internal/campus/evidence"
@@ -42,7 +43,7 @@ func policyRequirementsForTasks(state CampusGraphState) []evidence.CoverageRequi
 	for _, requirement := range state.CoverageRequirements {
 		lookup := false
 		for _, task := range state.DepartmentTasks {
-			if task.RefundStatusLookup && requirement.DepartmentID == task.DepartmentID {
+			if task.OperationID() == department.GetMyRefundStatus && requirement.DepartmentID == task.DepartmentID {
 				lookup = true
 			}
 		}
@@ -54,7 +55,7 @@ func policyRequirementsForTasks(state CampusGraphState) []evidence.CoverageRequi
 }
 
 func refundLookupOnly(state CampusGraphState) bool {
-	return len(state.DepartmentTasks) == 1 && state.DepartmentTasks[0].RefundStatusLookup
+	return len(state.DepartmentTasks) == 1 && state.DepartmentTasks[0].OperationID() == department.GetMyRefundStatus
 }
 
 const refundStatusUnavailable = "I could not confirm your refund status. Check your student account or contact Student Finance."
@@ -68,21 +69,21 @@ func markRefundUnavailable(result *CampusFinalResult) {
 
 func renderRefundStatus(state CampusGraphState, result *CampusFinalResult) {
 	for _, task := range state.DepartmentTasks {
-		if !task.RefundStatusLookup || task.DepartmentID != fact.DepartmentCWC {
+		if task.OperationID() != department.GetMyRefundStatus || task.DepartmentID != fact.DepartmentCWC {
 			continue
 		}
 		message := refundStatusUnavailable
 		confirmed := false
 		for _, dept := range state.DepartmentResults {
-			if dept.TaskID != task.TaskID || dept.DepartmentID != task.DepartmentID || dept.Status != department.StatusSuccess {
+			if !department.ValidateBusinessResult(task, dept, time.Now().UTC()) {
 				continue
 			}
-			switch dept.RefundStatus {
+			switch dept.Business.Status {
 			case "pending", "processing", "paid", "declined":
-				message = "Your latest refund status in the Student Finance system is **" + dept.RefundStatus + "**."
+				message = "Your latest refund status in the Student Finance system is **" + dept.Business.Status + "**."
 				confirmed = true
-				if demo := dept.RefundDemo; demo != nil {
-					message = fmt.Sprintf("**DEMO DATA — fictional Monash Australia refund.**\n\nReference: %s\nAmount: **AUD $%d.%02d**\nStatus: **%s**\nScenario: %s\n\nThis is a local preview record, not a real Monash payment or eligibility decision.\n\n[Monash refund information](%s)", demo.Reference, demo.AmountMinor/100, demo.AmountMinor%100, dept.RefundStatus, demo.Scenario, demo.SourceURL)
+				if demo := dept.Business.Demo; demo != nil {
+					message = fmt.Sprintf("**DEMO DATA — fictional Monash Australia refund.**\n\nReference: %s\nAmount: **AUD $%d.%02d**\nStatus: **%s**\nScenario: %s\n\nThis is a local preview record, not a real Monash payment or eligibility decision.\n\n[Monash refund information](%s)", demo.Reference, demo.AmountMinor/100, demo.AmountMinor%100, dept.Business.Status, demo.Scenario, demo.SourceURL)
 				}
 			}
 		}
@@ -104,4 +105,11 @@ func renderRefundStatus(state CampusGraphState, result *CampusFinalResult) {
 		result.Answer = strings.TrimSpace(result.Answer + "\n\n" + refundStatusUnavailable)
 		markRefundUnavailable(result)
 	}
+}
+
+func plannedOperation(state CampusGraphState, accepted []fact.DepartmentID, id fact.DepartmentID) department.Operation {
+	if id == fact.DepartmentCWC && refundStatusQuestion.MatchString(strings.TrimSpace(scopedDepartmentQuery(state, accepted, id))) {
+		return department.GetMyRefundStatus
+	}
+	return department.SearchPolicy
 }
