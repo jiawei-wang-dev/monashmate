@@ -36,7 +36,7 @@ func (r *Runtime) synthesisNode(ctx context.Context, _ nodeSignal) (nodeSignal, 
 	if err != nil {
 		return nodeSignal{}, err
 	}
-	modelCtx, cancelModel := context.WithTimeout(ctx, 8*time.Second)
+	modelCtx, cancelModel := r.nodeContext(ctx, 0.16, 7*time.Second)
 	generator, err := r.replaySynthesisModel(ctx)
 	if err != nil {
 		cancelModel()

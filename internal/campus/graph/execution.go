@@ -107,7 +107,9 @@ func (r *Runtime) departmentFanoutNode(ctx context.Context, _ nodeSignal) (paral
 	}); err != nil {
 		return parallelSignal{}, err
 	}
-	result, err := r.fanout.Run(ctx, tasks)
+	child, cancel := r.nodeContext(ctx, 0.36, 15*time.Second)
+	result, err := r.fanout.Run(child, tasks)
+	cancel()
 	if err != nil && ctx.Err() != nil {
 		return parallelSignal{}, ctx.Err()
 	}

@@ -68,7 +68,9 @@ func (r *Runtime) verifyCurrentState(ctx context.Context) (VerificationResult, e
 	if lookupOnly {
 		result = VerificationResult{Outcome: VerificationPass, Passed: true, Score: 1}
 	} else {
-		result = r.verifySnapshot(ctx, snapshot)
+		child, cancel := r.nodeContext(ctx, 0.04, 3*time.Second)
+		result = r.verifySnapshot(child, snapshot)
+		cancel()
 	}
 	for _, task := range businessTasks {
 		if task.OperationID() == department.SearchPolicy {
@@ -271,7 +273,9 @@ func (r *Runtime) retrySynthesisNode(ctx context.Context, _ nodeSignal) (nodeSig
 		if err != nil {
 			return nodeSignal{}, err
 		}
-		draft, generateErr := generator.Generate(ctx, input)
+		child, cancel := r.nodeContext(ctx, 0.16, 7*time.Second)
+		draft, generateErr := generator.Generate(child, input)
+		cancel()
 		failure := ""
 		if generateErr != nil {
 			if ctx.Err() != nil {
