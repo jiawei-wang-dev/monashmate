@@ -1,0 +1,5 @@
+[
+  {"user_id":"preview_student","reference":"DEMO-MONASH-001","amount_minor":125000,"currency":"AUD","status":"processing","scenario":"Course fee overpayment — synthetic Australian-campus example","source_url":"https://www.monash.edu/students/admin/fees/refunds-remission-credit/apply-refund"},
+  {"user_id":"preview_refund_pending","reference":"DEMO-MONASH-002","amount_minor":80000,"currency":"AUD","status":"pending","scenario":"Unclaimed credit after completing studies — synthetic example","source_url":"https://www.monash.edu/students/admin/fees/refunds-remission-credit/apply-refund"},
+  {"user_id":"preview_refund_paid","reference":"DEMO-MONASH-003","amount_minor":240000,"currency":"AUD","status":"paid","scenario":"Enrolment change before the relevant census date — synthetic example","source_url":"https://www.monash.edu/students/admin/fees/refunds-remission-credit/apply-refund"}
+]

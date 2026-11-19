@@ -84,7 +84,14 @@ func buildCampusRuntime(
 	if err != nil {
 		return campusRuntimeComponents{}, err
 	}
-	runner, err := department.NewRunner(configs, tools, retriever, evidenceProcessor, contextAssembler, chatModel, department.MySQLRefundStatusReader{DB: db})
+	var refundReader department.RefundStatusReader = department.MySQLRefundStatusReader{DB: db}
+	if path := strings.TrimSpace(os.Getenv("WATCHOPS_CAMPUS_REFUND_DEMO_FILE")); path != "" {
+		refundReader, err = department.LoadDemoRefundReader(path)
+		if err != nil {
+			return campusRuntimeComponents{}, err
+		}
+	}
+	runner, err := department.NewRunner(configs, tools, retriever, evidenceProcessor, contextAssembler, chatModel, refundReader)
 	if err != nil {
 		return campusRuntimeComponents{}, err
 	}

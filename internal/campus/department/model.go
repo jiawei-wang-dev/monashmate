@@ -144,6 +144,7 @@ type BusinessTrace struct {
 }
 
 type DepartmentResult struct {
+	RefundDemo          *RefundDemo                 `json:"-"`
 	RefundStatus        string                      `json:"-"`
 	SummaryGenerated    bool                        `json:"summary_generated"`
 	SummaryEvidenceIDs  []evidence.EvidenceID       `json:"summary_evidence_ids,omitempty"`

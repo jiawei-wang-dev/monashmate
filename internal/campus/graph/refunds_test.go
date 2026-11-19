@@ -64,3 +64,14 @@ func TestStandaloneRefundStatusRunsWithoutIntentOrSynthesisModels(t *testing.T) 
 		t.Fatalf("restricted user reached finance: %+v %v", result, err)
 	}
 }
+
+func TestRefundDemoIsLabelledAndUsesAUDCents(t *testing.T) {
+	state := CampusGraphState{DepartmentTasks: []department.DepartmentTask{{TaskID: "demo", DepartmentID: fact.DepartmentCWC, RefundStatusLookup: true}}, DepartmentResults: []department.DepartmentResult{{TaskID: "demo", DepartmentID: fact.DepartmentCWC, Status: department.StatusSuccess, RefundStatus: "paid", RefundDemo: &department.RefundDemo{Reference: "DEMO-TEST", AmountMinor: 125050, Currency: "AUD", Scenario: "Synthetic example", SourceURL: "https://www.monash.edu/students/admin/fees/refunds-remission-credit/apply-refund"}}}}
+	result := CampusFinalResult{}
+	renderRefundStatus(state, &result)
+	for _, text := range []string{"DEMO DATA", "AUD $1250.50", "fictional", "DEMO-TEST", "monash.edu"} {
+		if !strings.Contains(result.Answer, text) {
+			t.Fatalf("missing %s", text)
+		}
+	}
+}

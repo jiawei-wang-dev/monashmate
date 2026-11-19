@@ -1,6 +1,7 @@
 package campusgraph
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -80,6 +81,9 @@ func renderRefundStatus(state CampusGraphState, result *CampusFinalResult) {
 			case "pending", "processing", "paid", "declined":
 				message = "Your latest refund status in the Student Finance system is **" + dept.RefundStatus + "**."
 				confirmed = true
+				if demo := dept.RefundDemo; demo != nil {
+					message = fmt.Sprintf("**DEMO DATA — fictional Monash Australia refund.**\n\nReference: %s\nAmount: **AUD $%d.%02d**\nStatus: **%s**\nScenario: %s\n\nThis is a local preview record, not a real Monash payment or eligibility decision.\n\n[Monash refund information](%s)", demo.Reference, demo.AmountMinor/100, demo.AmountMinor%100, dept.RefundStatus, demo.Scenario, demo.SourceURL)
+				}
 			}
 		}
 		if refundLookupOnly(state) {

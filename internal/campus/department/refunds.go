@@ -41,6 +41,11 @@ func (r *Runner) lookupRefund(ctx context.Context, task DepartmentTask, config D
 			switch status {
 			case "pending", "processing", "paid", "declined", "not_found":
 				outcome = status
+				if demo, ok := r.refunds.(*DemoRefundReader); ok {
+					if record, exists := demo.Record(task.Principal.UserID); exists {
+						result.RefundDemo = &record
+					}
+				}
 			}
 		}
 	}
