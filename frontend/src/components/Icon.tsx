@@ -1,12 +1,25 @@
 import type { SVGProps } from "react";
 
 export type IconName =
-  | "spark" | "chat" | "grid" | "building" | "review" | "loop" | "brain"
+  | "up" | "down" | "expand" | "close" | "panel" | "book" | "external" | "rightUp" | "info" | "cap" | "life" | "heart" | "building2" | "spark" | "chat" | "grid" | "building" | "review" | "loop" | "brain"
   | "agent" | "logout" | "plus" | "menu" | "send" | "copy" | "trash"
   | "check" | "shield" | "file" | "database" | "activity" | "memory"
   | "refresh" | "arrow" | "search" | "upload" | "clock" | "layers";
 
 const paths: Record<IconName, React.ReactNode> = {
+  up:<path d="M12 20V4m-7 7 7-7 7 7"/>,
+  down:<path d="M6 9l6 6 6-6"/>,
+  expand:<path d="M14 4h6v6m-10 10H4v-6M4 10V4h6m10 10v6h-6"/>,
+  close:<path d="M6 6l12 12M18 6 6 18"/>,
+  panel:<><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></>,
+  book:<path d="M2 5q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1zM12 6v15"/>,
+  external:<path d="M14 3h7v7M21 3 11 13M10 5H5q-2 0-2 2v12q0 2 2 2h12q2 0 2-2v-5"/>,
+  rightUp:<path d="M6 18 18 6M6 6h12v12"/>,
+  info:<><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></>,
+  cap:<path d="m2 9 10-5 10 5-10 5zM6 11v6q6 4 12 0v-6m4-2v7"/>,
+  life:<><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="m5.5 5.5 3.6 3.6m5.8 5.8 3.6 3.6m0-13-3.6 3.6m-5.8 5.8-3.6 3.6"/></>,
+  heart:<path d="M12 21 4 13c-6-6 2-14 8-7 6-7 14 1 8 7z"/>,
+  building2:<path d="M2 9 12 3l10 6H2zm1 12h18M6 12v6m6-6v6m6-6v6"/>,
   spark: <><path d="M12 3l1.4 4.1L17.5 8.5l-4.1 1.4L12 14l-1.4-4.1-4.1-1.4 4.1-1.4L12 3Z"/><path d="m18 14 .8 2.2L21 17l-2.2.8L18 20l-.8-2.2L15 17l2.2-.8L18 14Z"/></>,
   chat: <><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v8Z"/><path d="M8 9h8M8 13h5"/></>,
   grid: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,

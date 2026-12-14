@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { login, setToken, type User } from "@/lib/api";
+import { Mark, Campus } from "./Campus";
 import Icon from "./Icon";
 import styles from "./Login.module.css";
 
@@ -30,14 +31,21 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
 
   return (
     <div className={styles.wrap}>
+      <section className={styles.identity}>
+        <header className={styles.wordmark}><Mark/>MonashMate</header>
+        <div className={styles.campus}><Campus/>
+          <h1>Campus policies, <em>explained.</em></h1>
+          <p>Ask a question and read the source alongside the answer.</p>
+        </div>
+      </section>
       <section className={styles.loginSide}>
         <form className={styles.card} onSubmit={submit}>
-          <header className={styles.wordmark}><span className={styles.seal} aria-hidden="true">M</span> MonashMate</header>
+
           <div className={styles.formBody}>
           <div className={styles.cardHead}>
 
             <h2>Sign in</h2>
-            <p>Sign in with your MonashMate account.</p>
+            <p>{process.env.NEXT_PUBLIC_MM_REPLAY==="true"?"Local samples only. Choose a preview account below.":"Sign in with your MonashMate account."}</p>
           </div>
           <label className={styles.field}><span>Username</span><div className={styles.inputWrap}><Icon name="agent" size={17}/><input value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" required /></div></label>
           <label className={styles.field}><span>Password</span><div className={styles.inputWrap}><Icon name="shield" size={17}/><input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></div></label>
@@ -49,7 +57,7 @@ export default function Login({ onLogin }: { onLogin: (user: User) => void }) {
             <span className={styles.demoIcon}><Icon name={d.icon} size={17}/></span><span><b>{d.type}</b><small>{d.desc}</small></span><code>{d.user}</code>
           </button>)}</div>
           </>}
-          <p className={styles.security}>Campus policy assistant</p>
+
           </div>
         </form>
       </section>

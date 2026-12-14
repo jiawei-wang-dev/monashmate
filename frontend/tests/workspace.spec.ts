@@ -110,3 +110,116 @@ test("quality workbench saves attribution and blocks approval after failed regre
   expect(api.methods).toContain("POST /api/v1/admin/learning/actions");
   expect(api.unexpected).toEqual([]);
 });
+
+test("narrow student sidebar leaves citations reachable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const api = await fixture(page, user("student"));
+  await signIn(page, "Student");
+  const menu = page.getByRole("button", { name: "Conversations", exact: true });
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  const search = page.getByLabel("Search conversations");
+  await search.fill("missing");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await page.getByRole("button", { name: "New conversation" }).click();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+
+  const input = page.getByPlaceholder("Ask about a campus policy, process or deadline…");
+  await input.fill("How can I order my transcript?");
+  await input.press("Enter");
+  await page.getByText("View 1 policy source", { exact: false }).click();
+  await expect(page.getByRole("link", { name: "Academic Transcripts" })).toBeInViewport();
+  expect(api.unexpected).toEqual([]);
+});
+
+test("student starting a new conversation cannot receive a late citation from the previous one", async ({ page }) => {
+  await fixture(page, user("student"));
+  // Simulate a transport that still delivers the response after cancellation.
+  await page.addInitScript(() => {
+    const fetchRequest = window.fetch.bind(window);
+    window.fetch = (input, init) => String(input).endsWith("/api/v1/chat")
+      ? fetchRequest(input, { ...init, signal: undefined }) : fetchRequest(input, init);
+  });
+  await signIn(page, "Student");
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/chat", async route => {
+    await gate;
+    await route.fallback();
+  });
+  const input = page.getByPlaceholder("Ask about a campus policy, process or deadline…");
+  await input.fill("How can I order my transcript?");
+  const pending = page.waitForRequest("**/api/v1/chat");
+  await input.press("Enter");
+  await pending;
+  await page.getByRole("button", { name: "New conversation" }).click();
+  const response = page.waitForResponse("**/api/v1/chat");
+  release();
+  await (await response).finished();
+  await input.fill("New question");
+  await expect(page.getByRole("button", { name: "Send question" })).toBeEnabled();
+  await expect(page.getByRole("heading", { name: "How can we help you today?" })).toBeVisible();
+  await expect(page.getByText("View 1 policy source", { exact: false })).toHaveCount(0);
+  await expect(page.getByText("Order your official academic transcript.", { exact: false })).toHaveCount(0);
+  // A stale assistant-only message can stay hidden until a user message arrives.
+  const second = page.waitForRequest("**/api/v1/chat");
+  await input.press("Enter");
+  expect((await second).postDataJSON().session_id).not.toBe("contract-session");
+  await expect(page.getByText("View 1 policy source", { exact: false })).toHaveCount(1);
+});
+
+test("repeated references follow the selected claim and never invent a link or source", async ({ page }) => {
+  await fixture(page, user("student"));
+  await signIn(page, "Student");
+  await page.route("**/api/v1/chat", route => route.fulfill({ json: { code: 0, data: {
+    session_id: "two-claims", answer: "First statement. [E1]\nSecond statement. [E1] [E4]",
+    citations: [{ doc_id: "one", doc_title: "Sample", dept_id: "student-services", chunk_index: 0,
+      section_path: null, snippet: "First statement.", source_url: "https://www.monash.edu.example.org/" }],
+    retrieved_count: 1, confidence: 0.5, verification: { passed: false, score: 0, issues: [] },
+  } } }));
+  const input = page.getByLabel("Ask MonashMate");
+  await input.fill("Show both claims");
+  await input.press("Enter");
+  const refs = page.getByRole("button", { name: "Read source 1" });
+  await expect(refs).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Read source 4" })).toHaveCount(0);
+  await refs.first().click();
+  const reader = page.getByRole("dialog", { name: "Policy sources" });
+  await expect(reader.getByText("Section #0")).toBeVisible();
+  await expect(reader.getByRole("link")).toHaveCount(0);
+  await expect(reader.locator("mark")).toHaveText("First statement.");
+  await refs.last().click();
+  await expect(reader.locator("mark")).toHaveCount(0);
+  await expect(reader.getByText("Second statement.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(reader).toHaveCount(0);
+});
+
+test("stop cancels the pending fetch and preserves the draft", async ({ page }) => {
+  await fixture(page, user("student"));
+  await signIn(page, "Student");
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/chat", async route => { await gate; await route.fallback(); });
+  const input = page.getByLabel("Ask MonashMate");
+  await input.fill("An unanswered question");
+  const requested = page.waitForRequest("**/api/v1/chat");
+  const aborted = page.waitForEvent("requestfailed", req => req.url().endsWith("/api/v1/chat"));
+  await input.press("Enter");
+  await requested;
+  try {
+    await input.fill("Keep this draft");
+    await page.getByRole("button", { name: "Stop waiting" }).click();
+    await aborted;
+    await expect(input).toHaveValue("Keep this draft");
+    await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Send question" })).toBeEnabled();
+  } finally { release(); }
+});

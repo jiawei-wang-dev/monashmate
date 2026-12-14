@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { clearToken, me, type User } from "@/lib/api";
+import { Mark } from "@/components/Campus";
 import Login from "@/components/Login";
 import Chat from "@/components/Chat";
 import AdminDashboard from "@/components/AdminDashboard";
@@ -26,8 +27,8 @@ export default function Home() {
 
   if (loading) {
     return (
-      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#6b7280" }}>
-        Loading…
+      <div className="startup" role="status">
+        <Mark/> Opening MonashMate…
       </div>
     );
   }

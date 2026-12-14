@@ -373,9 +373,12 @@ export async function askQuestion(payload: {
   query: string;
   session_id: string | null;
   dept_ids: string[] | null;
-}): Promise<ChatResult> {
+}, signal?: AbortSignal): Promise<ChatResult> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30_000);
+  const cancel = () => controller.abort();
+  if (signal?.aborted) cancel();
+  signal?.addEventListener("abort", cancel, { once: true });
+  const timeout = setTimeout(cancel, 30_000);
   try {
     const result = await request<ChatResult>("/api/v1/chat", {
       method: "POST",
@@ -396,6 +399,7 @@ export async function askQuestion(payload: {
     }
     throw error;
   } finally {
+    signal?.removeEventListener("abort", cancel);
     clearTimeout(timeout);
   }
 }
