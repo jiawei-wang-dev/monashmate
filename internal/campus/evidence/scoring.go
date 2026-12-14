@@ -11,7 +11,7 @@ func (p *Processor) score(item RawEvidence, asOf time.Time) EvidenceScore {
 		Relevance:  relevanceScore(item),
 		Authority:  authorityScore(item),
 		Freshness:  freshnessScore(item, asOf),
-		Confidence: confidenceScore(item),
+		Confidence: confidenceScore(item, asOf),
 	}
 	score.Final = round(score.Relevance*p.policy.RelevanceWeight +
 		score.Authority*p.policy.AuthorityWeight +
@@ -88,8 +88,8 @@ func freshnessScore(item RawEvidence, asOf time.Time) float64 {
 	return .7
 }
 
-func confidenceScore(item RawEvidence) float64 {
-	if item.SourceType == SourceRetrieval && trustedRetrieval(item) && validSHA256(item.ContentHash) {
+func confidenceScore(item RawEvidence, asOf time.Time) float64 {
+	if item.SourceType == SourceRetrieval && trustedRetrieval(item, asOf) {
 		return .95
 	}
 	if item.SourceType == SourceTool {

@@ -64,13 +64,14 @@ func (p *Processor) Process(ctx context.Context, request ProcessRequest) (report
 	for _, item := range request.Evidence {
 		normalized = append(normalized, normalize(item))
 	}
-	deduped, duplicates := dedupe(normalized)
-	report.RejectedEvidence = append(report.RejectedEvidence, duplicates...)
-	validated, rejected, err := p.hardValidate(ctx, deduped, request)
+	// Validate each copy before it can contribute provenance or satisfy a
+	// requirement. Two hits for one chunk may have different trust levels.
+	verified, rejected, err := p.hardValidate(ctx, normalized, request)
 	if err != nil {
 		return EvidenceReport{}, err
 	}
-	report.RejectedEvidence = append(report.RejectedEvidence, rejected...)
+	validated, duplicates := dedupe(verified)
+	report.RejectedEvidence = append(rejected, duplicates...)
 	report.ValidEvidence = make([]GovernedEvidence, 0, len(validated))
 	for _, item := range validated {
 		score := p.score(item, request.AsOf)
@@ -113,7 +114,10 @@ func normalize(item RawEvidence) RawEvidence {
 	item.VersionID = strings.TrimSpace(item.VersionID)
 	item.ChunkID = strings.TrimSpace(item.ChunkID)
 	item.Title = strings.TrimSpace(item.Title)
-	item.Content = strings.TrimSpace(item.Content)
+	// Retrieval hashes cover the exact stored bytes, including whitespace.
+	if item.SourceType != SourceRetrieval {
+		item.Content = strings.TrimSpace(item.Content)
+	}
 	item.ContentHash = strings.ToLower(strings.TrimSpace(item.ContentHash))
 	item.DocumentType = strings.TrimSpace(item.DocumentType)
 	item.DocumentSourceType = strings.TrimSpace(item.DocumentSourceType)
@@ -162,21 +166,18 @@ func (p *Processor) hardValidate(ctx context.Context, items []RawEvidence, reque
 	}
 	untrustedIDs := make([]string, 0)
 	for _, item := range items {
-		if item.SourceType == SourceRetrieval && !trustedRetrieval(item) && item.ChunkID != "" {
+		if _, allowed := departments[item.DepartmentID]; allowed && item.SourceType == SourceRetrieval &&
+			!trustedRetrieval(item, request.AsOf) && item.ChunkID != "" {
 			untrustedIDs = append(untrustedIDs, item.ChunkID)
 		}
 	}
 	validated := map[string]fact.ValidatedChunk{}
-	if len(untrustedIDs) > 0 {
-		if p.validator == nil {
-			validated = map[string]fact.ValidatedChunk{}
-		} else {
-			var err error
-			validated, err = p.validator.ValidateChunks(ctx, untrustedIDs, fact.ValidationScope{
-				AllowedDepartments: request.AllowedDepartments, AsOf: request.AsOf})
-			if err != nil {
-				return nil, nil, err
-			}
+	if len(untrustedIDs) > 0 && p.validator != nil {
+		var err error
+		validated, err = p.validator.ValidateChunks(ctx, uniqueNonEmpty(untrustedIDs), fact.ValidationScope{
+			AllowedDepartments: request.AllowedDepartments, AsOf: request.AsOf})
+		if err != nil {
+			return nil, nil, err
 		}
 	}
 	valid := make([]RawEvidence, 0, len(items))
@@ -201,7 +202,7 @@ func validateOne(item RawEvidence, departments map[fact.DepartmentID]struct{}, a
 	default:
 		return item, RejectInvalidSource, "unsupported evidence source"
 	}
-	if item.ID == "" || item.SourceID == "" || item.Content == "" {
+	if item.ID == "" || item.SourceID == "" || strings.TrimSpace(item.Content) == "" {
 		return item, RejectMissingProvenance, "stable ID, source identity, and content are required"
 	}
 	if item.DepartmentID != "" {
@@ -216,16 +217,17 @@ func validateOne(item RawEvidence, departments map[fact.DepartmentID]struct{}, a
 		return item, RejectExpired, "evidence has expired"
 	}
 	if item.SourceType == SourceRetrieval {
-		if item.DocumentID == "" || item.VersionID == "" || item.ChunkID == "" {
-			return item, RejectMissingProvenance, "retrieval document, version, and chunk identities are required"
+		if item.DepartmentID == "" || item.DocumentID == "" || item.VersionID == "" || item.ChunkID == "" {
+			return item, RejectMissingProvenance, "retrieval department, document, version, and chunk identities are required"
 		}
 		if item.VersionStatus != fact.VersionActive {
 			return item, RejectInvalidVersion, "retrieval evidence version is not active"
 		}
-		if !validSHA256(item.ContentHash) {
-			return item, RejectContentMismatch, "retrieval content hash is missing or malformed"
+		digest := sha256.Sum256([]byte(item.Content))
+		if item.ContentHash != hex.EncodeToString(digest[:]) {
+			return item, RejectContentMismatch, "retrieval content does not match its SHA-256 digest"
 		}
-		if !trustedRetrieval(item) {
+		if !trustedRetrieval(item, asOf) {
 			authoritative, ok := validated[item.ChunkID]
 			if !ok {
 				return item, RejectInvalidVersion, "Fact Plane rejected the retrieval chunk"
@@ -240,7 +242,14 @@ func validateOne(item RawEvidence, departments map[fact.DepartmentID]struct{}, a
 				!sameOptionalInt(authoritative.Chunk.PageEnd, item.PageEnd) {
 				return item, RejectContentMismatch, "retrieval page provenance differs from the authoritative Fact Plane"
 			}
-			item.Title, item.Content = authoritative.Chunk.Title, authoritative.Chunk.Content
+			item.Title = authoritative.Document.Title
+			if item.Title == "" {
+				item.Title = authoritative.Chunk.Title
+			}
+			item.DocumentType, item.DocumentSourceType = authoritative.Document.DocumentType, authoritative.Document.SourceType
+			item.EffectiveAt, item.ExpiresAt = authoritative.Version.EffectiveAt, authoritative.Version.ExpiresAt
+			item.Metadata = retrievalMetadata(authoritative.Chunk.Metadata, authoritative.Chunk.ChunkIndex)
+			item.Content = authoritative.Chunk.Content
 			item.SectionPath = append([]string(nil), authoritative.Chunk.SectionPath...)
 			item.PageStart, item.PageEnd = authoritative.Chunk.PageStart, authoritative.Chunk.PageEnd
 			item.Provenance = append(item.Provenance, Provenance{Method: "evidence_batch_validation",
@@ -266,10 +275,12 @@ func sameOptionalInt(left, right *int) bool {
 	return *left == *right
 }
 
-func trustedRetrieval(item RawEvidence) bool {
+// Retrieve stamps results with the request AsOf, not the wall-clock time.
+// A different snapshot must go back through scoped, batched validation.
+func trustedRetrieval(item RawEvidence, asOf time.Time) bool {
 	for _, provenance := range item.Provenance {
 		if provenance.Method == "campus_retrieval" && provenance.Validated &&
-			provenance.Validator == retrieval.FactValidatorMySQLBatch && !provenance.ValidatedAt.IsZero() {
+			provenance.Validator == retrieval.FactValidatorMySQLBatch && !provenance.ValidatedAt.IsZero() && provenance.ValidatedAt.Equal(asOf) {
 			return true
 		}
 	}
@@ -283,14 +294,6 @@ func completeToolProvenance(values []Provenance) bool {
 		}
 	}
 	return false
-}
-
-func validSHA256(value string) bool {
-	if len(value) != sha256.Size*2 {
-		return false
-	}
-	_, err := hex.DecodeString(value)
-	return err == nil
 }
 
 func cloneMetadata(source map[string]any) map[string]any {

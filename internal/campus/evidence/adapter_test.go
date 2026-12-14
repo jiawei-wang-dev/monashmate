@@ -27,7 +27,7 @@ func TestFromRetrievalPreservesAuthoritativeFields(t *testing.T) {
 		ContentHash: hashOf("authoritative text"), BM25Score: &bm25, BM25Rank: &rank,
 		FactValidation: retrieval.FactValidationProvenance{Validated: true, Validator: retrieval.FactValidatorMySQLBatch, ValidatedAt: now}}}, "fees")
 	if len(items) != 1 || items[0].DocumentType != "policy" || items[0].RetrievalScores.BM25Rank == nil ||
-		!trustedRetrieval(items[0]) || items[0].RequirementKeys[0] != "fees" {
+		!trustedRetrieval(items[0], now) || items[0].RequirementKeys[0] != "fees" {
 		t.Fatalf("retrieval adapter lost governance fields: %#v", items)
 	}
 }

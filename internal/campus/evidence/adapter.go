@@ -27,10 +27,18 @@ func FromRetrieval(results []retrieval.Result, requirementKeys ...string) []RawE
 			RetrievalScores: RetrievalScores{BM25Score: result.BM25Score, BM25Rank: result.BM25Rank,
 				DenseScore: result.DenseScore, DenseRank: result.DenseRank, RRFScore: result.RRFScore,
 				RerankScore: result.RerankScore},
-			RequirementKeys: append([]string(nil), requirementKeys...), Metadata: cloneMetadata(result.Metadata),
+			RequirementKeys: append([]string(nil), requirementKeys...), Metadata: retrievalMetadata(result.Metadata, result.ChunkIndex),
 		})
 	}
 	return items
+}
+
+// The citation renderer reads chunk_index from metadata. The Fact Plane's
+// typed index wins over optional document metadata, including for chunk zero.
+func retrievalMetadata(metadata map[string]any, index int) map[string]any {
+	result := cloneMetadata(metadata)
+	result["chunk_index"] = index
+	return result
 }
 
 func RetrievalEvidenceID(versionID, chunkID string) EvidenceID {

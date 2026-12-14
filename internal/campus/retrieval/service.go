@@ -79,20 +79,34 @@ func (s *Service) Retrieve(ctx context.Context, request Request) (response Respo
 		span.End()
 	}()
 
+	// A provider may mask cancellation or return a fallback after the parent
+	// deadline. Stop before starting the next stage or accepting a late result.
+	if err := ctx.Err(); err != nil {
+		return Response{}, err
+	}
 	var bm25, dense []SearchCandidate
 	var err error
 	if mode == ModeBM25 || mode == ModeHybrid {
 		bm25, err = s.store.SearchBM25(ctx, query, request.AllowedDepartments, s.config.BM25TopK)
+		if err := ctx.Err(); err != nil {
+			return Response{}, err
+		}
 		if err != nil {
 			return Response{}, err
 		}
 	}
 	if mode == ModeDense || mode == ModeHybrid {
 		vectors, embedErr := s.embedder.Embed(ctx, []string{query})
+		if err := ctx.Err(); err != nil {
+			return Response{}, err
+		}
 		if embedErr != nil || len(vectors) != 1 || len(vectors[0]) != s.config.EmbeddingDimension {
 			return Response{}, fmt.Errorf("%w: query embedding failed or returned an invalid dimension", ErrUnavailable)
 		}
 		dense, err = s.store.SearchDense(ctx, vectors[0], request.AllowedDepartments, s.config.DenseTopK)
+		if err := ctx.Err(); err != nil {
+			return Response{}, err
+		}
 		if err != nil {
 			return Response{}, err
 		}
@@ -114,6 +128,9 @@ func (s *Service) Retrieve(ctx context.Context, request Request) (response Respo
 		AsOf:               request.AsOf,
 	})
 	response.Stats.FactValidationTime = time.Since(validationStarted)
+	if err := ctx.Err(); err != nil {
+		return Response{}, err
+	}
 	if err != nil {
 		return Response{}, err
 	}
@@ -126,6 +143,9 @@ func (s *Service) Retrieve(ctx context.Context, request Request) (response Respo
 	ranked = trustedCandidates(ranked, validated)
 	if s.reranker != nil && len(ranked) > 0 {
 		ranked, err = rerankCandidates(ctx, s.reranker, query, ranked, min(s.config.RerankTopK, len(ranked)))
+		if err := ctx.Err(); err != nil {
+			return Response{}, err
+		}
 		if err != nil {
 			return Response{}, err
 		}
